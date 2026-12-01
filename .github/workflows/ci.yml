@@ -2,11 +2,9 @@ name: CI
 
 # Kept light on GitHub: a pull request runs the fast tests once per push, a newer
 # push stops the older run, and docs alone run nothing. A merge to main runs
-# nothing again; a version tag, the Monday run and a run by hand do.
+# nothing again, and version tags are tested by release.yml (which already runs
+# ruff and the fast suite); the Monday run and a run by hand run here.
 on:
-  push:
-    tags:
-      - "v*"
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
