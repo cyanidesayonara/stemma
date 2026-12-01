@@ -106,7 +106,28 @@ class Shot:
 # the detected tempo, including shot 3 ("loaded"), which never enters
 # the practice staging path.
 SYNC_METRONOME_STATES = frozenset(
-    ("practice", "loop_trainer", "takes", "loaded", "import"),
+    ("practice", "loop_trainer", "takes", "loaded", "import", "setlists"),
+)
+
+COMPANION_SONGS = (
+    {
+        "title": "Blackbird",
+        "artist": "Acoustic Trio",
+        "tags": ["gig", "acoustic"],
+        "practice_status": "ready",
+    },
+    {
+        "title": "Midnight Groove",
+        "artist": "Session Band",
+        "tags": ["gig", "funk"],
+        "practice_status": "learning",
+    },
+    {
+        "title": "Autumn Waltz",
+        "artist": "Quartet",
+        "tags": ["jazz", "lesson"],
+        "practice_status": "practicing",
+    },
 )
 
 SHOTS = (
@@ -136,11 +157,18 @@ SHOTS = (
     ),
     Shot(
         "04_import", "import", "dark",
-        caption="Split into 2, 4, or 6 stems; two-stem mode can use your GPU",
+        caption="Split into 2, 4, or 6 stems with GPU acceleration",
     ),
     Shot(
         "05_takes", "takes", "dark",
         caption="Record takes over the stems and line them up",
+    ),
+    Shot(
+        "06_setlists", "setlists", "dark",
+        caption=(
+            "Organize songs with tags and setlists, and line up what plays "
+            "next in a queue"
+        ),
     ),
 )
 
@@ -233,7 +261,72 @@ def show_current_chord(window) -> None:
         controls._chord_label.setText(controls._badge_html("Chord:", shown))
 
 
-def stage(app, window, shot, song_id) -> None:
+def populate_demo_library(
+    library: SongLibrary, primary_song_id: str,
+) -> tuple[str, list[str]]:
+    """Populate *library* with tags, practice statuses, companion songs, and setlists."""
+    primary = library.get_song(primary_song_id)
+    if primary is None:
+        raise ValueError(f"Primary song not found: {primary_song_id}")
+    model_used = primary.model_used or "htdemucs"
+    stems = EXPECTED_STEMS.get(model_used, EXPECTED_STEMS["htdemucs"])
+    library.update_song(
+        primary_song_id,
+        tags=["gig", "rock"],
+        practice_status="practicing",
+    )
+
+    sr = 22050
+    silence = np.zeros((int(sr * 0.5), 2), dtype=np.float32)
+    source_wav = os.path.join(primary.stems_path, f"{stems[0]}.wav")
+    companion_ids: list[str] = []
+    for spec in COMPANION_SONGS:
+        song = library.add_song(
+            spec["title"],
+            spec["artist"],
+            source_wav,
+            model_used,
+        )
+        library.update_song(
+            song.id,
+            tags=list(spec["tags"]),
+            practice_status=spec["practice_status"],
+        )
+        for name in stems:
+            sf.write(os.path.join(song.stems_path, f"{name}.wav"), silence, sr)
+        write_completion_marker(song.stems_path, model_used)
+        companion_ids.append(song.id)
+
+    friday_gig = library.create_setlist(
+        "Friday Gig", [primary_song_id, *companion_ids[:2]],
+    )
+    library.create_setlist(
+        "Lesson Prep", [companion_ids[2], primary_song_id],
+    )
+    return friday_gig.id, companion_ids
+
+
+def stage_setlists(
+    app, window, setlist_id: str | None, companion_ids: tuple[str, ...] | list[str],
+) -> None:
+    """Show an active setlist and queued songs in the Play Queue sidebar."""
+    if setlist_id:
+        setlist = window._library.get_setlist(setlist_id)
+        if setlist is not None and setlist.song_ids:
+            window._play_queue.start_setlist(
+                setlist.id, setlist.song_ids, name=setlist.name, start_index=0,
+            )
+    for song_id in companion_ids[2:]:
+        window.add_to_queue(song_id)
+    window._refresh_queue_ui()
+    window._library_panel.set_queue_visible(True)
+    pump(app, 0.3)
+
+
+def stage(
+    app, window, shot, song_id,
+    *, setlist_id: str | None = None, companion_ids: tuple[str, ...] | list[str] = (),
+) -> None:
     """Drive the window into the state *shot* shows."""
     load_song(app, window, song_id, 90.0)
     if shot.state in ("practice", "loop_trainer", "takes"):
@@ -256,6 +349,8 @@ def stage(app, window, shot, song_id) -> None:
         # Speed and pitch apply live (#217); the speed and pitch boxes only
         # wait out their short debounce before they reach the player.
         pump(app, 1.0)
+    if shot.state == "setlists":
+        stage_setlists(app, window, setlist_id, companion_ids)
     show_current_chord(window)
     pump(app, 0.2)
     clear_focus(app)
@@ -293,7 +388,7 @@ def grab_import_over(app, window, library, stemma_dir):
     from src.ui.import_dialog import ImportDialog
 
     dialog = ImportDialog(library, ModelManager(stemma_dir), window)
-    # Show the GPU two-stem option, one of stemma's differentiators.
+    # Show the two-stem option in the import model selector.
     index = dialog._model_combo.findData(MODEL_KEYS[2])
     if index >= 0:
         dialog._model_combo.setCurrentIndex(index)
@@ -486,9 +581,9 @@ def compose(window_image, shot, colors, font_family):
     return canvas
 
 
-def generate(out_dir, song_dir=None, title="", artist=""):
+def generate(out_dir, song_dir=None, title="", artist="", data_dir=_DATA_DIR):
     """Render every shot in SHOTS into *out_dir*; return the written paths."""
-    app = start_app(_DATA_DIR)
+    app = start_app(data_dir)
 
     # Deferred: src.ui is imported only after start_app() has pointed
     # LOCALAPPDATA at the private data directory.
@@ -505,6 +600,7 @@ def generate(out_dir, song_dir=None, title="", artist=""):
         print("  note: no --song-dir; using the generated fixture "
               "(layout checks only, not Store art)")
         library, song_id = prepare_library(stemma_dir, 6)
+    setlist_id, companion_ids = populate_demo_library(library, song_id)
 
     os.makedirs(out_dir, exist_ok=True)
     clear_previous_set(out_dir)
@@ -514,7 +610,7 @@ def generate(out_dir, song_dir=None, title="", artist=""):
         if shot.state == "takes":
             write_takes(library.get_song(song_id).stems_path)
         size = COMPOSED_WINDOW if shot.composed else CANVAS
-        settings = os.path.join(_DATA_DIR, "settings", f"{shot.name}.ini")
+        settings = os.path.join(data_dir, "settings", f"{shot.name}.ini")
         window = open_window(
             app, library, stemma_dir, settings, shot.theme, size,
         )
@@ -522,7 +618,10 @@ def generate(out_dir, song_dir=None, title="", artist=""):
             load_song(app, window, song_id, 90.0)
             image = grab_import_over(app, window, library, stemma_dir)
         else:
-            stage(app, window, shot, song_id)
+            stage(
+                app, window, shot, song_id,
+                setlist_id=setlist_id, companion_ids=companion_ids,
+            )
             image = window.grab().toImage()
         if shot.composed:
             image = compose(image, shot, get_colors(shot.theme), font_family)
@@ -532,6 +631,12 @@ def generate(out_dir, song_dir=None, title="", artist=""):
         # Not relpath: --out may be on another drive than the repository.
         print("wrote", path)
         close_window(app, window)
+        if shot.state == "takes":
+            take_path = os.path.join(
+                library.get_song(song_id).stems_path, "recording_take1.wav",
+            )
+            if os.path.isfile(take_path):
+                os.remove(take_path)
 
     with open(os.path.join(out_dir, "captions.txt"), "w",
               encoding="utf-8") as handle:
@@ -546,9 +651,12 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--title", default="")
     parser.add_argument("--artist", default="")
     parser.add_argument("--out", default=DEFAULT_OUT)
+    parser.add_argument("--data-dir", default=_DATA_DIR)
     args = parser.parse_args(argv)
-    generate(os.path.abspath(args.out), args.song_dir, args.title,
-             args.artist)
+    generate(
+        os.path.abspath(args.out), args.song_dir, args.title, args.artist,
+        data_dir=os.path.abspath(args.data_dir),
+    )
 
 
 if __name__ == "__main__":
