@@ -54,6 +54,7 @@ MODEL_FILE_SIZES = {
     "htdemucs_6s.onnx.data": 117_178_368,
     "UVR-MDX-NET-Inst_HQ_3.onnx": 66_759_214,
     "scnet_small_T476_f16w.onnx": 22_970_286,
+    "mel-roformer.fp16.onnx": 464_050_097,
     "beat_this.onnx": 83_077_778,
 }
 # What the user sees instead of file names.
@@ -62,6 +63,7 @@ MODEL_LABELS = {
     "scnet_small": "4-stem fast model (SCNet)",
     "htdemucs_6s": "6-stem model",
     "mdx_inst_hq3": "2-stem model",
+    "roformer_vocals": "2-stem HQ model (RoFormer)",
     "beat_this": "beat detection model",
 }
 _MODEL_SHA256 = {
@@ -366,6 +368,11 @@ class ModelManager(QObject):
             from src.scnet_separator import SCNET_MODELS
 
             return (SCNET_MODELS[model_key]["file"],)
+        if model_key.startswith("roformer_"):
+            # Deferred: roformer_separator imports this module (discard_model_files).
+            from src.roformer_separator import ROFORMER_MODELS
+
+            return (ROFORMER_MODELS[model_key]["file"],)
         # Deferred: mdx_separator imports this module (discard_model_files).
         from src.mdx_separator import MDX_MODELS
 
@@ -456,6 +463,31 @@ class ModelManager(QObject):
         from src.scnet_separator import SCNET_MODELS
 
         info = SCNET_MODELS[model_key]
+        self._active_downloader = ModelDownloader(
+            model_key, self.models_dir,
+            url=info["url"], file_name=info["file"],
+            expected_sha256=info["sha256"],
+        )
+        return self._active_downloader
+
+    def roformer_model_path(self, model_key: str = "roformer_vocals") -> str:
+        """Return the expected local path to a RoFormer ONNX model."""
+        return os.path.join(self.models_dir, self._files_for(model_key)[0])
+
+    def is_roformer_model_downloaded(
+        self, model_key: str = "roformer_vocals",
+    ) -> bool:
+        """Check that the RoFormer model exists with its expected size."""
+        return self._is_key_downloaded(model_key)
+
+    def download_roformer_model(
+        self, model_key: str = "roformer_vocals",
+    ) -> ModelDownloader:
+        """Create a downloader for a RoFormer model (not started)."""
+        # Deferred: roformer_separator imports this module (discard_model_files).
+        from src.roformer_separator import ROFORMER_MODELS
+
+        info = ROFORMER_MODELS[model_key]
         self._active_downloader = ModelDownloader(
             model_key, self.models_dir,
             url=info["url"], file_name=info["file"],

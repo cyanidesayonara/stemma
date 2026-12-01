@@ -56,6 +56,7 @@ from src.library import Song, SongLibrary
 from src.mdx_separator import MdxSeparatorWorker
 from src.model_manager import ModelDownloader, ModelManager, model_label
 from src.qt_signal_utils import safe_disconnect as _safe_disconnect
+from src.roformer_separator import RoformerSeparatorWorker
 from src.scnet_separator import ScnetSeparatorWorker
 from src.separator import (
     SeparatorWorker,
@@ -702,6 +703,8 @@ class ImportDialog(QDialog):
             return self._model_manager.mdx_model_path(model_key)
         if model_key.startswith("scnet_"):
             return self._model_manager.scnet_model_path(model_key)
+        if model_key.startswith("roformer_"):
+            return self._model_manager.roformer_model_path(model_key)
         return self._model_manager.model_path(
             is_6_stem=model_key == "htdemucs_6s"
         )
@@ -717,6 +720,8 @@ class ImportDialog(QDialog):
             return self._model_manager.is_mdx_model_downloaded(model_key)
         if model_key.startswith("scnet_"):
             return self._model_manager.is_scnet_model_downloaded(model_key)
+        if model_key.startswith("roformer_"):
+            return self._model_manager.is_roformer_model_downloaded(model_key)
         return self._model_manager.is_model_downloaded(
             is_6_stem=model_key == "htdemucs_6s"
         )
@@ -760,6 +765,10 @@ class ImportDialog(QDialog):
             )
         elif model_key.startswith("scnet_"):
             self._model_downloader = self._model_manager.download_scnet_model(
+                model_key
+            )
+        elif model_key.startswith("roformer_"):
+            self._model_downloader = self._model_manager.download_roformer_model(
                 model_key
             )
         else:
@@ -900,6 +909,13 @@ class ImportDialog(QDialog):
             )
         elif model_key.startswith("scnet_"):
             self._worker = ScnetSeparatorWorker(
+                input_path=song.original_path,
+                output_dir=song.stems_path,
+                model_path=model_path,
+                model_key=model_key,
+            )
+        elif model_key.startswith("roformer_"):
+            self._worker = RoformerSeparatorWorker(
                 input_path=song.original_path,
                 output_dir=song.stems_path,
                 model_path=model_path,

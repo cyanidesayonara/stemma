@@ -200,4 +200,4 @@ def test_separation_model_tooltip_describes_gpu_for_all_models():
 
     assert "on the CPU, which is slower" not in SEPARATION_MODEL_TOOLTIP
     assert "GPU" in SEPARATION_MODEL_TOOLTIP
-    assert len(SEPARATION_MODELS) == 4
+    assert len(SEPARATION_MODELS) == 5
