@@ -57,12 +57,21 @@ DEFAULT_SITE_URL = "https://cyanidesayonara.github.io/stemma/"
 SHOTS = Path("assets") / "store_listing" / "screenshots"
 
 # each page and the blocks it must carry
+PAGE_BLOCKS = [
+    "version", "released", "pitch", "features", "whatsnew", "shots",
+    "meta", "themecolor", "jsonld", "credits",
+]
 PAGES = {
-    "index.html": [
-        "version", "released", "pitch", "features", "whatsnew", "shots",
-        "meta", "themecolor", "jsonld", "credits",
-    ],
+    "index.html": PAGE_BLOCKS,
+    "ca/index.html": PAGE_BLOCKS,
+    "es/index.html": PAGE_BLOCKS,
 }
+PAGE_META = {
+    "index.html": ("en", "", ""),
+    "ca/index.html": ("ca", "../", "ca/"),
+    "es/index.html": ("es", "../", "es/"),
+}
+LOCALE_FOR_LANG = {"ca": "ca-ES", "es": "es-ES"}
 
 # icons copied into the site, next to the pages
 STATIC_ASSETS = {
@@ -75,7 +84,11 @@ STATIC_ASSETS = {
 BLOCK = re.compile(r"(<!-- gen:(\w+) -->)(.*?)(<!-- /gen:\2 -->)", re.S)
 OPEN = re.compile(r"<!-- gen:(\w+) -->")
 CLOSE = re.compile(r"<!-- /gen:(\w+) -->")
-WHATS_NEW_HEADING = re.compile(r"^What's new in version \S+\s*$", re.I)
+WHATS_NEW_HEADING = re.compile(
+    r"^(?:What's new in version|Novetats a la versió|Novedades en la versión)"
+    r"\s+\S+\s*$",
+    re.I,
+)
 
 
 def _e(text: str) -> str:
@@ -108,7 +121,7 @@ def screenshots(source: Path) -> list[tuple[str, str]]:
     return shots
 
 
-def feature_cards(released: list[str]) -> str:
+def feature_cards(released: list[str], lang: str = "en") -> str:
     """The Features section: a card per group of released Store features.
 
     A card in features.json shows only when every feature it covers is in
@@ -124,7 +137,10 @@ def feature_cards(released: list[str]) -> str:
         if not set(card["covers"]) <= shown:
             continue
         covered.update(card["covers"])
-        items.append((card["id"], card["title"], card["body"]))
+        loc = card.get(lang) if lang != "en" else None
+        title = loc["title"] if isinstance(loc, dict) else card["title"]
+        body = loc["body"] if isinstance(loc, dict) else card["body"]
+        items.append((card["id"], title, body))
     for feature in released:
         if feature not in covered:
             items.append(("note", feature, ""))
@@ -156,18 +172,44 @@ def whats_new_items(text: str) -> list[str]:
     return [p for p in paragraphs if not WHATS_NEW_HEADING.match(p)]
 
 
-def long_date(iso: str) -> str:
+CA_MONTHS = (
+    "de gener", "de febrer", "de març", "d'abril", "de maig", "de juny",
+    "de juliol", "d'agost", "de setembre", "d'octubre", "de novembre",
+    "de desembre",
+)
+ES_MONTHS = (
+    "enero", "febrero", "marzo", "abril", "mayo", "junio",
+    "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+)
+
+
+def long_date(iso: str, lang: str = "en") -> str:
     day = dt.date.fromisoformat(iso[:10])
+    if lang == "ca":
+        return f"{day.day} {CA_MONTHS[day.month - 1]} de {day.year}"
+    if lang == "es":
+        return f"{day.day} de {ES_MONTHS[day.month - 1]} de {day.year}"
     return f"{day:%B} {day.day}, {day.year}"
 
 
-def share_meta(site_url: str, shot: str, alt: str, size: tuple[int, int]
-               ) -> str:
-    """The link-preview tags: canonical URL and a large image card."""
+def share_meta(
+    site_url: str,
+    shot: str,
+    alt: str,
+    size: tuple[int, int],
+    *,
+    page_path: str = "",
+) -> str:
+    """The link-preview tags: canonical URL, hreflang alternates, and image card."""
+    page_url = f"{site_url}{page_path}"
     image = f"{site_url}img/shots/{shot}"
     return "\n".join([
-        f'<link rel="canonical" href="{_e(site_url)}">',
-        f'<meta property="og:url" content="{_e(site_url)}">',
+        f'<link rel="canonical" href="{_e(page_url)}">',
+        f'<link rel="alternate" hreflang="en" href="{_e(site_url)}">',
+        f'<link rel="alternate" hreflang="ca" href="{_e(site_url)}ca/">',
+        f'<link rel="alternate" hreflang="es" href="{_e(site_url)}es/">',
+        f'<link rel="alternate" hreflang="x-default" href="{_e(site_url)}">',
+        f'<meta property="og:url" content="{_e(page_url)}">',
         f'<meta property="og:image" content="{_e(image)}">',
         f'<meta property="og:image:width" content="{size[0]}">',
         f'<meta property="og:image:height" content="{size[1]}">',
@@ -216,63 +258,103 @@ def json_ld(version: str, description: str, download_url: str) -> str:
     return f'<script type="application/ld+json">\n{text}\n</script>'
 
 
-def demo_credits(songs: list[dict]) -> str:
+def demo_credits(songs: list[dict], lang: str = "en") -> str:
     """One line per demo song: title, the artist as the song asks to be
     credited, licence and source. Static, so every song is credited, with
     or without JavaScript."""
+    by_word, src_word = {
+        "ca": ("de", "font"),
+        "es": ("de", "fuente"),
+    }.get(lang, ("by", "source"))
     items = []
     for song in songs:
         who = song.get("credit_as") or song["artist"]
         items.append(
-            f"      <li>\u201c{_e(song['title'])}\u201d by {_e(who)}, "
+            f"      <li>\u201c{_e(song['title'])}\u201d {by_word} {_e(who)}, "
             f'<a href="{_e(song["licence_url"])}">{_e(song["licence"])}</a>'
-            f' (<a href="{_e(song["source"])}">source</a>)</li>'
+            f' (<a href="{_e(song["source"])}">{src_word}</a>)</li>'
         )
     return "\n".join(items)
 
 
-def blocks(source: Path, version: str, released: str,
-           site_url: str = DEFAULT_SITE_URL) -> dict[str, str]:
+def _localized_listing(source: Path, listing, lang: str):
+    locale = LOCALE_FOR_LANG.get(lang)
+    if not locale:
+        return None
+    loc = listing.translations.get(locale)
+    if loc is not None:
+        return loc
+    # Older release tags (e.g. v3.3.0) predate translations in store/listing.yaml.
+    fallback = ROOT / "store" / "listing.yaml"
+    if fallback.is_file():
+        return load_listing(fallback).translations.get(locale)
+    return None
+
+
+def blocks(
+    source: Path,
+    version: str,
+    released: str,
+    site_url: str = DEFAULT_SITE_URL,
+    *,
+    lang: str = "en",
+    rel: str = "",
+    page_path: str = "",
+) -> dict[str, str]:
     listing = load_listing(source / "store" / "listing.yaml")
     if version not in listing.whats_new:
         raise SystemExit(f"store/listing.yaml has no whats_new for {version}")
     if not site_url.endswith("/"):
         site_url += "/"
+    loc = _localized_listing(source, listing, lang)
+    pitch = loc.short_description if loc is not None else listing.short_description
+    whats_new_text = (
+        loc.whats_new.get(version) if loc is not None else None
+    ) or listing.whats_new[version]
+    captions_map = loc.captions if loc is not None else {}
+
     shots = screenshots(source)
     first, first_caption = shots[0]
+    first_caption = captions_map.get(first, first_caption)
     figures = []
     for name, caption in shots:
-        alt = caption or screenshot_alt(name)
+        shown_caption = captions_map.get(name, caption)
+        alt = shown_caption or screenshot_alt(name)
         width, height = png_size(source / SHOTS / name)
+        img_ref = f"{rel}img/shots/{_e(name)}"
         figures.append(
-            f'  <figure><a href="img/shots/{_e(name)}"><img '
-            f'src="img/shots/{_e(name)}" alt="{_e(alt)}" width="{width}" '
+            f'  <figure><a href="{img_ref}"><img '
+            f'src="{img_ref}" alt="{_e(alt)}" width="{width}" '
             f'height="{height}" loading="lazy"></a>'
-            + (f"<figcaption>{_e(caption)}</figcaption>" if caption else "")
+            + (
+                f"<figcaption>{_e(shown_caption)}</figcaption>"
+                if shown_caption
+                else ""
+            )
             + "</figure>"
         )
     return {
         "version": _e(version),
-        "released": _e(long_date(released)),
-        "pitch": _e(listing.short_description),
-        "features": feature_cards(list(listing.features)),
+        "released": _e(long_date(released, lang)),
+        "pitch": _e(pitch),
+        "features": feature_cards(list(listing.features), lang),
         "whatsnew": "\n".join(
             f"  <li>{_e(item)}</li>"
-            for item in whats_new_items(listing.whats_new[version])
+            for item in whats_new_items(whats_new_text)
         ),
         "shots": "\n".join(figures),
         "meta": share_meta(
             site_url, first, first_caption or screenshot_alt(first),
-            png_size(source / SHOTS / first),
+            png_size(source / SHOTS / first), page_path=page_path,
         ),
         "themecolor": theme_color(),
         "jsonld": json_ld(version,
-                          " ".join(listing.short_description.split()),
+                          " ".join(pitch.split()),
                           store_url(source)),
         # the demo ships with the site, from this checkout
         "credits": demo_credits(json.loads(
             (SITE / "demo" / "songs.json").read_text(encoding="utf-8")
-        )["songs"]),
+        )["songs"], lang),
     }
 
 
@@ -304,12 +386,16 @@ def fill(page: str, values: dict[str, str]) -> str:
 
 def build(source: Path, version: str, released: str, out: Path,
           site_url: str = DEFAULT_SITE_URL) -> None:
-    values = blocks(source, version, released, site_url)
     if out.exists():
         shutil.rmtree(out)
     shutil.copytree(SITE, out, ignore=shutil.ignore_patterns(
         FEATURES.name, FEATURE_ICONS.name))
     for name, want in PAGES.items():
+        lang, rel, page_path = PAGE_META[name]
+        values = blocks(
+            source, version, released, site_url,
+            lang=lang, rel=rel, page_path=page_path,
+        )
         page = (out / name).read_text(encoding="utf-8")
         check_markers(name, page, want)
         (out / name).write_text(fill(page, values), encoding="utf-8",

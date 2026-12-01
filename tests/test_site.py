@@ -101,14 +101,20 @@ def test_site_sources_use_palette_variables_only(name):
 def test_build_fills_every_block_and_links_resolve(tmp_path):
     out = tmp_path / "site"
     build_site.build(ROOT, _version(), "2026-11-19", out)
-    page = (out / "index.html").read_text(encoding="utf-8")
-    for match in build_site.BLOCK.finditer(page):
-        assert match.group(3).strip(), f"gen:{match.group(2)} is empty"
-    assert "November 19, 2026" in page
-    assert "What's new in version" not in page
-    assert " -- " not in page
-    for ref in re.findall(r'(?:src|href|srcset)="([^"#:]+)"', page):
-        assert (out / ref).is_file(), f"index.html links a missing {ref}"
+    for rel_page in ("index.html", "ca/index.html", "es/index.html"):
+        page_path = out / rel_page
+        page = page_path.read_text(encoding="utf-8")
+        for match in build_site.BLOCK.finditer(page):
+            assert match.group(3).strip(), f"{rel_page} gen:{match.group(2)} is empty"
+        assert " -- " not in page
+        for ref in re.findall(r'(?:src|href|srcset)="([^"#:]+)"', page):
+            target = (page_path.parent / ref).resolve()
+            if ref.endswith("/"):
+                target = target / "index.html"
+            assert target.is_file(), f"{rel_page} links a missing {ref}"
+    en_page = (out / "index.html").read_text(encoding="utf-8")
+    assert "November 19, 2026" in en_page
+    assert "What's new in version" not in en_page
     assert (out / ".nojekyll").is_file()
 
 
@@ -562,3 +568,46 @@ def test_release_stats_count_only_the_installable_downloads():
     assert "v3.0.1-beta.1 (prerelease)" in table
     assert "| v1.0.0 | 2026-03-24 | 0 | 0 | 4 | 4 |" in table
     assert table.endswith("| **All releases** | | 5 | 9 | 4 | **18** |")
+
+
+def test_long_date_formats_catalan_and_spanish():
+    assert build_site.long_date("2026-11-19", "en") == "November 19, 2026"
+    assert build_site.long_date("2026-11-19", "ca") == "19 de novembre de 2026"
+    assert build_site.long_date("2026-04-12", "ca") == "12 d'abril de 2026"
+    assert build_site.long_date("2026-11-19", "es") == "19 de noviembre de 2026"
+
+
+def test_localized_pages_render_translated_copy_and_hreflang(tmp_path):
+    out = tmp_path / "site"
+    build_site.build(
+        ROOT, _version(), "2026-11-19", out, site_url="https://stemma.example",
+    )
+    ca = (out / "ca" / "index.html").read_text(encoding="utf-8")
+    es = (out / "es" / "index.html").read_text(encoding="utf-8")
+
+    assert "19 de novembre de 2026" in ca
+    assert "Practica qualsevol cançó amb la banda" in ca
+    assert "Cada instrument pel seu compte" in ca
+    assert "Silencia la teva part i toca amb la banda" in ca
+    assert "../img/shots/" in ca
+    assert '<link rel="canonical" href="https://stemma.example/ca/">' in ca
+    assert '<link rel="alternate" hreflang="ca" href="https://stemma.example/ca/">' in ca
+
+    assert "19 de noviembre de 2026" in es
+    assert "Practica cualquier canción con la banda" in es
+    assert "Cada parte por separado" in es
+    assert "Silencia tu parte y toca con la banda" in es
+    assert "../img/shots/" in es
+    assert '<link rel="canonical" href="https://stemma.example/es/">' in es
+    assert '<link rel="alternate" hreflang="es" href="https://stemma.example/es/">' in es
+
+
+def test_localized_pages_build_from_older_release_without_translations(tmp_path):
+    source = _release(tmp_path, captions=False)
+    (source / "store" / "listing.yaml").write_text(OLD_LISTING, encoding="utf-8")
+    out = tmp_path / "site"
+    build_site.build(source, "2.6.0", "2026-07-31T19:48:21Z", out)
+    ca = (out / "ca" / "index.html").read_text(encoding="utf-8")
+    es = (out / "es" / "index.html").read_text(encoding="utf-8")
+    assert "31 de juliol de 2026" in ca
+    assert "31 de julio de 2026" in es

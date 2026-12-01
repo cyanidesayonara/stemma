@@ -23,7 +23,9 @@
     if (logo) { logo.src = logo.getAttribute("data-" + theme); }
     if (button) {
       var other = theme === "dark" ? "light" : "dark";
-      button.setAttribute("aria-label", "Switch to the " + other + " theme");
+      var label = button.getAttribute("data-label-" + other)
+        || ("Switch to the " + other + " theme");
+      button.setAttribute("aria-label", label);
     }
     // the browser bar follows the theme shown, picked or the system's: the
     // page background, read from the palette

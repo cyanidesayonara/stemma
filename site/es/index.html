@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="es" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>stemma - practica cualquier canción con la banda</title>
+<meta name="description" content="stemma separa cualquier canción en voces, batería, bajo, guitarra, piano y otros, para que silencies tu parte y toques encima. Gratis para Windows, funciona del todo en tu PC.">
+<!-- the link preview (Open Graph, X/Twitter): the release's first Store
+     screenshot, at absolute URLs from the site's address -->
+<meta property="og:title" content="stemma: practica cualquier canción con la banda">
+<meta property="og:description" content="Separa cualquier canción en stems, silencia tu parte y toca encima. Gratis para Windows, funciona del todo en tu PC.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="stemma">
+<!-- gen:meta -->
+<!-- /gen:meta -->
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../img/favicon.png">
+<link rel="apple-touch-icon" href="../img/icon.png">
+<!-- gen:themecolor --><!-- /gen:themecolor -->
+<!-- gen:jsonld --><!-- /gen:jsonld -->
+<link rel="stylesheet" href="../palette.css">
+<link rel="stylesheet" href="../style.css">
+<script>
+  // scripts run: the feature drawings move only while on screen
+  document.documentElement.classList.add("js");
+  // the theme the visitor picked last time, before the first paint
+  try {
+    var saved = localStorage.getItem("stemma-theme");
+    if (saved === "light" || saved === "dark") {
+      document.documentElement.setAttribute("data-theme", saved);
+    }
+  } catch (e) {}
+</script>
+</head>
+<body>
+<!-- Every gen: block is filled by scripts/build_site.py from the released
+     store/listing.yaml and Store screenshots; edit those, not this. -->
+<div class="lanes" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+<div class="wrap">
+
+<nav class="lang" aria-label="Idioma">
+  <a href="../" lang="en" hreflang="en">EN</a>
+  <a href="../ca/" lang="ca" hreflang="ca">CA</a>
+  <a href="./" lang="es" hreflang="es" aria-current="page">ES</a>
+</nav>
+
+<nav class="bar">
+  <picture class="mark">
+    <source srcset="../img/logo-light.svg" media="(prefers-color-scheme: light)">
+    <img class="logo" src="../img/logo-dark.svg" alt="stemma" width="180" height="32" data-dark="../img/logo-dark.svg" data-light="../img/logo-light.svg">
+  </picture>
+  <div class="links">
+    <a href="#try">Pruébalo</a>
+    <a class="wide-only" href="#features">Funciones</a>
+    <a class="wide-only" href="#new">Novedades</a>
+    <a href="#faq">Preguntas</a>
+    <button class="theme" type="button" aria-label="Cambia al tema claro" title="Cambia de tema" data-label-light="Cambia al tema claro" data-label-dark="Cambia al tema oscuro">
+      <svg class="i-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z" fill="currentColor"/></svg>
+    </button>
+  </div>
+</nav>
+
+<header class="top">
+  <h1>Silencia tu parte.<br>Toca con la banda.</h1>
+  <p class="pitch"><!-- gen:pitch --><!-- /gen:pitch --></p>
+  <div class="cta">
+    <a class="button primary" href="https://apps.microsoft.com/detail/9p2w12l8f381">Consíguelo en Microsoft Store</a>
+    <a class="button" href="https://github.com/cyanidesayonara/stemma/releases/latest/download/stemma.zip">Descarga el zip</a>
+  </div>
+  <p class="note">Gratis para Windows 10 y 11. Versión <!-- gen:version --><!-- /gen:version -->, publicada el <!-- gen:released --><!-- /gen:released -->. <a href="#new">Novedades</a></p>
+  <ul class="chips" aria-label="Promesas">
+    <li>Corre en tu PC</li>
+    <li>Sin cuenta</li>
+    <li>Sin suscripción</li>
+    <li>Sin subidas</li>
+  </ul>
+</header>
+
+<section id="try" class="demo" aria-labelledby="try-title">
+  <h2 id="try-title">Prueba el mezclador aquí mismo</h2>
+  <p class="lede">Canciones de uso libre, dos separadas en seis stems y cuatro en cuatro por la propia separación de stemma, y reproducidas con una versión ligera del reproductor de la app. Elige una, silencia una parte, haz solo en otra, arrastra por los carriles para hacer un loop de unos compases, ralentízala o cambia el tono. La app hace lo mismo con cualquier canción que traigas, en tu propio PC.</p>
+  <div class="cockpit" id="cockpit">
+    <div class="songs" id="songs" role="group" aria-label="Canciones"></div>
+    <p class="credit" id="credit" aria-live="polite"></p>
+    <div class="readout" aria-live="off">
+      <span class="badge">Tono: <b data-readout="key">&ndash;</b></span>
+      <span class="badge">Acorde: <b data-readout="chord">&ndash;</b></span>
+      <span class="badge">Tempo: <b data-readout="tempo">&ndash;</b></span>
+    </div>
+    <div class="lanes-wrap">
+      <canvas id="lanes" height="240" tabindex="0" role="slider" aria-label="Posición en la canción" aria-describedby="lanes-hint" aria-valuemin="0" aria-valuemax="40" aria-valuenow="0" aria-valuetext="0:00"></canvas>
+    </div>
+    <div class="transport">
+      <button type="button" class="play" data-act="play" aria-label="Reproducir">
+        <svg class="i-play" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg>
+        <svg class="i-pause" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 4.5h4.5v15H6zM13.5 4.5H18v15h-4.5z" fill="currentColor"/></svg>
+      </button>
+      <span class="time" data-readout="time">0:00</span>
+      <span class="note small" data-readout="status" aria-live="polite"></span>
+      <p class="hint" id="lanes-hint">Toca o haz clic en un carril para saltar ahí, arrastra hacia los lados para marcar un loop A-B. En los carriles, las teclas Izquierda y Derecha mueven 5 segundos.</p>
+    </div>
+    <div class="rack">
+      <div class="card">
+        <h3>Stems</h3>
+        <div class="stems" id="stems"></div>
+      </div>
+      <div class="card">
+        <h3>Loop y Trainer</h3>
+        <div class="row">
+          <button type="button" class="chip" data-act="loop" aria-pressed="false">Loop</button>
+          <button type="button" class="chip" data-act="clear">Limpiar</button>
+          <span class="loop-times" data-readout="loop">Sin loop</span>
+        </div>
+        <label class="row check"><input type="checkbox" data-act="trainer"> <span>Loop Trainer: de 0.75x a 1.0x, un punto más rápido en cada repetición</span></label>
+      </div>
+      <div class="card">
+        <h3>Velocidad y Pitch</h3>
+        <label class="row">Velocidad
+          <select data-act="speed">
+            <option value="0.5">0.5x</option>
+            <option value="0.75">0.75x</option>
+            <option value="0.85">0.85x</option>
+            <option value="1" selected>1.0x</option>
+            <option value="1.25">1.25x</option>
+            <option value="1.5">1.5x</option>
+            <option value="2">2.0x</option>
+          </select>
+        </label>
+        <label class="row">Pitch
+          <select data-act="pitch">
+            <option value="-5">-5 semitonos</option>
+            <option value="-4">-4 semitonos</option>
+            <option value="-3">-3 semitonos</option>
+            <option value="-2">-2 semitonos</option>
+            <option value="-1">-1 semitono</option>
+            <option value="0" selected>original</option>
+            <option value="1">+1 semitono</option>
+            <option value="2">+2 semitonos</option>
+            <option value="3">+3 semitonos</option>
+            <option value="4">+4 semitonos</option>
+            <option value="5">+5 semitonos</option>
+          </select>
+        </label>
+        <label class="row check"><input type="checkbox" data-act="click"> <span>Metrónomo</span></label>
+      </div>
+    </div>
+  </div>
+  <noscript><p class="note">El mezclador necesita JavaScript.</p></noscript>
+  <div class="demo-credits">
+    <p>Canciones en esta demo</p>
+    <ul>
+<!-- gen:credits --><!-- /gen:credits -->
+    </ul>
+  </div>
+</section>
+
+<section class="how" aria-labelledby="how-title">
+  <h2 id="how-title">Cómo funciona</h2>
+  <ol class="steps">
+    <li><b>Importa</b> un archivo MP3, WAV o FLAC, o pega un enlace de YouTube.</li>
+    <li><b>Separa</b> en 2, 4 o 6 stems. Todo pasa en tu PC; la primera vez, stemma descarga los modelos que necesita.</li>
+    <li><b>Practica.</b> Silencia tu parte, haz un loop de los compases difíciles y ralentízalos o cambia el tono mientras los aprendes. Cuando lo tengas, graba tu toma sobre la banda a la velocidad y el tono originales.</li>
+  </ol>
+</section>
+
+<section id="features" aria-labelledby="features-title">
+  <h2 id="features-title">Funciones</h2>
+  <ul class="features">
+<!-- gen:features --><!-- /gen:features -->
+  </ul>
+</section>
+
+<section aria-labelledby="shots-title">
+  <h2 id="shots-title">Capturas</h2>
+  <div class="shots">
+<!-- gen:shots --><!-- /gen:shots -->
+  </div>
+</section>
+
+<section id="new" aria-labelledby="new-title">
+  <h2 id="new-title">Novedades en <!-- gen:version --><!-- /gen:version --></h2>
+  <ul class="news">
+<!-- gen:whatsnew --><!-- /gen:whatsnew -->
+  </ul>
+  <p class="note"><a href="https://github.com/cyanidesayonara/stemma/releases">Todas las versiones</a></p>
+</section>
+
+<section id="faq" aria-labelledby="faq-title">
+  <h2 id="faq-title">Preguntas</h2>
+  <div class="faq">
+    <details>
+      <summary>¿Qué necesito para usarlo?</summary>
+      <p>Un PC de 64 bits con Windows 10 (versión 1809 o posterior) o Windows 11. stemma pesa unos 235 MB. Los modelos de separación se descargan una sola vez, la primera vez que usas cada uno: unos 67 MB para 2 stems, 180 MB para 4 stems y 120 MB para 6 stems, más 83 MB para la detección de beat.</p>
+    </details>
+    <details>
+      <summary>¿Cuánto tarda en separar una canción?</summary>
+      <p>Cada modelo usa la tarjeta gráfica cuando Windows lo permite (DirectML). En una tarjeta gráfica de escritorio rápida, una canción de cinco minutos se separa en 4 o 6 stems en aproximadamente un minuto; el modo de 2 stems (voces y acompañamiento) es aún más rápido. Sin tarjeta gráfica compatible, la separación corre en el procesador y tarda más o menos lo que dura la canción o algo más. La separación corre en segundo plano, así que puedes seguir practicando mientras trabaja, y cada canción se separa una sola vez.</p>
+    </details>
+    <details>
+      <summary>¿Qué archivos puedo usar?</summary>
+      <p>Archivos MP3, WAV y FLAC, o un enlace de YouTube. Puedes exportar tu propia mezcla, un solo stem o un loop en WAV o MP3.</p>
+    </details>
+    <details>
+      <summary>¿Dónde se guardan mis canciones y stems?</summary>
+      <p>En tu PC. Edit &gt; Preferences muestra la carpeta y te deja elegir otra. El zip portátil empieza en <code>%LOCALAPPDATA%\stemma</code>; la versión de Microsoft Store guarda los archivos dentro de su propia carpeta de app, que gestiona Windows. No se sube nada a ningún sitio.</p>
+    </details>
+    <details>
+      <summary>¿Es gratis de verdad?</summary>
+      <p>Sí. No hay anuncios, ni cuenta ni suscripción, y el código fuente es abierto bajo licencia MIT.</p>
+    </details>
+    <details>
+      <summary>Windows me avisó con el zip. ¿Es seguro?</summary>
+      <p>El zip portátil no está firmado con certificado, así que Windows SmartScreen puede mostrar un aviso: elige Más información y luego Ejecutar de todas formas. La versión de Microsoft Store se instala sin aviso. A partir de la v2.6.0 las versiones incluyen un archivo <code>SHA256SUMS.txt</code> para comprobar la descarga.</p>
+    </details>
+  </div>
+</section>
+
+<section class="private" aria-labelledby="private-title">
+  <h2 id="private-title">Tus canciones siguen siendo tuyas</h2>
+  <div class="card wide">
+    <p>La separación corre en tu propia máquina. No se sube nada, no hay cuenta ni telemetría, y una vez descargados los modelos stemma funciona sin conexión. La separación usa tu GPU cuando Windows lo permite y pasa a la CPU cuando no.</p>
+    <p><a href="https://github.com/cyanidesayonara/stemma/blob/main/docs/privacy-policy.md">Política de privacidad</a></p>
+  </div>
+</section>
+
+<footer>
+  <a href="https://github.com/cyanidesayonara/stemma">Código en GitHub</a> &middot;
+  <a href="https://github.com/cyanidesayonara/stemma/issues">Informar de un problema</a> &middot;
+  Licencia MIT &middot; Hecho por Santtu Nykänen
+</footer>
+
+</div>
+<script src="../demo.js"></script>
+<script src="../site.js"></script>
+</body>
+</html>

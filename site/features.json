@@ -5,6 +5,14 @@
       "id": "split",
       "title": "Every part on its own",
       "body": "stemma splits a song into vocals, drums, bass, guitar, piano and other, right on your PC: nothing is uploaded, and there is no account or subscription. Every model uses your graphics card when Windows supports it, and the two-stem vocal remover is quickest of all.",
+      "ca": {
+        "title": "Cada instrument pel seu compte",
+        "body": "stemma separa qualsevol cançó en veus, bateria, baix, guitarra, piano i altres directament al teu PC: no es puja res i no cal compte ni subscripció. Tots els models fan servir la targeta gràfica quan Windows ho permet, i el mode de 2 stems és el més ràpid."
+      },
+      "es": {
+        "title": "Cada parte por separado",
+        "body": "stemma separa cualquier canción en voces, batería, bajo, guitarra, piano y otros directamente en tu PC: no se sube nada ni hace falta cuenta o suscripción. Todos los modelos usan tu tarjeta gráfica cuando Windows lo permite, y el modo de 2 stems es el más rápido."
+      },
       "covers": [
         "Split any song into vocals, drums, bass, guitar, piano, and other",
         "GPU-accelerated separation on every model, with CPU fallback",
@@ -15,6 +23,14 @@
       "id": "mute",
       "title": "Mute your part, keep the band",
       "body": "Mute the part you play and the rest of the band keeps going. Solo a stem to hear exactly what it does, and set each one's volume.",
+      "ca": {
+        "title": "Silencia la teva part, queda't amb la banda",
+        "body": "Silencia la part que toques i la resta de la banda continua sonant. Fes solo d'un stem per escoltar exactament què fa i ajusta el volum de cadascun."
+      },
+      "es": {
+        "title": "Silencia tu parte, quédate con la banda",
+        "body": "Silencia la parte que tocas y el resto de la banda sigue sonando. Haz solo en un stem para oír exactamente qué hace y ajusta el volumen de cada uno."
+      },
       "covers": [
         "Mute your part and play along with the rest of the band",
         "Per-stem mute, solo, and volume"
@@ -24,6 +40,14 @@
       "id": "tempo",
       "title": "Slow it down, change the key",
       "body": "Play anywhere from half speed to double without the pitch dropping, or move the song up to seven semitones either way to suit your voice or tuning. Both change live while it plays.",
+      "ca": {
+        "title": "Alenteix-la, canvia el to",
+        "body": "Toca des de la meitat fins al doble de velocitat sense que baixi el pitch, o puja i baixa la cançó fins a set semitons per adaptar-la a la teva veu o afinació. Tots dos canvien en directe mentre sona."
+      },
+      "es": {
+        "title": "Ralentízala, cambia el tono",
+        "body": "Toca desde la mitad hasta el doble de velocidad sin que baje el pitch, o mueve la canción hasta siete semitonos arriba o abajo para adaptarla a tu voz o afinación. Ambos cambian en directo mientras suena."
+      },
       "covers": [
         "Slow down or speed up from 0.5x to 2x without changing pitch",
         "Transpose up or down seven semitones, tempo unchanged"
@@ -33,6 +57,14 @@
       "id": "loop",
       "title": "Loop the hard bars",
       "body": "Set A and B around the passage that trips you up and drill it. Loop Trainer starts it slow and steps the speed up on every repeat until you play it at full tempo.",
+      "ca": {
+        "title": "Fes un loop dels compassos difícils",
+        "body": "Marca A i B al passatge que se't resisteix i repeteix-lo. El Loop Trainer comença a poc a poc i apuja la velocitat a cada repetició fins que el toques al tempo real."
+      },
+      "es": {
+        "title": "Haz un loop de los compases difíciles",
+        "body": "Marca A y B en el pasaje que se te resiste y machácalo. Loop Trainer empieza despacio y sube la velocidad en cada repetición hasta que lo tocas al tempo real."
+      },
       "covers": [
         "A-B loop to drill a difficult passage",
         "Loop Trainer: speed steps up on every repeat until you reach full tempo"
@@ -42,6 +74,14 @@
       "id": "detect",
       "title": "It reads the song for you",
       "body": "The key and tempo are detected for you, and a chord lane under the waveform shows the chords coming up, so you can read ahead as you play. Transpose it, and the chords follow.",
+      "ca": {
+        "title": "Llegeix la cançó per tu",
+        "body": "Detecta la tonalitat i el tempo automàticament, i una pista d'acords sota la forma d'ona mostra els propers acords perquè puguis llegir per endavant mentre toques. Si la transposes, els acords segueixen."
+      },
+      "es": {
+        "title": "Lee la canción por ti",
+        "body": "Detecta la tonalidad y el tempo automáticamente, y una pista de acordes bajo la forma de onda te muestra los acordes que vienen para que leas por delante mientras tocas. Si transportas, los acordes te siguen."
+      },
       "covers": [
         "Automatic key and tempo detection, with a chord lane that shows the chords ahead"
       ]
@@ -50,6 +90,14 @@
       "id": "metronome",
       "title": "Keep time with the band",
       "body": "The metronome locks to the song's own beats, so it stays with a drummer who speeds up. Tap a tempo or nudge the click, and count yourself in before playback and before each loop.",
+      "ca": {
+        "title": "Ves a temps amb la banda",
+        "body": "El metrònom s'enganxa als beats propis de la cançó, així que segueix fins i tot un bateria que s'accelera. Marca el tempo amb Tap o ajusta el clic i fes un compte enrere abans de començar i a cada loop."
+      },
+      "es": {
+        "title": "Ve a tiempo con la banda",
+        "body": "El metrónomo se engancha a los beats propios de la canción, así que sigue incluso a un batería que se acelera. Marca el tempo con Tap o ajusta el clic y haz una cuenta atrás antes de empezar y en cada loop."
+      },
       "covers": [
         "Beat-synced metronome with tap tempo and nudge",
         "Count-in before playback and before each loop repeat"
@@ -59,6 +107,14 @@
       "id": "record",
       "title": "Record your take",
       "body": "Record yourself over the backing track, at full speed and in the original key. Each take gets its own row in the mixer: set your interface's latency once, then nudge any take into line.",
+      "ca": {
+        "title": "Grava la teva presa",
+        "body": "Grava't sobre l'acompanyament, a velocitat real i en el to original. Cada presa té la seva fila al mesclador: ajusta la latència de la interfície un sol cop i alinea qualsevol presa al detall."
+      },
+      "es": {
+        "title": "Graba tu toma",
+        "body": "Grábate sobre el acompañamiento, a velocidad real y en el tono original. Cada toma tiene su fila en el mezclador: ajusta la latencia de tu interfaz una sola vez y alinea cualquier toma al detalle."
+      },
       "covers": [
         "Record your own take over the backing track",
         "Line up recorded takes with a latency offset and per-take nudge"
@@ -68,6 +124,14 @@
       "id": "lanes",
       "title": "See where every part plays",
       "body": "Each stem gets its own coloured lane in the waveform. Click anywhere to jump there, and the loop shades the bars you are drilling.",
+      "ca": {
+        "title": "Mira on sona cada instrument",
+        "body": "Cada stem té el seu carril de color a la forma d'ona. Clica on vulguis per saltar-hi i el loop ombreja els compassos que estàs treballant."
+      },
+      "es": {
+        "title": "Mira dónde suena cada parte",
+        "body": "Cada stem tiene su carril de color en la forma de onda. Haz clic donde quieras para saltar ahí y el loop sombrea los compases que estás practicando."
+      },
       "covers": [
         "Stacked waveform with a colored lane per stem, click-to-seek, and loop shading"
       ]
@@ -76,6 +140,14 @@
       "id": "files",
       "title": "Bring a song, take your mix",
       "body": "Open or drop in MP3, WAV or FLAC files, several at once, or paste a YouTube link. Export the mix you hear, a single stem, just the loop, or a whole batch of songs, as WAV or MP3.",
+      "ca": {
+        "title": "Porta una cançó, emporta't la mescla",
+        "body": "Obre o arrossega fitxers MP3, WAV o FLAC, diversos alhora, o enganxa un enllaç de YouTube. Exporta la mescla que escoltes, un sol stem, només el loop o tot un lot de cançons en WAV o MP3."
+      },
+      "es": {
+        "title": "Trae una canción, llévate tu mezcla",
+        "body": "Abre o arrastra archivos MP3, WAV o FLAC, varios a la vez, o pega un enlace de YouTube. Exporta la mezcla que escuchas, un solo stem, solo el loop o un lote entero de canciones en WAV o MP3."
+      },
       "covers": [
         "Import MP3, WAV, or FLAC files, several at once, or a YouTube link",
         "Export your mix, a single stem, or just the loop as WAV or MP3, or several songs at once"
@@ -85,6 +157,14 @@
       "id": "library",
       "title": "Ready for the lesson or the gig",
       "body": "Order songs into setlists, tag them, and line up what plays next. Each song keeps its own loop, speed and pitch, and stemma reopens where you stopped.",
+      "ca": {
+        "title": "A punt per a la classe o el bolo",
+        "body": "Ordena les cançons en setlists, etiqueta-les i posa en cua què sona després. Cada tema conserva el seu loop, velocitat i pitch, i stemma torna a obrir-se on ho vas deixar."
+      },
+      "es": {
+        "title": "Listo para la clase o el bolo",
+        "body": "Ordena las canciones en setlists, etiquétalas y pon en cola qué suena después. Cada tema conserva su loop, velocidad y pitch, y stemma vuelve a abrirse donde lo dejaste."
+      },
       "covers": [
         "Picks up where you left off, with each song's own loop, speed, and pitch",
         "Library with tags, setlists, a play queue, search, and shuffle"
@@ -94,6 +174,14 @@
       "id": "keys",
       "title": "Hands stay on the instrument",
       "body": "Play, loop, mute a stem, change speed and pitch, start the metronome and jump around from the keyboard, so you can keep hold of your guitar or sticks while you practise.",
+      "ca": {
+        "title": "Les mans, a l'instrument",
+        "body": "Reprodueix, fes un loop, silencia un stem, canvia velocitat i pitch, engega el metrònom i mou-te per la cançó des del teclat, sense deixar anar la guitarra ni les baquetes."
+      },
+      "es": {
+        "title": "Las manos en el instrumento",
+        "body": "Reproduce, haz un loop, silencia un stem, cambia velocidad y pitch, arranca el metrónomo y muévete por la canción desde el teclado, sin soltar la guitarra ni las baquetas."
+      },
       "covers": [
         "Keyboard shortcuts for the whole practice loop"
       ]

@@ -60,6 +60,38 @@ img { max-width: 100%; height: auto; display: block; }
 .lanes span:nth-child(5) { background: var(--stem-guitar); }
 .lanes span:nth-child(6) { background: var(--stem-piano); }
 
+nav.lang {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  padding-top: 12px;
+}
+
+nav.lang a {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--surface1);
+  background: var(--base);
+  color: var(--subtext);
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+}
+
+nav.lang a:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+nav.lang a[aria-current="page"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--crust);
+}
+
 nav.bar {
   display: flex;
   align-items: center;

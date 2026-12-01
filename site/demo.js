@@ -52,6 +52,7 @@
   var credit = document.getElementById("credit");
   if (!cockpit || !canvas || !canvas.getContext || !picker) { return; }
 
+  var BASE = document.documentElement.getAttribute("data-root") || "";
   var AudioCtx = window.AudioContext || window.webkitAudioContext;
   var NOTE_NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A",
     "Bb", "B"];
@@ -141,7 +142,7 @@
       if (navigator.audioSession) { navigator.audioSession.type = "playback"; }
     } catch (e) {}
     ctx = new AudioCtx();
-    engineReady = ctx.audioWorklet.addModule("stretch-worklet.js")
+    engineReady = ctx.audioWorklet.addModule(BASE + "stretch-worklet.js")
       .then(function () {
         node = new AudioWorkletNode(ctx, "stem-player", {
           numberOfInputs: 0, outputChannelCount: [2] });
@@ -191,7 +192,7 @@
   // samples move to the worklet.
   function decode(song) {
     return Promise.all(song.stems.map(function (id) {
-      return fetch("demo/" + song.id + "/" + id + ".mp3")
+      return fetch(BASE + "demo/" + song.id + "/" + id + ".mp3")
         .then(function (r) {
           if (!r.ok) { throw new Error(r.status); }
           return r.arrayBuffer();
@@ -770,7 +771,7 @@
 
   // ---- the songs ----------------------------------------------------------
   readColors();
-  fetch("demo/songs.json").then(function (r) { return r.json(); })
+  fetch(BASE + "demo/songs.json").then(function (r) { return r.json(); })
     .then(function (data) {
       state.songs = data.songs;
       data.songs.forEach(function (song) {
