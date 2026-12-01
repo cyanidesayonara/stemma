@@ -627,3 +627,105 @@ def test_canonical_docs_agree_on_latest_stable_release_and_versions() -> None:
     assert "3.12" in project
     assert re.search(r"CI/release|CI and releases", project)
 
+
+def test_default_listing_includes_catalan_and_spanish_translations() -> None:
+    data = load_listing(DEFAULT_LISTING_YAML)
+    assert set(data.translations) == {"ca-ES", "es-ES"}
+    for lang, loc in data.translations.items():
+        assert loc.short_description, lang
+        assert loc.description, lang
+        assert len(loc.features) == 20, lang
+        assert len(loc.search_terms) == 7, lang
+        assert "3.3.0" in loc.whats_new, lang
+        assert len(loc.captions) == 6, lang
+        for text in (loc.short_description, loc.description, *loc.whats_new.values()):
+            for paragraph in text.split("\n\n"):
+                assert "\n" not in paragraph
+
+
+def test_validate_listing_checks_translations_limits(tmp_path: Path) -> None:
+    from src.store_listing import LocalizedListing
+
+    shots = tmp_path / "shots"
+    shots.mkdir()
+    for index in range(5):
+        (shots / f"{index}.png").write_bytes(_minimal_png(1920, 1080))
+    bad = LocalizedListing(
+        short_description="Short",
+        description="Long description",
+        features=["Feature one"],
+        search_terms=["x" * 31],
+        whats_new={},
+    )
+    data = _data(translations={"es-ES": bad})
+    with pytest.raises(ValidationError) as exc:
+        validate_listing(data, version="2.6.0", screenshots_dir=shots)
+    assert any("[es-ES] whats_new missing" in err for err in exc.value.errors)
+    assert any("[es-ES] search term exceeds 30 chars" in err for err in exc.value.errors)
+
+
+def test_merge_and_verify_submission_handles_present_translations() -> None:
+    from src.store_listing import (
+        LocalizedListing,
+        merge_submission_listing_metadata,
+        verify_submission_listing_metadata,
+        verify_submission_listing_metadata_applied,
+    )
+
+    es = LocalizedListing(
+        short_description="Corta",
+        description="Descripción en español",
+        features=["Función 1"],
+        search_terms=["stems"],
+        whats_new={"3.3.0": "Novedades 3.3.0"},
+    )
+    ca = LocalizedListing(
+        short_description="Curta",
+        description="Descripció en català",
+        features=["Funció 1"],
+        search_terms=["stems"],
+        whats_new={"3.3.0": "Novetats 3.3.0"},
+    )
+    data = _data(
+        whats_new={"3.3.0": "What's new in version 3.3.0\n\nFaster."},
+        translations={"es-ES": es, "ca-ES": ca},
+    )
+
+    # When only en-us is in Listings, merge does not invent new locale keys.
+    sub_en_only = {"Listings": {"en-us": {"BaseListing": {"Title": "stemma"}}}}
+    merged_en = merge_submission_listing_metadata(
+        sub_en_only, data, release_version="3.3.0",
+    )
+    assert list(merged_en["Listings"]) == ["en-us"]
+
+    # When es-es is present in Listings (and ca-es is not), only en-us and es-es update.
+    sub_with_es = {
+        "Listings": {
+            "en-us": {"BaseListing": {"Title": "stemma"}},
+            "es-es": {"BaseListing": {"Title": "stemma"}},
+        }
+    }
+    merged_es = merge_submission_listing_metadata(
+        sub_with_es, data, release_version="3.3.0",
+    )
+    assert list(merged_es["Listings"]) == ["en-us", "es-es"]
+    assert merged_es["Listings"]["es-es"]["BaseListing"]["Description"] == (
+        "Descripción en español"
+    )
+    verify_submission_listing_metadata(
+        merged_es, data, release_version="3.3.0",
+    )
+    verify_submission_listing_metadata_applied(merged_es, merged_es)
+
+    # Mismatch in translated listing raises ValueError.
+    broken = merge_submission_listing_metadata(
+        sub_with_es, data, release_version="3.3.0",
+    )
+    broken["Listings"]["es-es"]["BaseListing"]["Description"] = "Old"
+    with pytest.raises(ValueError, match="es-es"):
+        verify_submission_listing_metadata(
+            broken, data, release_version="3.3.0",
+        )
+    with pytest.raises(ValueError, match="es-es"):
+        verify_submission_listing_metadata_applied(broken, merged_es)
+

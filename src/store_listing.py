@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import copy
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 from pathlib import Path
 import re
@@ -46,6 +46,18 @@ class StoreIdentity:
 
 
 @dataclass(frozen=True)
+class LocalizedListing:
+    """Localized Store listing copy for one non-default language."""
+
+    short_description: str
+    description: str
+    features: list[str]
+    search_terms: list[str]
+    whats_new: dict[str, str]
+    captions: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
 class ListingData:
     listing_version: str
     short_description: str
@@ -54,6 +66,7 @@ class ListingData:
     search_terms: list[str]
     whats_new: dict[str, str]
     store: StoreIdentity | None = None
+    translations: dict[str, LocalizedListing] = field(default_factory=dict)
 
 
 def _load_store_identity(raw: dict) -> StoreIdentity | None:
@@ -99,6 +112,39 @@ def unwrap_paragraphs(text: str) -> str:
     )
 
 
+def _load_translations(raw: dict) -> dict[str, LocalizedListing]:
+    block = raw.get("translations")
+    if block is None:
+        return {}
+    if not isinstance(block, dict):
+        raise ValueError("translations must be a mapping")
+    out: dict[str, LocalizedListing] = {}
+    for lang, entry in block.items():
+        if not isinstance(entry, dict):
+            raise ValueError(f"translation {lang!r} must be a mapping")
+        whats_new = entry.get("whats_new") or {}
+        if not isinstance(whats_new, dict):
+            raise ValueError(f"translation {lang!r} whats_new must be a mapping")
+        captions_raw = entry.get("captions") or {}
+        if not isinstance(captions_raw, dict):
+            raise ValueError(f"translation {lang!r} captions must be a mapping")
+        out[str(lang).strip()] = LocalizedListing(
+            short_description=unwrap_paragraphs(str(entry.get("short_description", ""))),
+            description=unwrap_paragraphs(str(entry.get("description", ""))),
+            features=[str(item).strip() for item in entry.get("features") or []],
+            search_terms=[str(item).strip() for item in entry.get("search_terms") or []],
+            whats_new={
+                str(key): unwrap_paragraphs(str(value))
+                for key, value in whats_new.items()
+            },
+            captions={
+                str(key).strip(): str(value).strip()
+                for key, value in captions_raw.items()
+            },
+        )
+    return out
+
+
 def load_listing(path: str | Path) -> ListingData:
     raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
@@ -119,6 +165,7 @@ def load_listing(path: str | Path) -> ListingData:
             for key, value in whats_new.items()
         },
         store=_load_store_identity(raw),
+        translations=_load_translations(raw),
     )
 
 
@@ -152,16 +199,20 @@ class ValidationError(Exception):
         super().__init__("\n".join(errors))
 
 
-def validate_listing(
-    data: ListingData,
+def _validate_listing_fields(
+    short_description: str,
+    description: str,
+    features: list[str],
+    search_terms: list[str],
+    whats_new: dict[str, str],
     *,
     version: str,
-    screenshots_dir: str | Path,
-) -> None:
+    prefix: str = "",
+) -> list[str]:
     errors: list[str] = []
-    notes = data.whats_new.get(version, "").strip()
+    notes = whats_new.get(version, "").strip()
     if not notes:
-        errors.append(f"whats_new missing entry for version {version}")
+        errors.append(f"{prefix}whats_new missing entry for version {version}")
     else:
         # Counted with CRLF line breaks, the form Partner Center hands the
         # text back in (see _normalize_listing_text), in case it enforces
@@ -169,43 +220,73 @@ def validate_listing(
         length = len(notes.replace("\n", "\r\n"))
         if length > MAX_WHATS_NEW_LENGTH:
             errors.append(
-                f"whats_new for {version} is {length} chars, "
+                f"{prefix}whats_new for {version} is {length} chars, "
                 f"exceeds {MAX_WHATS_NEW_LENGTH}"
             )
-    if not (1 <= len(data.features) <= MAX_FEATURES):
+    if not (1 <= len(features) <= MAX_FEATURES):
         errors.append(
-            f"features count {len(data.features)} not in 1..{MAX_FEATURES}"
+            f"{prefix}features count {len(features)} not in 1..{MAX_FEATURES}"
         )
-    for feature in data.features:
+    for feature in features:
         if not feature:
-            errors.append("empty feature entry")
+            errors.append(f"{prefix}empty feature entry")
         elif len(feature) > MAX_FEATURE_LENGTH:
             errors.append(
-                f"feature exceeds {MAX_FEATURE_LENGTH} chars: {feature!r}"
+                f"{prefix}feature exceeds {MAX_FEATURE_LENGTH} chars: {feature!r}"
             )
-    if not data.short_description:
-        errors.append("short_description is empty")
-    elif len(data.short_description) > MAX_SHORT_DESCRIPTION_LENGTH:
-        errors.append("short_description exceeds max length")
-    if not data.description.strip():
-        errors.append("description is empty")
-    elif len(data.description) > MAX_DESCRIPTION_LENGTH:
+    if not short_description:
+        errors.append(f"{prefix}short_description is empty")
+    elif len(short_description) > MAX_SHORT_DESCRIPTION_LENGTH:
+        errors.append(f"{prefix}short_description exceeds max length")
+    if not description.strip():
+        errors.append(f"{prefix}description is empty")
+    elif len(description) > MAX_DESCRIPTION_LENGTH:
         errors.append(
-            f"description exceeds {MAX_DESCRIPTION_LENGTH} chars"
+            f"{prefix}description exceeds {MAX_DESCRIPTION_LENGTH} chars"
         )
-    if not (1 <= len(data.search_terms) <= MAX_SEARCH_TERMS):
+    if not (1 <= len(search_terms) <= MAX_SEARCH_TERMS):
         errors.append(
-            f"search_terms count {len(data.search_terms)} not in 1..{MAX_SEARCH_TERMS}"
+            f"{prefix}search_terms count {len(search_terms)} "
+            f"not in 1..{MAX_SEARCH_TERMS}"
         )
-    for term in data.search_terms:
+    for term in search_terms:
         if len(term) > MAX_SEARCH_TERM_LENGTH:
             errors.append(
-                f"search term exceeds {MAX_SEARCH_TERM_LENGTH} chars: {term!r}"
+                f"{prefix}search term exceeds {MAX_SEARCH_TERM_LENGTH} chars: {term!r}"
             )
-    words = sum(len(term.split()) for term in data.search_terms)
+    words = sum(len(term.split()) for term in search_terms)
     if words > MAX_SEARCH_TERM_WORDS:
         errors.append(
-            f"search terms use {words} words, exceeds {MAX_SEARCH_TERM_WORDS}"
+            f"{prefix}search terms use {words} words, exceeds {MAX_SEARCH_TERM_WORDS}"
+        )
+    return errors
+
+
+def validate_listing(
+    data: ListingData,
+    *,
+    version: str,
+    screenshots_dir: str | Path,
+) -> None:
+    errors = _validate_listing_fields(
+        data.short_description,
+        data.description,
+        data.features,
+        data.search_terms,
+        data.whats_new,
+        version=version,
+    )
+    for lang, loc in data.translations.items():
+        errors.extend(
+            _validate_listing_fields(
+                loc.short_description,
+                loc.description,
+                loc.features,
+                loc.search_terms,
+                loc.whats_new,
+                version=version,
+                prefix=f"[{lang}] ",
+            )
         )
 
     shot_dir = Path(screenshots_dir)
@@ -243,6 +324,38 @@ def render_markdown(data: ListingData, *, release_version: str) -> str:
         )
     else:
         store_line = "\n"
+    localized_sections = []
+    for lang, loc in data.translations.items():
+        loc_whats_new = loc.whats_new.get(release_version, "").strip()
+        loc_features = "\n".join(loc.features)
+        loc_search = ", ".join(loc.search_terms)
+        localized_sections.append(
+            f"""---
+
+## Localized listing ({lang})
+
+### Short description ({lang})
+
+{loc.short_description}
+
+### Description ({lang})
+
+{loc.description}
+
+### What's new in this version ({lang})
+
+{loc_whats_new}
+
+### Product features ({lang})
+
+{loc_features}
+
+### Search terms ({lang})
+
+{loc_search}
+"""
+        )
+    localized_block = "\n".join(localized_sections)
     return f"""# Microsoft Store listing copy
 
 Generated from `store/listing.yaml`. Edit the YAML, then run
@@ -296,7 +409,7 @@ Screenshots: `assets/store_listing/screenshots/` (regenerate with
 
 {search_terms}
 
----
+{localized_block}---
 
 ## Notes for future submissions
 
@@ -484,6 +597,36 @@ def _submission_base_listing(
     return base
 
 
+def _find_listing_language_key(listings: dict, language: str) -> str | None:
+    if language in listings:
+        return language
+    target = language.lower()
+    for key in listings:
+        if key.lower() == target:
+            return key
+    base = target.split("-", 1)[0]
+    for key in listings:
+        if key.lower() == base:
+            return key
+    return None
+
+
+def _apply_listing_fields(
+    base: dict,
+    *,
+    description: str,
+    short_description: str,
+    release_notes: str,
+    features: list[str],
+    search_terms: list[str],
+) -> None:
+    base["Description"] = description
+    base["ShortDescription"] = short_description
+    base["ReleaseNotes"] = release_notes
+    base["Features"] = list(features)
+    base["Keywords"] = list(search_terms)
+
+
 def verify_submission_listing_metadata_applied(
     submission: dict,
     expected_submission: dict,
@@ -498,15 +641,27 @@ def verify_submission_listing_metadata_applied(
     ),
 ) -> None:
     """Raise ValueError when GET submission listing differs from pushed payload."""
-    actual_base = _submission_base_listing(submission, language=language)
-    expected_base = _submission_base_listing(expected_submission, language=language)
-    for field in fields:
-        actual = actual_base.get(field)
-        want = expected_base.get(field)
-        if not _listing_field_equal(actual, want):
-            raise ValueError(
-                f"submission BaseListing.{field} does not match the updateMetadata payload",
-            )
+    actual_listings = submission.get("Listings")
+    expected_listings = expected_submission.get("Listings")
+    if not isinstance(actual_listings, dict) or not isinstance(expected_listings, dict):
+        raise ValueError("submission JSON missing Listings object")
+    languages = [language]
+    for exp_key in expected_listings:
+        if exp_key.lower() != language.lower() and _find_listing_language_key(
+            actual_listings, exp_key
+        ) is not None:
+            languages.append(exp_key)
+    for lang in languages:
+        actual_base = _submission_base_listing(submission, language=lang)
+        expected_base = _submission_base_listing(expected_submission, language=lang)
+        for field_name in fields:
+            actual = actual_base.get(field_name)
+            want = expected_base.get(field_name)
+            if not _listing_field_equal(actual, want):
+                raise ValueError(
+                    f"submission BaseListing.{field_name} ({lang}) does not match "
+                    "the updateMetadata payload",
+                )
 
 
 def verify_submission_listing_metadata(
@@ -523,18 +678,39 @@ def verify_submission_listing_metadata(
         language=language,
     )["BaseListing"]
     base = _submission_base_listing(submission, language=language)
-    for field in (
+    for field_name in (
         "Description",
         "ShortDescription",
         "ReleaseNotes",
         "Features",
         "Keywords",
     ):
-        if not _listing_field_equal(base.get(field), expected[field]):
+        if not _listing_field_equal(base.get(field_name), expected[field_name]):
             raise ValueError(
-                f"submission BaseListing.{field} does not match store/listing.yaml "
+                f"submission BaseListing.{field_name} does not match store/listing.yaml "
                 f"for version {release_version}",
             )
+    listings = submission.get("Listings") or {}
+    for lang, loc in data.translations.items():
+        if release_version not in loc.whats_new:
+            continue
+        lang_key = _find_listing_language_key(listings, lang)
+        if lang_key is None:
+            continue
+        loc_base = _submission_base_listing(submission, language=lang_key)
+        loc_expected = {
+            "Description": loc.description,
+            "ShortDescription": loc.short_description,
+            "ReleaseNotes": loc.whats_new[release_version],
+            "Features": loc.features,
+            "Keywords": loc.search_terms,
+        }
+        for field_name, want in loc_expected.items():
+            if not _listing_field_equal(loc_base.get(field_name), want):
+                raise ValueError(
+                    f"submission BaseListing.{field_name} ({lang_key}) does not match "
+                    f"store/listing.yaml for version {release_version}",
+                )
 
 
 def merge_submission_listing_metadata(
@@ -556,11 +732,31 @@ def merge_submission_listing_metadata(
     base = entry.get("BaseListing")
     if not isinstance(base, dict):
         raise ValueError(f"submission listing {lang_key!r} missing BaseListing")
-    base["Description"] = data.description
-    base["ShortDescription"] = data.short_description
-    base["ReleaseNotes"] = data.whats_new[release_version]
-    base["Features"] = list(data.features)
-    base["Keywords"] = list(data.search_terms)
+    _apply_listing_fields(
+        base,
+        description=data.description,
+        short_description=data.short_description,
+        release_notes=data.whats_new[release_version],
+        features=data.features,
+        search_terms=data.search_terms,
+    )
+    for lang, loc in data.translations.items():
+        if release_version not in loc.whats_new:
+            continue
+        loc_key = _find_listing_language_key(listings, lang)
+        if loc_key is None or loc_key == lang_key:
+            continue
+        loc_base = listings[loc_key].get("BaseListing")
+        if not isinstance(loc_base, dict):
+            raise ValueError(f"submission listing {loc_key!r} missing BaseListing")
+        _apply_listing_fields(
+            loc_base,
+            description=loc.description,
+            short_description=loc.short_description,
+            release_notes=loc.whats_new[release_version],
+            features=loc.features,
+            search_terms=loc.search_terms,
+        )
     return merged
 
 

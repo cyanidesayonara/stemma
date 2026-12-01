@@ -227,3 +227,193 @@ whats_new:
 
     Separation is faster too: with a supported graphics card, a
     five-minute song separates into 4 or 6 stems in about a minute.
+
+translations:
+  ca-ES:
+    short_description: |
+      Practica qualsevol cançó amb la banda. stemma separa una pista en veus,
+      bateria, baix, guitarra, piano i altres perquè puguis silenciar la teva
+      part i tocar-hi a sobre. Alenteix-la sense canviar el pitch, fes un loop
+      dels compassos difícils, transposa al teu to i grava la teva presa. Un
+      separador de stems que funciona íntegrament al teu PC: sense compte,
+      sense subscripció i sense pujar res.
+    description: |
+      stemma converteix qualsevol cançó en una eina de pràctica.
+
+      Importa una pista i stemma la separa en stems individuals -- veus,
+      bateria, baix, guitarra, piano i la resta -- perquè puguis silenciar la
+      part que toques i interpretar-la tu. Silencia la guitarra i serà la teva
+      guitarra la que soni a la mescla. Fes solo de bateria per clavar el
+      ritme. Baixa la veu i canta la línia tu. Tria dos stems (veus i
+      acompanyament, la opció més ràpida), quatre stems o tots sis; cada
+      model fa servir la targeta gràfica quan el teu PC ho permet.
+
+      La resta està pensada per aprendre cada part com cal. Marca un loop A-B
+      sobre els dos compassos que se't resisteixen i repeteix-los. Alenteix el
+      passatge sense que baixi el pitch, o activa el Loop Trainer i deixa que
+      stemma pugi la velocitat un graó a cada repetició fins que arribis al
+      tempo real. Transposa tota la cançó a un to que s'adapti a la teva veu
+      o instrument, fins a set semitons amunt o avall, i les lectures de to i
+      acords s'ajusten al moment. Fes un compte enrere, toca amb el metrònom
+      i grava la teva presa sobre l'acompanyament per escoltar com queda.
+
+      stemma llegeix la cançó mentre treballes: tempo, tonalitat i una pista
+      d'acords sota la forma d'ona amb els acords dels propers compassos,
+      perquè puguis llegir per endavant mentre toques. Cada stem té el seu
+      carril de color a la forma d'ona, així veus on entra cada instrument i
+      pots clicar on vulguis per saltar-hi. Tens faders de volum per a cada
+      stem i una biblioteca que recorda on ho vas deixar, amb el loop, la
+      velocitat i el pitch de cada cançó. Etiqueta temes, marca com els
+      portes, ordena'ls en setlists per a una classe o un bolo i posa en cua
+      què sona després.
+
+      La separació es fa a la teva pròpia màquina. No es puja res, no hi ha
+      compte, ni subscripció, ni connexió a internet un cop descarregats els
+      models. Importa fitxers MP3, WAV o FLAC, diversos alhora, o enganxa un
+      enllaç de YouTube, i exporta la teva mescla, un sol stem o només el
+      loop en WAV o MP3 quan te'l vulguis endur.
+
+      Fet per a Windows, amb dreceres de teclat per a tot el flux de pràctica
+      que funcionen en qualsevol distribució de teclat. Tema fosc i clar.
+    features:
+      - "Separa qualsevol cançó en veus, bateria, baix, guitarra, piano i altres"
+      - "Silencia la teva part i toca amb la resta de la banda"
+      - "Mute, solo i volum per a cada stem"
+      - "Separació accelerada per GPU a tots els models, amb retorn a CPU"
+      - "Alenteix o accelera de 0.5x a 2x sense canviar el pitch"
+      - "Loop A-B per practicar un passatge difícil"
+      - "Loop Trainer: la velocitat puja a cada repetició fins al tempo real"
+      - "Transposa fins a set semitons amunt o avall sense canviar el tempo"
+      - "Detecció automàtica de tonalitat i tempo, amb pista d'acords"
+      - "Metrònom sincronitzat amb el beat, tap tempo i ajust fi"
+      - "Compte enrere abans de reproduir i abans de cada repetició del loop"
+      - "Grava la teva pròpia presa sobre la pista d'acompanyament"
+      - "Alinea les preses gravades amb compensació de latència i ajust per presa"
+      - "Forma d'ona apilada amb un carril de color per stem i ombra de loop"
+      - "Importa MP3, WAV o FLAC, diversos alhora, o un enllaç de YouTube"
+      - "Exporta la mescla, un stem o el loop en WAV o MP3, o diversos temes"
+      - "Reprèn on ho vas deixar, amb el loop, velocitat i pitch de cada tema"
+      - "Biblioteca amb etiquetes, setlists, cua de reproducció, cerca i aleatori"
+      - "Dreceres de teclat per a tot el cicle de pràctica"
+      - "Funciona del tot al teu PC: sense compte, sense subscripció ni pujades"
+    search_terms:
+      - separador stems
+      - treure veu
+      - playback
+      - alentir música
+      - practicar guitarra
+      - tocar a sobre
+      - separació àudio
+    whats_new:
+      "3.3.0": |
+        Novetats a la versió 3.3.0
+
+        Els models de 4 stems i 6 stems ara separen amb la targeta gràfica a
+        través de DirectML, igual que el model de 2 stems. Si la targeta
+        gràfica no els pot executar, stemma fa servir el processador com
+        abans.
+
+        La separació també és més ràpida: amb una targeta gràfica compatible,
+        una cançó de cinc minuts se separa en 4 o 6 stems en aproximadament un
+        minut.
+    captions:
+      01_practice.png: "Silencia la teva part i toca amb la banda"
+      02_loop_trainer.png: "Alenteix, transposa i fes un loop dels compassos difícils"
+      03_detected.png: "Tonalitat i tempo detectats, amb els propers acords en un carril"
+      04_import.png: "Separa en 2, 4 o 6 stems amb acceleració per GPU"
+      05_takes.png: "Grava preses sobre els stems i alinea-les"
+      06_setlists.png: "Organitza cançons amb etiquetes i setlists, i posa en cua què sona després"
+  es-ES:
+    short_description: |
+      Practica cualquier canción con la banda. stemma separa una pista en
+      voces, batería, bajo, guitarra, piano y otros, para que silencies tu
+      parte y toques encima. Ralentízala sin cambiar el pitch, haz un loop de
+      los compases difíciles, transporta a tu tono y graba tu toma. Un
+      separador de stems que funciona íntegramente en tu PC: sin cuenta, sin
+      suscripción y sin subir nada.
+    description: |
+      stemma convierte cualquier canción en una herramienta de práctica.
+
+      Importa una pista y stemma la separa en stems individuales -- voces,
+      batería, bajo, guitarra, piano y todo lo demás -- para que puedas
+      silenciar la parte que tocas e interpretarla tú. Silencia la guitarra y
+      será tu guitarra la que suene en la mezcla. Haz solo con la batería para
+      clavar el ritmo. Baja la voz y canta la línea tú. Elige dos stems (voces
+      y acompañamiento, la opción más rápida), cuatro stems o los seis; cada
+      modelo usa la tarjeta gráfica cuando tu PC lo permite.
+
+      Todo lo demás está pensado para aprender una parte como toca. Marca un
+      loop A-B sobre los dos compases que se te resisten y repítelos.
+      Ralentiza el pasaje sin que baje el pitch, o activa el Loop Trainer y
+      deja que stemma suba la velocidad un punto en cada repetición hasta que
+      llegues al tempo real. Transporta toda la canción a un tono que encaje
+      con tu voz o instrumento, hasta siete semitonos arriba o abajo, y las
+      lecturas de tono y acordes te siguen. Haz una cuenta atrás, toca con el
+      metrónomo y graba tu toma sobre el acompañamiento para escuchar cómo
+      quedó de verdad.
+
+      stemma lee la canción mientras trabajas: tempo, tonalidad y una pista
+      de acordes bajo la forma de onda con los acordes de los próximos
+      compases, para que puedas leer por delante mientras tocas. Cada stem
+      tiene su carril de color en la forma de onda, así ves dónde entra cada
+      parte y puedes hacer clic donde quieras para saltar ahí. Hay faders de
+      volumen por stem y una biblioteca que recuerda dónde lo dejaste, con el
+      loop, la velocidad y el pitch de cada canción. Etiqueta temas, marca qué
+      tal los llevas, ordénalos en setlists para una clase o un bolo y pon en
+      cola qué suena después.
+
+      La separación corre en tu propia máquina. No se sube nada, no hay
+      cuenta, ni suscripción, ni conexión a internet una vez descargados los
+      modelos. Importa archivos MP3, WAV o FLAC, varios a la vez, o pega un
+      enlace de YouTube, y exporta tu propia mezcla, un solo stem o solo el
+      loop en WAV o MP3 cuando quieras llevártelo.
+
+      Hecho para Windows, con atajos de teclado para todo el flujo de práctica
+      que funcionan en cualquier distribución de teclado. Tema oscuro y claro.
+    features:
+      - "Separa cualquier canción en voces, batería, bajo, guitarra, piano y otros"
+      - "Silencia tu parte y toca con el resto de la banda"
+      - "Mute, solo y volumen por cada stem"
+      - "Separación acelerada por GPU en todos los modelos, con retorno a CPU"
+      - "Ralentiza o acelera de 0.5x a 2x sin cambiar el pitch"
+      - "Loop A-B para machacar un pasaje difícil"
+      - "Loop Trainer: la velocidad sube en cada repetición hasta el tempo real"
+      - "Transporta hasta siete semitonos arriba o abajo sin cambiar el tempo"
+      - "Detección automática de tonalidad y tempo, con pista de acordes"
+      - "Metrónomo sincronizado con el beat, tap tempo y ajuste fino"
+      - "Cuenta atrás antes de reproducir y antes de cada repetición del loop"
+      - "Graba tu propia toma sobre la pista de acompañamiento"
+      - "Alinea las tomas grabadas con compensación de latencia y ajuste por toma"
+      - "Forma de onda apilada con un carril de color por stem y sombreado de loop"
+      - "Importa MP3, WAV o FLAC, varios a la vez, o un enlace de YouTube"
+      - "Exporta tu mezcla, un stem o el loop en WAV o MP3, o varios temas"
+      - "Retoma donde lo dejaste, con el loop, velocidad y pitch de cada tema"
+      - "Biblioteca con etiquetas, setlists, cola de reproducción, búsqueda y aleatorio"
+      - "Atajos de teclado para todo el ciclo de práctica"
+      - "Funciona del todo en tu PC: sin cuenta, sin suscripción ni subidas"
+    search_terms:
+      - separador stems
+      - quitar voz
+      - backing track
+      - ralentizar música
+      - practicar guitarra
+      - tocar encima
+      - separación audio
+    whats_new:
+      "3.3.0": |
+        Novedades en la versión 3.3.0
+
+        Los modelos de 4 stems y 6 stems ahora separan con tu tarjeta gráfica
+        mediante DirectML, igual que el modelo de 2 stems. Si la tarjeta
+        gráfica no puede ejecutarlos, stemma usa el procesador como antes.
+
+        La separación también es más rápida: con una tarjeta gráfica
+        compatible, una canción de cinco minutos se separa en 4 o 6 stems en
+        aproximadamente un minuto.
+    captions:
+      01_practice.png: "Silencia tu parte y toca con la banda"
+      02_loop_trainer.png: "Ralentiza, transporta y haz un loop de los compases difíciles"
+      03_detected.png: "Tonalidad y tempo detectados, con los próximos acordes en un carril"
+      04_import.png: "Separa en 2, 4 o 6 stems con aceleración por GPU"
+      05_takes.png: "Graba tomas sobre los stems y alinéalas"
+      06_setlists.png: "Organiza canciones con etiquetas y setlists, y pon en cola qué suena después"
