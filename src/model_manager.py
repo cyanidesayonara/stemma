@@ -53,11 +53,13 @@ MODEL_FILE_SIZES = {
     "htdemucs_6s.onnx": 2_390_444,
     "htdemucs_6s.onnx.data": 117_178_368,
     "UVR-MDX-NET-Inst_HQ_3.onnx": 66_759_214,
+    "scnet_small_T476_f16w.onnx": 22_970_286,
     "beat_this.onnx": 83_077_778,
 }
 # What the user sees instead of file names.
 MODEL_LABELS = {
     "htdemucs": "4-stem model",
+    "scnet_small": "4-stem fast model (SCNet)",
     "htdemucs_6s": "6-stem model",
     "mdx_inst_hq3": "2-stem model",
     "beat_this": "beat detection model",
@@ -359,6 +361,11 @@ class ModelManager(QObject):
             return _MODEL_FILES[model_key]
         if model_key == "beat_this":
             return (_BEAT_THIS_FILE,)
+        if model_key.startswith("scnet_"):
+            # Deferred: scnet_separator imports this module (discard_model_files).
+            from src.scnet_separator import SCNET_MODELS
+
+            return (SCNET_MODELS[model_key]["file"],)
         # Deferred: mdx_separator imports this module (discard_model_files).
         from src.mdx_separator import MDX_MODELS
 
@@ -426,6 +433,29 @@ class ModelManager(QObject):
         from src.mdx_separator import MDX_MODELS
 
         info = MDX_MODELS[model_key]
+        self._active_downloader = ModelDownloader(
+            model_key, self.models_dir,
+            url=info["url"], file_name=info["file"],
+            expected_sha256=info["sha256"],
+        )
+        return self._active_downloader
+
+    def scnet_model_path(self, model_key: str = "scnet_small") -> str:
+        """Return the expected local path to an SCNet ONNX model."""
+        return os.path.join(self.models_dir, self._files_for(model_key)[0])
+
+    def is_scnet_model_downloaded(self, model_key: str = "scnet_small") -> bool:
+        """Check that the SCNet model exists with its expected size."""
+        return self._is_key_downloaded(model_key)
+
+    def download_scnet_model(
+        self, model_key: str = "scnet_small",
+    ) -> ModelDownloader:
+        """Create a downloader for an SCNet model (not started)."""
+        # Deferred: scnet_separator imports this module (discard_model_files).
+        from src.scnet_separator import SCNET_MODELS
+
+        info = SCNET_MODELS[model_key]
         self._active_downloader = ModelDownloader(
             model_key, self.models_dir,
             url=info["url"], file_name=info["file"],

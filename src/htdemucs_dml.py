@@ -38,6 +38,8 @@ PATCH_VERSION = 1
 
 DML_SIDECAR_SUFFIX = ".dml.onnx"
 HTDEMUCS_MODEL_FILES = frozenset({"htdemucs.onnx", "htdemucs_6s.onnx"})
+SCNET_MODEL_FILES = frozenset({"scnet_small_T476_f16w.onnx"})
+DML_PATCHABLE_MODEL_FILES = HTDEMUCS_MODEL_FILES | SCNET_MODEL_FILES
 
 _META_PATCH_VERSION = "stemma_dml_patch_version"
 _META_SOURCE_SHA256 = "stemma_dml_source_sha256"
@@ -62,6 +64,11 @@ def dml_sidecar_path(model_path: str | os.PathLike[str]) -> str:
 def is_htdemucs_model_path(model_path: str | os.PathLike[str]) -> bool:
     """Return True if *model_path* points to a canonical HTDemucs ONNX file."""
     return os.path.basename(os.fspath(model_path)) in HTDEMUCS_MODEL_FILES
+
+
+def is_dml_patchable_model_path(model_path: str | os.PathLike[str]) -> bool:
+    """Return True if *model_path* points to a model that benefits from DML patching."""
+    return os.path.basename(os.fspath(model_path)) in DML_PATCHABLE_MODEL_FILES
 
 
 # ---------------------------------------------------------------------------
@@ -506,12 +513,46 @@ def _lift_conv_transpose_1d_to_2d(
     return [unsq, bytes(ct), sq], [*unsq_inputs, *ct_inputs, *sq_inputs]
 
 
+def _resolve_conv_split_sizes(
+    node: dict,
+    axis: int,
+    inits: dict[str, dict],
+    producer_by_output: dict[str, dict] | None,
+) -> list[int] | None:
+    """Infer equal 2-way channel Split sizes from a preceding Conv weight."""
+    if producer_by_output is None or axis != 1 or len(node["outputs"]) != 2:
+        return None
+    src_name = node["inputs"][0] if node["inputs"] else ""
+    producer = producer_by_output.get(src_name)
+    if producer is None or producer["op_type"] != "Conv" or len(producer["inputs"]) < 2:
+        return None
+    w_name = producer["inputs"][1]
+    if w_name not in inits:
+        cast_node = producer_by_output.get(w_name)
+        if (
+            cast_node is None
+            or cast_node["op_type"] != "Cast"
+            or not cast_node["inputs"]
+        ):
+            return None
+        w_name = cast_node["inputs"][0]
+    weight = inits.get(w_name)
+    if weight is None or not weight["dims"]:
+        return None
+    channels = weight["dims"][0]
+    if not isinstance(channels, int) or channels <= 0 or channels % 2 != 0:
+        return None
+    half = channels // 2
+    return [half, half]
+
+
 def _resolve_split_sizes(
     node: dict,
     axis: int,
     inits: dict[str, dict],
     vi_map: dict[str, dict],
     model_dir: str | None,
+    producer_by_output: dict[str, dict] | None = None,
 ) -> tuple[list[int], str | None]:
     """Resolve static per-output Split sizes from initializer, attribute, or value_info."""
     dropped_init: str | None = None
@@ -534,6 +575,12 @@ def _resolve_split_sizes(
         sizes = []
         for out_name in node["outputs"]:
             if not out_name or out_name not in vi_map:
+                conv_sizes = _resolve_conv_split_sizes(
+                    node, axis, inits, producer_by_output
+                )
+                if conv_sizes is not None:
+                    sizes = conv_sizes
+                    break
                 raise ValueError(
                     f"Split node {node['name']!r} has missing output shape metadata for {out_name!r}"
                 )
@@ -572,6 +619,12 @@ def _plan_rewrites(
     weights_to_4d: set[str] = set()
     split_specs: dict[int, tuple[int, list[int]]] = {}
     dropped_inits: set[str] = set()
+    producer_by_output = {
+        out_name: node
+        for node in nodes
+        for out_name in node["outputs"]
+        if out_name
+    }
 
     for idx, node in enumerate(nodes):
         if node["domain"] not in _DEFAULT_DOMAINS:
@@ -597,7 +650,7 @@ def _plan_rewrites(
         elif op == "Split":
             axis = int(node["attrs"].get("axis", 0))  # type: ignore[call-overload]
             sizes, dropped_init = _resolve_split_sizes(
-                node, axis, inits, vi_map, model_dir
+                node, axis, inits, vi_map, model_dir, producer_by_output
             )
             split_specs[idx] = (axis, sizes)
             if dropped_init:
@@ -872,9 +925,9 @@ def ensure_dml_model(model_path: str) -> str:
         return model_path
 
 
-def prepare_htdemucs_dml_path(model_path: str) -> str:
-    """Return the DirectML sidecar for HTDemucs when DirectML is available."""
-    if not is_htdemucs_model_path(model_path):
+def prepare_dml_model_path(model_path: str) -> str:
+    """Return the DirectML sidecar for a patchable model when DirectML is available."""
+    if not is_dml_patchable_model_path(model_path):
         return model_path
 
     # Deferred import keeps cold app startup free of ONNX Runtime load time.
@@ -883,3 +936,10 @@ def prepare_htdemucs_dml_path(model_path: str) -> str:
     if "DmlExecutionProvider" not in ort.get_available_providers():
         return model_path
     return ensure_dml_model(model_path)
+
+
+def prepare_htdemucs_dml_path(model_path: str) -> str:
+    """Return the DirectML sidecar for HTDemucs when DirectML is available."""
+    if not is_htdemucs_model_path(model_path):
+        return model_path
+    return prepare_dml_model_path(model_path)

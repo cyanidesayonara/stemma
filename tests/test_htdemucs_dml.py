@@ -725,3 +725,41 @@ def test_real_htdemucs_models_load_and_match_cpu_on_directml(tmp_path, model_nam
         cos = float(np.dot(cpu_out.ravel().astype(np.float64), dml_out.ravel().astype(np.float64)) / denom)
         assert snr_db >= 60.0
         assert cos >= 0.99999
+
+
+def test_rewrites_split_from_conv_weight_channels_without_value_info():
+    from src.htdemucs_dml import is_dml_patchable_model_path
+
+    assert is_dml_patchable_model_path("models/scnet_small_T476_f16w.onnx")
+    assert not is_dml_patchable_model_path("models/other.onnx")
+
+    weight = np.ones((4, 2, 1, 1), dtype=np.float32) * 0.25
+    raw_model = _model(
+        nodes=[
+            _node("Cast", ["w_raw"], ["w"], attrs=[_attr_int("to", 1)]),
+            _node("Conv", ["x", "w"], ["c"]),
+            _node(
+                "Split",
+                ["c"],
+                ["a", "b"],
+                name="glu_split",
+                attrs=[_attr_int("axis", 1), _attr_int("num_outputs", 2)],
+            ),
+            _node("Sigmoid", ["b"], ["sig"]),
+            _node("Mul", ["a", "sig"], ["y"]),
+        ],
+        inputs=[_value_info("x", 1, [1, 2, 3, 4])],
+        outputs=[_value_info("y", 1, [1, 2, 3, 4])],
+        initializers=[_tensor_f32("w_raw", weight)],
+    )
+    patched_bytes, changes = patch_onnx_bytes(raw_model)
+    assert changes == 1
+
+    x_in = np.linspace(-1.0, 1.0, 24, dtype=np.float32).reshape(1, 2, 3, 4)
+    s_orig = ort.InferenceSession(raw_model, providers=["CPUExecutionProvider"])
+    s_pat = ort.InferenceSession(patched_bytes, providers=["CPUExecutionProvider"])
+    np.testing.assert_allclose(
+        s_pat.run(None, {"x": x_in})[0],
+        s_orig.run(None, {"x": x_in})[0],
+        atol=1e-6,
+    )

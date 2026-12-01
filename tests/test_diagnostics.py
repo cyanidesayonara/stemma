@@ -276,7 +276,7 @@ def test_collect_model_providers_skips_dml_sidecar_and_uses_prepared_path(
         "src.data_paths.platform_user_data_dir", lambda: str(tmp_path),
     )
     monkeypatch.setattr(
-        diagnostics_module, "prepare_htdemucs_dml_path", fake_prepare,
+        diagnostics_module, "prepare_dml_model_path", fake_prepare,
     )
     monkeypatch.setattr(onnx_session, "create_onnx_session", fake_session)
     monkeypatch.setattr(
