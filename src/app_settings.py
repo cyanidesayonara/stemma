@@ -88,11 +88,13 @@ SEPARATION_MODELS: tuple[tuple[str, str], ...] = (
     ("htdemucs", "4-stem (vocals, drums, bass, other)"),
     ("htdemucs_6s", "6-stem (+ guitar, piano)"),
     ("mdx_inst_hq3", "2-stem fast (vocals + other)"),
+    ("scnet_small", "4-stem fast (SCNet)"),
 )
 SEPARATION_MODEL_TOOLTIP = (
-    "4 and 6 stems separate every instrument; 2 stems splits the vocals "
-    "from everything else (the Other stem) and is faster. All models use "
-    "your GPU when available and fall back to the CPU."
+    "4 and 6 stems separate every instrument; 4-stem fast (SCNet) is a "
+    "compact, faster 4-stem option; 2 stems splits the vocals from "
+    "everything else (the Other stem). All models use your GPU when "
+    "available and fall back to the CPU."
 )
 
 

@@ -13,6 +13,7 @@ COMPLETION_STATE_VERSION = 1
 
 EXPECTED_STEMS: dict[str, tuple[str, ...]] = {
     "htdemucs": ("drums", "bass", "other", "vocals"),
+    "scnet_small": ("drums", "bass", "other", "vocals"),
     "htdemucs_6s": (
         "drums",
         "bass",

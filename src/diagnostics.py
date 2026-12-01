@@ -4,7 +4,7 @@ import os
 import sys
 import tempfile
 
-from src.htdemucs_dml import is_dml_sidecar, prepare_htdemucs_dml_path
+from src.htdemucs_dml import is_dml_sidecar, prepare_dml_model_path
 from src.version import __version__
 
 
@@ -38,7 +38,7 @@ def collect_model_providers() -> list[tuple[str, str]]:
     for name in sorted(os.listdir(models_dir)):
         if not name.endswith(".onnx") or is_dml_sidecar(name):
             continue
-        session_path = prepare_htdemucs_dml_path(os.path.join(models_dir, name))
+        session_path = prepare_dml_model_path(os.path.join(models_dir, name))
         try:
             session = create_onnx_session(session_path)
         except Exception as exc:  # noqa: BLE001 - reported, never raised
