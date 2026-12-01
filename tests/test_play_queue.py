@@ -742,6 +742,85 @@ class TestMainWindowPlayQueueWiring:
             assert window.play_queue.is_setlist_active is False
             assert window.play_queue.up_next == [s2]
 
+    def test_play_setlist_on_already_open_looping_song_holds_off_loop(self, window):
+        workers = []
+
+        def make_worker(paths):
+            w = _FakeStemLoadWorker(paths)
+            workers.append(w)
+            return w
+
+        s1, s2, _s3 = [s.id for s in window._library.songs]
+        sl = window._library.create_setlist("Lesson 1", [s1, s2])
+
+        with patch.object(
+            main_window_module, "StemLoadWorker", side_effect=make_worker, create=True,
+        ), patch.object(window._player, "play"):
+            window._library_panel.select_song(s1)
+            arrays, sr = player_module.read_stem_files(workers[-1].stem_paths)
+            workers[-1].completed.emit(arrays, sr)
+            assert window._current_song_id == s1
+
+            window._player_controls.restore_loop_state(0.0005, 0.001, True)
+            expected_a, expected_b = window._player.loop_a, window._player.loop_b
+            assert window._player.looping is True
+            assert window._practice_state(s1).looping is True
+
+            assert window.play_setlist(sl.id) is True
+
+            assert window._player.looping is False
+            assert window._player_controls._loop_toggle_btn.isChecked() is False
+            assert window._player.loop_a == pytest.approx(expected_a)
+            assert window._player.loop_b == pytest.approx(expected_b)
+            assert window._loop_held_off is True
+            assert window._practice_state(s1).looping is True
+
+            # Changing another practice control keeps the held-off loop preference.
+            window._player.set_speed(0.75)
+            assert window._practice_state(s1).looping is True
+
+            # Manually re-enabling the loop clears the held-off flag.
+            window._player_controls._loop_toggle_btn.click()
+            assert window._loop_held_off is False
+
+    def test_play_setlist_on_already_open_looping_song_outside_view_holds_off_loop(
+        self, window,
+    ):
+        workers = []
+
+        def make_worker(paths):
+            w = _FakeStemLoadWorker(paths)
+            workers.append(w)
+            return w
+
+        s1, s2, s3 = [s.id for s in window._library.songs]
+        sl = window._library.create_setlist("Lesson 1", [s1, s2])
+        other_sl = window._library.create_setlist("Other", [s3])
+
+        with patch.object(
+            main_window_module, "StemLoadWorker", side_effect=make_worker, create=True,
+        ), patch.object(window._player, "play"):
+            window._library_panel.select_song(s1)
+            arrays, sr = player_module.read_stem_files(workers[-1].stem_paths)
+            workers[-1].completed.emit(arrays, sr)
+            assert window._current_song_id == s1
+
+            window._player_controls.restore_loop_state(0.0005, 0.001, True)
+            expected_a, expected_b = window._player.loop_a, window._player.loop_b
+            assert window._player.looping is True
+
+            # Filter the library view so s1 is no longer visible (not in_view).
+            window._library_panel.set_collection_filter("setlist", other_sl.id)
+
+            assert window.play_setlist(sl.id) is True
+
+            assert window._player.looping is False
+            assert window._player_controls._loop_toggle_btn.isChecked() is False
+            assert window._player.loop_a == pytest.approx(expected_a)
+            assert window._player.loop_b == pytest.approx(expected_b)
+            assert window._loop_held_off is True
+            assert window._practice_state(s1).looping is True
+
     def test_remove_song_prunes_queue_and_session_round_trip(self, qapp, tmp_path):
         lib = _build_real_library(tmp_path, count=3)
         s1, s2, s3 = [s.id for s in lib.songs]
