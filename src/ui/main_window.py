@@ -1897,6 +1897,26 @@ class MainWindow(QMainWindow):
         finally:
             self._restoring_practice = False
 
+    def _hold_off_loop_for_autoplay(self) -> None:
+        """Disable active looping on an already-open song started via autoplay.
+
+        Mirrors ``_restore_practice_state(..., autoplay=True)`` so a setlist or
+        queue can advance past the current song without forgetting its saved
+        loop preference.
+        """
+        if not self._player.looping:
+            return
+        self._restoring_practice = True
+        try:
+            self._player_controls.restore_loop_state(
+                self._player.loop_a,
+                self._player.loop_b,
+                False,
+            )
+            self._loop_held_off = True
+        finally:
+            self._restoring_practice = False
+
     def _restore_song_detection(self, song_id: str) -> None:
         """Restore cached beat, key, tempo, and chord data for a song."""
         prefix = f"detection/{song_id}"
@@ -2342,6 +2362,7 @@ class MainWindow(QMainWindow):
                     return True
                 if self._current_song_id == next_id:
                     self._pending_autoplay_song_id = None
+                    self._hold_off_loop_for_autoplay()
                     if from_auto_finish:
                         self._player.seek(0)
                     self._player.play()
@@ -2369,6 +2390,7 @@ class MainWindow(QMainWindow):
                     next_id,
                 )
             elif self._current_song_id == next_id:
+                self._hold_off_loop_for_autoplay()
                 if from_auto_finish:
                     self._player.seek(0)
                 self._player.play()
