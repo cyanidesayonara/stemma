@@ -645,22 +645,25 @@ def verify_submission_listing_metadata_applied(
     expected_listings = expected_submission.get("Listings")
     if not isinstance(actual_listings, dict) or not isinstance(expected_listings, dict):
         raise ValueError("submission JSON missing Listings object")
-    languages = [language]
+    lang_pairs: list[tuple[str, str]] = [(language, language)]
     for exp_key in expected_listings:
-        if exp_key.lower() != language.lower() and _find_listing_language_key(
-            actual_listings, exp_key
-        ) is not None:
-            languages.append(exp_key)
-    for lang in languages:
-        actual_base = _submission_base_listing(submission, language=lang)
-        expected_base = _submission_base_listing(expected_submission, language=lang)
+        if exp_key.lower() == language.lower():
+            continue
+        actual_key = _find_listing_language_key(actual_listings, exp_key)
+        if actual_key is not None:
+            lang_pairs.append((actual_key, exp_key))
+    for actual_lang, exp_lang in lang_pairs:
+        actual_base = _submission_base_listing(submission, language=actual_lang)
+        expected_base = _submission_base_listing(
+            expected_submission, language=exp_lang,
+        )
         for field_name in fields:
             actual = actual_base.get(field_name)
             want = expected_base.get(field_name)
             if not _listing_field_equal(actual, want):
                 raise ValueError(
-                    f"submission BaseListing.{field_name} ({lang}) does not match "
-                    "the updateMetadata payload",
+                    f"submission BaseListing.{field_name} ({actual_lang}) "
+                    "does not match the updateMetadata payload",
                 )
 
 

@@ -729,3 +729,21 @@ def test_merge_and_verify_submission_handles_present_translations() -> None:
     with pytest.raises(ValueError, match="es-es"):
         verify_submission_listing_metadata_applied(broken, merged_es)
 
+    # Base-language fallback ("es" in actual submission vs "es-es" in expected/YAML).
+    sub_base_es = {
+        "Listings": {
+            "en-us": {"BaseListing": {"Title": "stemma"}},
+            "es": {"BaseListing": {"Title": "stemma"}},
+        }
+    }
+    merged_base_es = merge_submission_listing_metadata(
+        sub_base_es, data, release_version="3.3.0",
+    )
+    assert merged_base_es["Listings"]["es"]["BaseListing"]["Description"] == (
+        "Descripción en español"
+    )
+    verify_submission_listing_metadata(
+        merged_base_es, data, release_version="3.3.0",
+    )
+    verify_submission_listing_metadata_applied(merged_base_es, merged_es)
+

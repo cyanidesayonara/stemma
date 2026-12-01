@@ -98,7 +98,7 @@ Practica qualsevol cançó amb la banda. stemma separa una pista en veus, bateri
 
 stemma converteix qualsevol cançó en una eina de pràctica.
 
-Importa una pista i stemma la separa en stems individuals -- veus, bateria, baix, guitarra, piano i la resta -- perquè puguis silenciar la part que toques i interpretar-la tu. Silencia la guitarra i serà la teva guitarra la que soni a la mescla. Fes solo de bateria per clavar el ritme. Baixa la veu i canta la línia tu. Tria dos stems (veus i acompanyament, la opció més ràpida), quatre stems o tots sis; cada model fa servir la targeta gràfica quan el teu PC ho permet.
+Importa una pista i stemma la separa en stems individuals -- veus, bateria, baix, guitarra, piano i la resta -- perquè puguis silenciar la part que toques i interpretar-la tu. Silencia la guitarra i serà la teva guitarra la que soni a la mescla. Fes solo de bateria per clavar el ritme. Baixa la veu i canta la línia tu. Tria dos stems (veus i acompanyament, l'opció més ràpida), quatre stems o tots sis; cada model fa servir la targeta gràfica quan el teu PC ho permet.
 
 La resta està pensada per aprendre cada part com cal. Marca un loop A-B sobre els dos compassos que se't resisteixen i repeteix-los. Alenteix el passatge sense que baixi el pitch, o activa el Loop Trainer i deixa que stemma pugi la velocitat un graó a cada repetició fins que arribis al tempo real. Transposa tota la cançó a un to que s'adapti a la teva veu o instrument, fins a set semitons amunt o avall, i les lectures de to i acords s'ajusten al moment. Fes un compte enrere, toca amb el metrònom i grava la teva presa sobre l'acompanyament per escoltar com queda.
 
