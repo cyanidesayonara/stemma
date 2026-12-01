@@ -197,5 +197,5 @@ def test_populate_demo_library_adds_setlists_tags_and_playable_companions(tmp_pa
     assert "Friday Gig" in setlists
     assert "Lesson Prep" in setlists
     assert setlists["Friday Gig"].id == setlist_id
-    assert setlists["Friday Gig"].song_ids == [primary_id, *companion_ids]
+    assert setlists["Friday Gig"].song_ids == [primary_id, *companion_ids[:2]]
     assert primary_id in setlists["Lesson Prep"].song_ids

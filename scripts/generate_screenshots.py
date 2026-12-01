@@ -59,7 +59,6 @@ from scripts.render_ui_review import (  # noqa: E402
 )
 from src.beat_detector import transpose_chord  # noqa: E402
 from src.library import SongLibrary  # noqa: E402
-from src.practice_state import PracticeState  # noqa: E402
 from src.separation_state import (  # noqa: E402
     EXPECTED_STEMS,
     write_completion_marker,
@@ -116,21 +115,18 @@ COMPANION_SONGS = (
         "artist": "Acoustic Trio",
         "tags": ["gig", "acoustic"],
         "practice_status": "ready",
-        "practice": PracticeState(speed=0.85),
     },
     {
         "title": "Midnight Groove",
         "artist": "Session Band",
         "tags": ["gig", "funk"],
         "practice_status": "learning",
-        "practice": PracticeState(loop_a=12.0, loop_b=24.0, looping=True, pitch=-2),
     },
     {
         "title": "Autumn Waltz",
         "artist": "Quartet",
         "tags": ["jazz", "lesson"],
         "practice_status": "practicing",
-        "practice": PracticeState(speed=0.9),
     },
 )
 
@@ -302,10 +298,10 @@ def populate_demo_library(
         companion_ids.append(song.id)
 
     friday_gig = library.create_setlist(
-        "Friday Gig", [primary_song_id, *companion_ids],
+        "Friday Gig", [primary_song_id, *companion_ids[:2]],
     )
     library.create_setlist(
-        "Lesson Prep", [companion_ids[1], primary_song_id],
+        "Lesson Prep", [companion_ids[2], primary_song_id],
     )
     return friday_gig.id, companion_ids
 
@@ -313,20 +309,14 @@ def populate_demo_library(
 def stage_setlists(
     app, window, setlist_id: str | None, companion_ids: tuple[str, ...] | list[str],
 ) -> None:
-    """Show a filtered setlist, tags, practice badges, and an active play queue."""
-    for song_id, spec in zip(companion_ids, COMPANION_SONGS):
-        state = spec["practice"]
-        if not state.is_default:
-            window._settings.setValue(f"practice/{song_id}", state.to_json())
-            window._library_panel.update_song_practice(song_id)
+    """Show an active setlist and queued songs in the Play Queue sidebar."""
     if setlist_id:
         setlist = window._library.get_setlist(setlist_id)
         if setlist is not None and setlist.song_ids:
-            window._library_panel.set_collection_filter("setlist", setlist.id)
             window._play_queue.start_setlist(
                 setlist.id, setlist.song_ids, name=setlist.name, start_index=0,
             )
-    for song_id in companion_ids[:2]:
+    for song_id in companion_ids[2:]:
         window.add_to_queue(song_id)
     window._refresh_queue_ui()
     window._library_panel.set_queue_visible(True)
@@ -641,6 +631,12 @@ def generate(out_dir, song_dir=None, title="", artist="", data_dir=_DATA_DIR):
         # Not relpath: --out may be on another drive than the repository.
         print("wrote", path)
         close_window(app, window)
+        if shot.state == "takes":
+            take_path = os.path.join(
+                library.get_song(song_id).stems_path, "recording_take1.wav",
+            )
+            if os.path.isfile(take_path):
+                os.remove(take_path)
 
     with open(os.path.join(out_dir, "captions.txt"), "w",
               encoding="utf-8") as handle:
