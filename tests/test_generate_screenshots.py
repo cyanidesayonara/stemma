@@ -10,12 +10,14 @@ from PySide6.QtWidgets import QApplication
 
 from scripts.generate_screenshots import (
     CANVAS,
+    COMPANION_SONGS,
     LEGACY_SHOTS,
     SHOTS,
     SYNC_METRONOME_STATES,
     clear_previous_set,
     compose,
     import_song_dir,
+    populate_demo_library,
     shot_shows_metronome_on,
     write_takes,
 )
@@ -158,3 +160,42 @@ def test_compose_fills_the_store_canvas(app):
     # The window lands in the right half, the text in the left.
     assert image.pixelColor(1500, 540).name() == "#303040"
     assert image.pixelColor(1500, 540) != image.pixelColor(300, 900)
+
+
+def test_setlists_shot_and_import_caption_are_current():
+    names = [shot.name for shot in SHOTS]
+    assert "06_setlists" in names
+    assert "setlists" in SYNC_METRONOME_STATES
+    import_shot = next(shot for shot in SHOTS if shot.name == "04_import")
+    assert "2, 4, or 6 stems with GPU" in import_shot.caption
+
+
+def test_populate_demo_library_adds_setlists_tags_and_playable_companions(tmp_path):
+    source = tmp_path / "song"
+    _write_stems(source, ("vocals", "drums", "bass", "other"))
+    library, primary_id = import_song_dir(
+        str(tmp_path / "data"), str(source), "Lead Song", "Main Artist",
+    )
+
+    setlist_id, companion_ids = populate_demo_library(library, primary_id)
+
+    assert len(companion_ids) == len(COMPANION_SONGS)
+    primary = library.get_song(primary_id)
+    assert primary is not None
+    assert primary.tags == ["gig", "rock"]
+    assert primary.practice_status == "practicing"
+
+    for cid, spec in zip(companion_ids, COMPANION_SONGS):
+        song = library.get_song(cid)
+        assert song is not None
+        assert song.title == spec["title"]
+        assert song.tags == spec["tags"]
+        assert song.practice_status == spec["practice_status"]
+        assert separation_is_complete(song.stems_path, song.model_used)
+
+    setlists = {sl.name: sl for sl in library.setlists}
+    assert "Friday Gig" in setlists
+    assert "Lesson Prep" in setlists
+    assert setlists["Friday Gig"].id == setlist_id
+    assert setlists["Friday Gig"].song_ids == [primary_id, *companion_ids]
+    assert primary_id in setlists["Lesson Prep"].song_ids
