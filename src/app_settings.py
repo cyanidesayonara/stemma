@@ -89,12 +89,14 @@ SEPARATION_MODELS: tuple[tuple[str, str], ...] = (
     ("htdemucs_6s", "6-stem (+ guitar, piano)"),
     ("mdx_inst_hq3", "2-stem fast (vocals + other)"),
     ("scnet_small", "4-stem fast (SCNet)"),
+    ("roformer_vocals", "2-stem HQ (RoFormer, 443 MB)"),
 )
 SEPARATION_MODEL_TOOLTIP = (
     "4 and 6 stems separate every instrument; 4-stem fast (SCNet) is a "
-    "compact, faster 4-stem option; 2 stems splits the vocals from "
-    "everything else (the Other stem). All models use your GPU when "
-    "available and fall back to the CPU."
+    "compact 4-stem option; 2 stems splits the vocals from everything else "
+    "(the Other stem), with RoFormer offering higher vocal quality at a "
+    "larger download. All models use your GPU when available and fall back "
+    "to the CPU."
 )
 
 

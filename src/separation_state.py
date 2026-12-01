@@ -23,6 +23,7 @@ EXPECTED_STEMS: dict[str, tuple[str, ...]] = {
         "piano",
     ),
     "mdx_inst_hq3": ("vocals", "other"),
+    "roformer_vocals": ("vocals", "other"),
 }
 
 

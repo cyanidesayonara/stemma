@@ -18,6 +18,7 @@ from PySide6.QtCore import QObject, Signal
 
 from src.mdx_separator import MdxSeparatorWorker
 from src.qt_signal_utils import safe_disconnect as _safe_disconnect
+from src.roformer_separator import RoformerSeparatorWorker
 from src.scnet_separator import ScnetSeparatorWorker
 from src.separator import SeparatorWorker
 
@@ -149,6 +150,13 @@ class SeparationQueue(QObject):
             )
         if job.model_key.startswith("scnet_"):
             return ScnetSeparatorWorker(
+                input_path=job.input_path,
+                output_dir=job.output_dir,
+                model_path=job.model_path,
+                model_key=job.model_key,
+            )
+        if job.model_key.startswith("roformer_"):
+            return RoformerSeparatorWorker(
                 input_path=job.input_path,
                 output_dir=job.output_dir,
                 model_path=job.model_path,
