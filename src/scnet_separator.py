@@ -42,10 +42,10 @@ SCNET_STEMS = ("drums", "bass", "other", "vocals")
 # SCNet's STFT is ``torch.stft(..., center=True, normalized=True)`` with no
 # window: a rectangular window, reflect padding, and the spectrum scaled by
 # 1/sqrt(n_fft) (``torch.istft`` scales back by sqrt(n_fft)). The network is
-# not scale-invariant, so both matter. On real songs, Hann and no scaling
-# gave stems about 1.9x too loud that summed back to the mix at 1 dB SNR;
-# with these conventions they sum at 32-34 dB, and the vocals agree with
-# Mel-Band RoFormer's at about 11 dB.
+# not scale-invariant, so both matter. On a real 5-minute song, Hann and no
+# scaling gave stems about 1.9x too loud that summed back to the mix at 1 dB
+# SNR; with these conventions they sum at 32 dB, and the vocals agree with
+# Mel-Band RoFormer's at 7.5 dB (#294).
 STFT_WINDOW = "ones"
 STFT_PAD_MODE = "reflect"
 STFT_NORMALIZED = True
@@ -54,6 +54,7 @@ STFT_NORMALIZED = True
 def _spectrum_scale(n_fft: int) -> float:
     """``torch.stft(normalized=True)``'s factor: 1/sqrt(frame length)."""
     return 1.0 / float(np.sqrt(n_fft)) if STFT_NORMALIZED else 1.0
+
 
 SCNET_MODELS: dict[str, dict] = {
     "scnet_small": {

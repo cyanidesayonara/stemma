@@ -22,8 +22,7 @@ _TINY_F32 = float(np.finfo(np.float32).tiny)
 
 # Analysis/synthesis windows. "hann" is the periodic Hann window librosa and
 # most models use. "ones" is the rectangular window ``torch.stft`` falls back
-# to when no window is passed, which SCNet was trained with: fed Hann-windowed
-# spectra it returns stems about 1.9x too loud that no longer sum to the mix.
+# to when no window is passed, which SCNet was trained with.
 WINDOWS = ("hann", "ones")
 
 
@@ -39,11 +38,6 @@ def _window(n_fft: int, kind: str = "hann") -> np.ndarray:
     win = win.astype(np.float32)
     win.setflags(write=False)
     return win
-
-
-def _hann_window(n_fft: int) -> np.ndarray:
-    """Return a cached read-only float32 periodic Hann window."""
-    return _window(n_fft, "hann")
 
 
 @lru_cache(maxsize=64)

@@ -5,11 +5,13 @@ from __future__ import annotations
 import os
 from unittest.mock import MagicMock, patch
 
+import librosa
 import numpy as np
 import pytest
 import soundfile as sf
 
 from src.app_settings import SEPARATION_MODELS
+from src.data_paths import platform_user_data_dir
 from src.model_manager import MODEL_FILE_SIZES, MODEL_LABELS, ModelManager
 from src.scnet_separator import (
     SCNET_MODELS,
@@ -48,8 +50,6 @@ def test_pack_and_unpack_spectrogram_round_trip():
 
 def test_pack_uses_scnets_stft_conventions():
     """torch.stft(center=True, normalized=True) without a window."""
-    import librosa
-
     rng = np.random.default_rng(5)
     chunk_len = SCNET_MODELS["scnet_small"]["chunk_samples"]
     audio = (rng.standard_normal((2, chunk_len)) * 0.1).astype(np.float32)
@@ -69,8 +69,6 @@ def test_pack_uses_scnets_stft_conventions():
 
 def _scnet_model_path() -> str | None:
     """The real SCNet model: $STEMMA_TEST_MODELS_DIR, else the app's cache."""
-    from src.data_paths import platform_user_data_dir
-
     name = SCNET_MODELS["scnet_small"]["file"]
     for folder in (
         os.environ.get("STEMMA_TEST_MODELS_DIR", ""),
