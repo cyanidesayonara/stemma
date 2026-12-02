@@ -4,7 +4,7 @@ A Windows desktop music player with AI stem separation. Import a song, separate 
 
 **Local-only. No cloud, no subscriptions, no command line needed.** Distributed through the Microsoft Store and GitHub Releases.
 
-Latest stable release: **v3.3.0**. Release notes live in `CHANGELOG.md`;
+Latest stable release: **v3.4.0**. Release notes live in `CHANGELOG.md`;
 future scope lives in `docs/ROADMAP.md`.
 
 ---
@@ -24,8 +24,8 @@ future scope lives in `docs/ROADMAP.md`.
 |---|---|---|
 | **Name** | stemma (always lowercase) | |
 | **Platform** | Windows desktop only | No mobile/web for now |
-| **Acceleration** | DirectML when supported | MDX two-stem and HTDemucs four/six-stem select DirectML (HTDemucs via a cached `.dml.onnx` sidecar) or report CPU fallback |
-| **Stems** | 2-stem, 4-stem, and 6-stem models | Selected per import |
+| **Acceleration** | DirectML when supported | Every model selects DirectML (HTDemucs and SCNet via a cached `.dml.onnx` sidecar) or reports CPU fallback |
+| **Stems** | 2-stem, 4-stem, and 6-stem models | Selected per import: standard and fast 4-stem, 6-stem, fast and high-quality 2-stem |
 | **Distribution** | Microsoft Store (primary); portable `stemma.zip` + `stemma.msix` on GitHub Releases | Models download on first run |
 | **Python** | 3.14 local, 3.12 CI/release | See `docs/DEVELOPMENT.md` |
 
@@ -38,7 +38,7 @@ future scope lives in `docs/ROADMAP.md`.
 | **Language** | Python 3.12 for CI and releases (3.14 works for local development) | Rich audio ecosystem |
 | **GUI** | PySide6 (Qt 6) | Modern look, powerful widgets, LGPL |
 | **Inference** | ONNX Runtime DirectML | No PyTorch; shared DirectML-first session setup with CPU fallback |
-| **Stem Models** | HTDemucs v4 and MDX-Net ONNX | Downloaded and checksum-verified on first use |
+| **Stem Models** | HTDemucs v4, MDX-Net, SCNet Small, and Mel-Band RoFormer ONNX | Downloaded and checksum-verified on first use |
 | **Audio Playback** | `sounddevice` + `soundfile` | Callback-based multi-track mixing via NumPy |
 | **Audio Processing** | `numpy` | Efficient buffer manipulation |
 | **Export** | `soundfile` (WAV), `lameenc` (MP3) | Individual stems or custom mix |
@@ -59,7 +59,7 @@ future scope lives in `docs/ROADMAP.md`.
 ### Why ONNX Runtime over PyTorch?
 
 - ONNX Runtime avoids shipping the PyTorch training/runtime stack
-- DirectML gives both MDX and HTDemucs a Windows GPU path without a CUDA
+- DirectML gives every model a Windows GPU path without a CUDA
   toolkit and preserves a CPU fallback on unsupported systems
 - Proven approach: Intel's OpenVINO Audacity plugin and others use the same pattern
 - Models are converted once from PyTorch → ONNX format and hosted on HuggingFace
@@ -74,8 +74,10 @@ stemma/
 ├── src/
 │   ├── separator.py        # HTDemucs four/six-stem engine
 │   ├── stft_utils.py       # vectorized scipy.fft STFT/iSTFT helpers
-│   ├── htdemucs_dml.py     # HTDemucs DirectML graph patcher and sidecar cache
+│   ├── htdemucs_dml.py     # DirectML graph patcher and sidecar cache
 │   ├── mdx_separator.py    # MDX two-stem engine
+│   ├── scnet_separator.py  # SCNet Small fast four-stem engine
+│   ├── roformer_separator.py # Mel-Band RoFormer high-quality two-stem engine
 │   ├── onnx_session.py     # shared DirectML-first session policy
 │   ├── separation_queue.py # serialized background jobs
 │   ├── player.py           # multi-track audio engine
@@ -121,6 +123,30 @@ stemma/
 - Handles resampling (`soxr`) and STFT/iSTFT packing, windowing, context trim,
   and reconstruction via `stft_utils.py` without PyTorch
 
+### `scnet_separator.py` and `roformer_separator.py` — Model Tiers
+- SCNet Small: a fast four-stem tier (drums, bass, other, vocals), patched
+  for DirectML like HTDemucs. Its STFT matches SCNet's
+  `torch.stft(center=True, normalized=True)` without a window: rectangular,
+  reflect-padded, scaled by 1/sqrt(n_fft) (#294)
+- Mel-Band RoFormer: an opt-in, larger high-quality two-stem tier; `other`
+  is the mix minus the vocals
+- Both resample to 44.1 kHz for inference, overlap-add fixed-length chunks,
+  and save at the source sample rate
+
+### Progressive playback (#13)
+- Every engine emits `progressive_ready(stems, frames, rate)` once and
+  `progressive_chunk(start, end, stems)` for each range no later chunk can
+  change; `SeparationQueue` forwards them with the song id
+- When the player is empty, `MainWindow` opens the separating song on its
+  first chunk (`start_progressive_stems`), appends chunks as they arrive,
+  and `finish_progressive_stems` unlocks the whole song when the job ends.
+  Playback, seeks, and loop points are clamped to the separated part, and
+  the audio callback outputs silence at that edge until the next chunk
+- HTDemucs resends its Wiener-filtered stems over the whole song before
+  saving; large chunks are applied in 10 s slices across event-loop turns
+- The waveform veils the part not separated yet; recording, export, chords,
+  and sections wait until separation finishes
+
 ### `onnx_session.py` — Execution-Provider Policy
 - Keeps the heavy ONNX Runtime import deferred until inference/diagnostics
 - Configures DirectML for sequential execution with memory patterns disabled
@@ -162,7 +188,7 @@ stemma/
 - `ModelDownloader` (`QThread`): downloads immutable model artifacts on first run
 - Verifies reviewed SHA-256 values before atomically publishing cached files
 - Signals: `progress`, **`download_complete(str)`** (model path; not named `finished`, to avoid shadowing `QThread.finished`), `error`
-- Manages HTDemucs, MDX, and beat_this model files
+- Manages HTDemucs, MDX, SCNet, RoFormer, and beat_this model files
 
 ### `import_messages.py` — Import Error Text
 - `format_import_error(message)` maps raw exceptions to short, readable strings (disk full, permission, network, SSL, HTTP/404, timeout, cancel, truncation)
@@ -353,8 +379,8 @@ Development and release commands are in `docs/DEVELOPMENT.md` and
 
 - Separation time depends on track length, model, hardware, drivers, and
   execution provider; no fixed timing is promised.
-- MDX two-stem and HTDemucs four/six-stem run on DirectML GPU when supported,
-  falling back to CPU otherwise.
+- Every separation model runs on DirectML GPU when supported, falling back
+  to CPU otherwise.
 - Stem isolation is model-dependent and can contain bleed or artifacts; the
   post-processing stage reduces some artifacts but does not guarantee a
   quality level.

@@ -269,8 +269,9 @@ spent only on what nothing else can judge.
    python scripts/render_ui_review.py --out build/ui-review/branch
    ```
 
-   This renders the real `MainWindow` with a generated song in three states
-   (empty, loaded, active practice with an A-B loop and a muted stem), at
+   This renders the real `MainWindow` with a generated song in four states
+   (empty, loaded, active practice with an A-B loop and a muted stem, and
+   the song playing while it separates, waiting at the separated edge), at
    900x600, 1366x768, and 1920x1080, in both themes. Output is PNGs plus
    `index.html` under `build/ui-review/`. Use `--stems 2` or `--stems 6`
    for the two- or six-stem layout, and render `main` into a second
