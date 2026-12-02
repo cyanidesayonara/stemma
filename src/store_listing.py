@@ -716,6 +716,27 @@ def verify_submission_listing_metadata(
                 )
 
 
+def unstaged_listing_translations(
+    submission: dict,
+    data: ListingData,
+) -> list[str]:
+    """Return the translation languages the submission has no listing for.
+
+    ``merge_submission_listing_metadata`` and
+    ``verify_submission_listing_metadata`` skip these languages, because
+    Partner Center only accepts listings for languages added to the product.
+    Callers report them so an English-only draft does not pass silently.
+    """
+    listings = submission.get("Listings")
+    if not isinstance(listings, dict):
+        raise ValueError("submission JSON missing Listings object")
+    return sorted(
+        lang
+        for lang in data.translations
+        if _find_listing_language_key(listings, lang) is None
+    )
+
+
 def merge_submission_listing_metadata(
     submission: dict,
     data: ListingData,
@@ -723,7 +744,11 @@ def merge_submission_listing_metadata(
     release_version: str,
     language: str = "en-us",
 ) -> dict:
-    """Patch msstore submission get JSON with listing fields from YAML."""
+    """Patch msstore submission get JSON with listing fields from YAML.
+
+    Translations whose language the submission has no listing for are left
+    out; ``unstaged_listing_translations`` names them.
+    """
     if release_version not in data.whats_new:
         raise ValueError(f"whats_new missing entry for version {release_version}")
     merged = copy.deepcopy(submission)
