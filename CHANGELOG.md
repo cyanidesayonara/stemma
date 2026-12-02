@@ -9,6 +9,29 @@ Release publication on GitHub is authoritative. Source code present on
 `main` or a feature branch is not considered shipped until a release is
 published.
 
+## [v3.4.0](https://github.com/cyanidesayonara/stemma/releases/tag/v3.4.0) - 2026-12-02
+
+- Two new separation models in the import dialog, both on the GPU through
+  DirectML with CPU fallback (#28):
+  - "4-stem fast (SCNet)": SCNet Small, a 23 MB download (#290, #294).
+  - "2-stem HQ (RoFormer)": Mel-Band RoFormer, an optional 443 MB download
+    for the cleanest vocals and backing (#291).
+  - On the test machine a 5:13 song took about 35 s with SCNet Small,
+    46 s with the standard 4-stem model, and about 2 minutes with
+    RoFormer.
+- Play a song while it separates (#13, #292, #293). With nothing open, the
+  song opens as soon as its first part is separated. The waveform hatches
+  the part that is not separated yet, and playback waits there with
+  "Waiting for separation..." until the next part arrives. Chords, sections,
+  recording, and export become available when separation finishes.
+- The low-memory warning before an import is estimated per model and counts
+  the player's copy of the stems; every model is checked now (#293).
+- The Microsoft Store listing and the website are also in Spanish and
+  Catalan (#288, #289).
+- A setlist or queue that reaches the song already open no longer stays on
+  that song's loop (#286).
+- The Store screenshots show setlists, tags, and the play queue (#287).
+
 ## [v3.3.0](https://github.com/cyanidesayonara/stemma/releases/tag/v3.3.0) - 2026-11-27
 
 - The 4-stem and 6-stem HTDemucs models now run on the GPU through

@@ -11,7 +11,7 @@ mute/solo any stem, and play along with your instrument.
 
 Local-only. No cloud, no subscriptions, no command line needed by the end user.
 
-Latest stable release: **v3.3.0**. See "Current Status" below.
+Latest stable release: **v3.4.0**. See "Current Status" below.
 
 Canonical documents:
 
@@ -29,11 +29,15 @@ Canonical documents:
 - Python 3.14 (local dev; GitHub Actions CI uses 3.12 per `.github/workflows/ci.yml`)
 - PySide6 (Qt 6) for GUI
 - ONNX Runtime DirectML for inference; no PyTorch
-- MDX-Net two-stem and HTDemucs v4 four/six-stem separation select DirectML
-  when available and report CPU fallback
-- `src/htdemucs_dml.py` rewrites HTDemucs DirectML-incompatible graph ops
-  into a cached `.dml.onnx` sidecar next to the original model
+- MDX-Net and Mel-Band RoFormer two-stem, HTDemucs v4 four/six-stem, and
+  SCNet Small four-stem separation select DirectML when available and
+  report CPU fallback
+- `src/htdemucs_dml.py` rewrites DirectML-incompatible graph ops (HTDemucs
+  and SCNet) into a cached `.dml.onnx` sidecar next to the original model
   ([issue #125](https://github.com/cyanidesayonara/stemma/issues/125))
+- Each model's STFT conventions (window, padding, scaling) must match its
+  reference implementation; SCNet uses a rectangular, `normalized=True`
+  STFT (#294)
 - sounddevice + soundfile for audio playback
 - numpy + scipy.fft (`src/stft_utils.py`) and soxr for separation resampling,
   STFT/iSTFT, and post-processing; librosa for beat/chord/section analysis
@@ -43,8 +47,9 @@ Canonical documents:
 ## Architecture at a Glance
 
 - `main.py` and `src/app.py`: diagnostics or Qt application startup
-- `src/separator.py` and `src/mdx_separator.py`: HTDemucs and MDX
-  separation engines
+- `src/separator.py`, `src/mdx_separator.py`, `src/scnet_separator.py`,
+  and `src/roformer_separator.py`: HTDemucs, MDX, SCNet, and RoFormer
+  separation engines; each streams finished chunks for progressive playback
 - `src/stft_utils.py`: batched `scipy.fft` STFT/iSTFT helpers shared by
   separation and post-processing
 - `src/htdemucs_dml.py`: DirectML graph patcher and `.dml.onnx` sidecar
@@ -90,9 +95,10 @@ rationale and subsystem boundaries.
 
 ## Current Status
 
-Set with the v3.3.0 release prep on 2026-11-27:
+Set with the v3.4.0 release prep on 2026-12-02:
 
-- Latest stable: **v3.3.0** (DirectML GPU separation for 4/6-stem HTDemucs, [#125](https://github.com/cyanidesayonara/stemma/issues/125); faster separation pipeline, [#283](https://github.com/cyanidesayonara/stemma/pull/283))
+- Latest stable: **v3.4.0** (SCNet Small fast 4-stem and Mel-Band RoFormer HQ 2-stem tiers, [#28](https://github.com/cyanidesayonara/stemma/issues/28); progressive playback while separating, [#13](https://github.com/cyanidesayonara/stemma/issues/13); Spanish and Catalan Store listing and website)
+- Release checklist and the human acceptance pass: [#295](https://github.com/cyanidesayonara/stemma/issues/295)
 - Next: not decided; see `docs/ROADMAP.md`
 
 Use `docs/ROADMAP.md` for future scope and `CHANGELOG.md` for shipped

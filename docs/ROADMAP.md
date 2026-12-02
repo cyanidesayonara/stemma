@@ -1,6 +1,6 @@
 # Roadmap
 
-Latest stable release: **v3.3.0**.
+Latest stable release: **v3.4.0**.
 
 This document is intentionally short. GitHub issues hold acceptance criteria,
 discussion, and live status; `../CHANGELOG.md` records only shipped releases.
@@ -66,10 +66,25 @@ scope or date. Each upcoming version has a GitHub milestone.
   — released in v3.3.0: batched `scipy.fft` STFT/iSTFT, `soxr` resampling,
   and DirectML inference overlapped with CPU post-processing.
 
+## v3.4 -- separation tiers and progressive playback (shipped)
+
+- [#28: separation model tiers](https://github.com/cyanidesayonara/stemma/issues/28)
+  — released in v3.4.0: SCNet Small as a fast 4-stem tier
+  ([#290](https://github.com/cyanidesayonara/stemma/pull/290), with its STFT
+  conventions corrected in
+  [#294](https://github.com/cyanidesayonara/stemma/pull/294)) and Mel-Band
+  RoFormer as an opt-in high-quality 2-stem tier
+  ([#291](https://github.com/cyanidesayonara/stemma/pull/291)).
+- [#13: progressive playback while separating](https://github.com/cyanidesayonara/stemma/issues/13)
+  — released in v3.4.0: a separating song plays as its chunks arrive
+  ([#292](https://github.com/cyanidesayonara/stemma/pull/292), follow-ups in
+  [#293](https://github.com/cyanidesayonara/stemma/pull/293)).
+- Spanish and Catalan Store listing and website
+  ([#288](https://github.com/cyanidesayonara/stemma/pull/288),
+  [#289](https://github.com/cyanidesayonara/stemma/pull/289)); the app
+  itself stays English for now.
+- [#295: acceptance pass and release checklist](https://github.com/cyanidesayonara/stemma/issues/295).
+
 ## Research and cross-release tracks
 
-- [#28: experimental DSP extensions](https://github.com/cyanidesayonara/stemma/issues/28)
-  evaluates separation and post-processing approaches without promising a
-  quality tier.
-- [#13: real-time streaming separation](https://github.com/cyanidesayonara/stemma/issues/13)
-  investigates progressive playback/separation constraints.
+No open research tracks. New ones get an issue first.

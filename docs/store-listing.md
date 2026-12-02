@@ -4,7 +4,7 @@ Generated from `store/listing.yaml`. Edit the YAML, then run
 `python scripts/build_store_listing.py` to regenerate this file.
 Do not edit this markdown by hand.
 
-This copy reflects listing content for version **3.3.0**.
+This copy reflects listing content for version **3.4.0**.
 
 Public Store listing: https://apps.microsoft.com/detail/9p2w12l8f381 (product id `9P2W12L8F381`).
 
@@ -35,7 +35,7 @@ Practice any song with the band. stemma splits a track into vocals, drums, bass,
 
 stemma turns any song into a practice tool.
 
-Import a track and stemma separates it into individual stems -- vocals, drums, bass, guitar, piano, and everything else -- so you can mute the part you play and perform it yourself. Silence the guitar and it is your guitar in the mix. Solo the drums to lock in with them. Pull the vocal down and sing the line yourself. Choose two stems (vocals and the backing track, the quickest), four stems, or all six; every model is GPU-accelerated when your PC supports it.
+Import a track and stemma separates it into individual stems -- vocals, drums, bass, guitar, piano, and everything else -- so you can mute the part you play and perform it yourself. Silence the guitar and it is your guitar in the mix. Solo the drums to lock in with them. Pull the vocal down and sing the line yourself. Choose two stems (vocals and the backing track, the quickest), four stems, or all six; every model is GPU-accelerated when your PC supports it. A fast 4-stem model and a high-quality 2-stem model are there too, and you can start playing a song before it has finished separating.
 
 Everything else is built around learning a part properly. Set an A-B loop over the two bars that keep tripping you up and drill them. Slow the passage down without the pitch dropping, or turn on the Loop Trainer and let stemma step the speed up a notch on every repeat until you are at full tempo. Transpose the whole song into a key that suits your voice or instrument, up to seven semitones either way, and the key and chord readouts follow. Count yourself in, play along to the metronome, and record your take against the backing to hear how it really sat.
 
@@ -49,11 +49,15 @@ Built for Windows, with keyboard shortcuts for the whole practice loop that work
 
 ## What's new in this version
 
-What's new in version 3.3.0
+What's new in version 3.4.0
 
-The 4-stem and 6-stem models now separate on your graphics card through DirectML, like the 2-stem model. If the graphics card cannot run them, stemma uses the processor as before.
+Two new separation models: a fast 4-stem model (SCNet), and an optional high-quality 2-stem model (Mel-Band RoFormer) for the cleanest vocals and backing. Both use your graphics card when it can run them.
 
-Separation is faster too: with a supported graphics card, a five-minute song separates into 4 or 6 stems in about a minute.
+Play a song while it is still separating: it opens as soon as the first part is ready, and the waveform shows how far separation has got.
+
+The Store listing and the website are now in Spanish and Catalan too.
+
+Fixes: a setlist or queue now moves on from a song whose loop is on, and the low-memory warning before an import is more accurate.
 
 ---
 
@@ -98,7 +102,7 @@ Practica qualsevol cançó amb la banda. stemma separa una pista en veus, bateri
 
 stemma converteix qualsevol cançó en una eina de pràctica.
 
-Importa una pista i stemma la separa en stems individuals -- veus, bateria, baix, guitarra, piano i la resta -- perquè puguis silenciar la part que toques i interpretar-la tu. Silencia la guitarra i serà la teva guitarra la que soni a la mescla. Fes solo de bateria per clavar el ritme. Baixa la veu i canta la línia tu. Tria dos stems (veus i acompanyament, l'opció més ràpida), quatre stems o tots sis; cada model fa servir la targeta gràfica quan el teu PC ho permet.
+Importa una pista i stemma la separa en stems individuals -- veus, bateria, baix, guitarra, piano i la resta -- perquè puguis silenciar la part que toques i interpretar-la tu. Silencia la guitarra i serà la teva guitarra la que soni a la mescla. Fes solo de bateria per clavar el ritme. Baixa la veu i canta la línia tu. Tria dos stems (veus i acompanyament, l'opció més ràpida), quatre stems o tots sis; cada model fa servir la targeta gràfica quan el teu PC ho permet. També tens un model ràpid de 4 stems i un model de 2 stems d'alta qualitat, i pots començar a tocar una cançó abans que acabi de separar-se.
 
 La resta està pensada per aprendre cada part com cal. Marca un loop A-B sobre els dos compassos que se't resisteixen i repeteix-los. Alenteix el passatge sense que baixi el pitch, o activa el Loop Trainer i deixa que stemma pugi la velocitat un graó a cada repetició fins que arribis al tempo real. Transposa tota la cançó a un to que s'adapti a la teva veu o instrument, fins a set semitons amunt o avall, i les lectures de to i acords s'ajusten al moment. Fes un compte enrere, toca amb el metrònom i grava la teva presa sobre l'acompanyament per escoltar com queda.
 
@@ -110,11 +114,15 @@ Fet per a Windows, amb dreceres de teclat per a tot el flux de pràctica que fun
 
 ### What's new in this version (ca-ES)
 
-Novetats a la versió 3.3.0
+Novetats a la versió 3.4.0
 
-Els models de 4 stems i 6 stems ara separen amb la targeta gràfica a través de DirectML, igual que el model de 2 stems. Si la targeta gràfica no els pot executar, stemma fa servir el processador com abans.
+Dos models de separació nous: un model ràpid de 4 stems (SCNet) i un model opcional de 2 stems d'alta qualitat (Mel-Band RoFormer) per a les veus i l'acompanyament més nets. Tots dos fan servir la targeta gràfica quan la poden executar.
 
-La separació també és més ràpida: amb una targeta gràfica compatible, una cançó de cinc minuts se separa en 4 o 6 stems en aproximadament un minut.
+Toca una cançó mentre encara s'està separant: s'obre tan bon punt la primera part és a punt, i la forma d'ona mostra fins on ha arribat la separació.
+
+La fitxa de la Store i el web ara també són en castellà i en català.
+
+Correccions: un setlist o la cua ara passen a la cançó següent encara que la cançó tingui el loop activat, i l'avís de poca memòria abans d'importar és més precís.
 
 ### Product features (ca-ES)
 
@@ -155,7 +163,7 @@ Practica cualquier canción con la banda. stemma separa una pista en voces, bate
 
 stemma convierte cualquier canción en una herramienta de práctica.
 
-Importa una pista y stemma la separa en stems individuales -- voces, batería, bajo, guitarra, piano y todo lo demás -- para que puedas silenciar la parte que tocas e interpretarla tú. Silencia la guitarra y será tu guitarra la que suene en la mezcla. Haz solo con la batería para clavar el ritmo. Baja la voz y canta la línea tú. Elige dos stems (voces y acompañamiento, la opción más rápida), cuatro stems o los seis; cada modelo usa la tarjeta gráfica cuando tu PC lo permite.
+Importa una pista y stemma la separa en stems individuales -- voces, batería, bajo, guitarra, piano y todo lo demás -- para que puedas silenciar la parte que tocas e interpretarla tú. Silencia la guitarra y será tu guitarra la que suene en la mezcla. Haz solo con la batería para clavar el ritmo. Baja la voz y canta la línea tú. Elige dos stems (voces y acompañamiento, la opción más rápida), cuatro stems o los seis; cada modelo usa la tarjeta gráfica cuando tu PC lo permite. También hay un modelo rápido de 4 stems y un modelo de 2 stems de alta calidad, y puedes empezar a tocar una canción antes de que termine de separarse.
 
 Todo lo demás está pensado para aprender una parte como toca. Marca un loop A-B sobre los dos compases que se te resisten y repítelos. Ralentiza el pasaje sin que baje el pitch, o activa el Loop Trainer y deja que stemma suba la velocidad un punto en cada repetición hasta que llegues al tempo real. Transporta toda la canción a un tono que encaje con tu voz o instrumento, hasta siete semitonos arriba o abajo, y las lecturas de tono y acordes te siguen. Haz una cuenta atrás, toca con el metrónomo y graba tu toma sobre el acompañamiento para escuchar cómo quedó de verdad.
 
@@ -167,11 +175,15 @@ Hecho para Windows, con atajos de teclado para todo el flujo de práctica que fu
 
 ### What's new in this version (es-ES)
 
-Novedades en la versión 3.3.0
+Novedades en la versión 3.4.0
 
-Los modelos de 4 stems y 6 stems ahora separan con tu tarjeta gráfica mediante DirectML, igual que el modelo de 2 stems. Si la tarjeta gráfica no puede ejecutarlos, stemma usa el procesador como antes.
+Dos modelos de separación nuevos: un modelo rápido de 4 stems (SCNet) y un modelo opcional de 2 stems de alta calidad (Mel-Band RoFormer) para las voces y el acompañamiento más limpios. Los dos usan tu tarjeta gráfica cuando pueden ejecutarse en ella.
 
-La separación también es más rápida: con una tarjeta gráfica compatible, una canción de cinco minutos se separa en 4 o 6 stems en aproximadamente un minuto.
+Toca una canción mientras aún se está separando: se abre en cuanto la primera parte está lista, y la forma de onda muestra hasta dónde ha llegado la separación.
+
+La ficha de la Store y la web ahora también están en español y en catalán.
+
+Correcciones: un setlist o la cola ahora pasan a la siguiente canción aunque la canción tenga el loop activado, y el aviso de poca memoria antes de importar es más preciso.
 
 ### Product features (es-ES)
 
