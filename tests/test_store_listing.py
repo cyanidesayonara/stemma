@@ -1,5 +1,7 @@
 """Tests for Store listing-as-code helpers."""
 
+import importlib.util
+import json
 import re
 import struct
 import zlib
@@ -16,6 +18,7 @@ from src.store_listing import (
     MAX_WHATS_NEW_LENGTH,
     REPO_ROOT,
     ListingData,
+    LocalizedListing,
     StoreIdentity,
     ValidationError,
     load_listing,
@@ -31,6 +34,7 @@ from src.store_listing import (
     render_product_update,
     render_skeleton,
     tag_to_version,
+    unstaged_listing_translations,
     validate_listing,
     write_outputs,
 )
@@ -665,31 +669,7 @@ def test_validate_listing_checks_translations_limits(tmp_path: Path) -> None:
 
 
 def test_merge_and_verify_submission_handles_present_translations() -> None:
-    from src.store_listing import (
-        LocalizedListing,
-        merge_submission_listing_metadata,
-        verify_submission_listing_metadata,
-        verify_submission_listing_metadata_applied,
-    )
-
-    es = LocalizedListing(
-        short_description="Corta",
-        description="Descripción en español",
-        features=["Función 1"],
-        search_terms=["stems"],
-        whats_new={"3.3.0": "Novedades 3.3.0"},
-    )
-    ca = LocalizedListing(
-        short_description="Curta",
-        description="Descripció en català",
-        features=["Funció 1"],
-        search_terms=["stems"],
-        whats_new={"3.3.0": "Novetats 3.3.0"},
-    )
-    data = _data(
-        whats_new={"3.3.0": "What's new in version 3.3.0\n\nFaster."},
-        translations={"es-ES": es, "ca-ES": ca},
-    )
+    data = _es_ca_data()
 
     # When only en-us is in Listings, merge does not invent new locale keys.
     sub_en_only = {"Listings": {"en-us": {"BaseListing": {"Title": "stemma"}}}}
@@ -749,8 +729,6 @@ def test_merge_and_verify_submission_handles_present_translations() -> None:
 
 
 def _es_ca_data() -> ListingData:
-    from src.store_listing import LocalizedListing
-
     es = LocalizedListing(
         short_description="Corta",
         description="Descripción en español",
@@ -772,16 +750,12 @@ def _es_ca_data() -> ListingData:
 
 
 def test_unstaged_translations_reports_languages_the_draft_lacks() -> None:
-    from src.store_listing import unstaged_listing_translations
-
     data = _es_ca_data()
     sub_en_only = {"Listings": {"en-us": {"BaseListing": {"Title": "stemma"}}}}
     assert unstaged_listing_translations(sub_en_only, data) == ["ca-ES", "es-ES"]
 
 
 def test_unstaged_translations_empty_when_draft_has_every_language() -> None:
-    from src.store_listing import unstaged_listing_translations
-
     data = _es_ca_data()
     sub_all = {
         "Listings": {
@@ -796,9 +770,6 @@ def test_unstaged_translations_empty_when_draft_has_every_language() -> None:
 def test_merge_script_prints_a_line_per_unstaged_translation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture,
 ) -> None:
-    import importlib.util
-    import json
-
     spec = importlib.util.spec_from_file_location(
         "merge_partner_center_metadata",
         REPO_ROOT / "scripts" / "merge_partner_center_metadata.py",
