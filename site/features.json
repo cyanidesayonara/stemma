@@ -4,14 +4,14 @@
     {
       "id": "split",
       "title": "Every part on its own",
-      "body": "stemma splits a song into vocals, drums, bass, guitar, piano and other, right on your PC: nothing is uploaded, and there is no account or subscription. Every model uses your graphics card when Windows supports it. Pick a fast model when you are in a hurry, or the high-quality two-stem model for the cleanest vocals, and start playing before the song has finished separating.",
+      "body": "stemma splits a song into vocals, drums, bass, guitar, piano and other, right on your PC: nothing is uploaded, and there is no account or subscription. Every model uses your graphics card when Windows supports it. Pick a fast model when you are in a hurry, or the high-quality two-stem model for cleaner vocals.",
       "ca": {
         "title": "Cada instrument pel seu compte",
-        "body": "stemma separa qualsevol cançó en veus, bateria, baix, guitarra, piano i altres directament al teu PC: no es puja res i no cal compte ni subscripció. Tots els models fan servir la targeta gràfica quan Windows ho permet. Tria un model ràpid si tens pressa, o el model de 2 stems d'alta qualitat per a les veus més netes, i comença a tocar abans que la cançó acabi de separar-se."
+        "body": "stemma separa qualsevol cançó en veus, bateria, baix, guitarra, piano i altres directament al teu PC: no es puja res i no cal compte ni subscripció. Tots els models fan servir la targeta gràfica quan Windows ho permet. Tria un model ràpid si tens pressa, o el model de 2 stems d'alta qualitat per a unes veus més netes."
       },
       "es": {
         "title": "Cada parte por separado",
-        "body": "stemma separa cualquier canción en voces, batería, bajo, guitarra, piano y otros directamente en tu PC: no se sube nada ni hace falta cuenta o suscripción. Todos los modelos usan tu tarjeta gráfica cuando Windows lo permite. Elige un modelo rápido si tienes prisa, o el modelo de 2 stems de alta calidad para las voces más limpias, y empieza a tocar antes de que la canción termine de separarse."
+        "body": "stemma separa cualquier canción en voces, batería, bajo, guitarra, piano y otros directamente en tu PC: no se sube nada ni hace falta cuenta o suscripción. Todos los modelos usan tu tarjeta gráfica cuando Windows lo permite. Elige un modelo rápido si tienes prisa, o el modelo de 2 stems de alta calidad para unas voces más limpias."
       },
       "covers": [
         "Split any song into vocals, drums, bass, guitar, piano, and other",

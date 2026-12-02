@@ -166,8 +166,8 @@ SHOTS = (
     Shot(
         "06_setlists", "setlists", "dark",
         caption=(
-            "Organize songs with tags and setlists, and line up what plays "
-            "next in a queue"
+            "Play songs through as a setlist, and line up what plays next "
+            "in a queue"
         ),
     ),
 )

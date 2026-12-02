@@ -53,7 +53,7 @@ Canonical documents:
 - `src/stft_utils.py`: batched `scipy.fft` STFT/iSTFT helpers shared by
   separation and post-processing
 - `src/htdemucs_dml.py`: DirectML graph patcher and `.dml.onnx` sidecar
-  cache for HTDemucs
+  cache for HTDemucs and SCNet
 - `src/onnx_session.py`: shared DirectML-first session construction with
   CPU fallback
 - `src/separation_queue.py`: serialized background separation jobs

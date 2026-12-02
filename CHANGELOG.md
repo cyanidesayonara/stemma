@@ -14,8 +14,9 @@ published.
 - Two new separation models in the import dialog, both on the GPU through
   DirectML with CPU fallback (#28):
   - "4-stem fast (SCNet)": SCNet Small, a 23 MB download (#290, #294).
-  - "2-stem HQ (RoFormer)": Mel-Band RoFormer, an optional 443 MB download
-    for the cleanest vocals and backing (#291).
+  - "2-stem HQ (RoFormer)": Mel-Band RoFormer, an optional 464 MB download
+    (the dialog shows it as 443 MB, counted in MiB) for cleaner vocals and
+    backing (#291).
   - On the test machine a 5:13 song took about 35 s with SCNet Small,
     46 s with the standard 4-stem model, and about 2 minutes with
     RoFormer.
@@ -30,7 +31,7 @@ published.
   Catalan (#288, #289).
 - A setlist or queue that reaches the song already open no longer stays on
   that song's loop (#286).
-- The Store screenshots show setlists, tags, and the play queue (#287).
+- The Store screenshots show a setlist and the play queue (#287).
 
 ## [v3.3.0](https://github.com/cyanidesayonara/stemma/releases/tag/v3.3.0) - 2026-11-27
 

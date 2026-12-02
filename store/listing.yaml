@@ -27,9 +27,9 @@ description: |
   part you play and perform it yourself. Silence the guitar and it is your
   guitar in the mix. Solo the drums to lock in with them. Pull the vocal
   down and sing the line yourself. Choose two stems (vocals and the backing
-  track, the quickest), four stems, or all six; every model is
-  GPU-accelerated when your PC supports it. A fast 4-stem model and a
-  high-quality 2-stem model are there too, and you can start playing a song
+  track), four stems, or all six; every model is GPU-accelerated when your
+  PC supports it. A fast 4-stem model and a high-quality 2-stem model are
+  there too, and when no other song is open you can start playing a song
   before it has finished separating.
 
   Everything else is built around learning a part properly. Set an A-B
@@ -233,16 +233,18 @@ whats_new:
     What's new in version 3.4.0
 
     Two new separation models: a fast 4-stem model (SCNet), and an
-    optional high-quality 2-stem model (Mel-Band RoFormer) for the cleanest
+    optional high-quality 2-stem model (Mel-Band RoFormer) for cleaner
     vocals and backing. Both use your graphics card when it can run them.
 
-    Play a song while it is still separating: it opens as soon as the first
-    part is ready, and the waveform shows how far separation has got.
+    Play a song while it is still separating: with no other song open, it
+    opens as soon as the first part is ready, and the waveform shows how far
+    separation has got.
 
     The Store listing and the website are now in Spanish and Catalan too.
 
-    Fixes: a setlist or queue now moves on from a song whose loop is on,
-    and the low-memory warning before an import is more accurate.
+    Fixes: a setlist or queue that reaches the song already open no longer
+    stays on its loop, and the low-memory warning before an import is more
+    accurate.
 
 translations:
   ca-ES:
@@ -261,10 +263,11 @@ translations:
       part que toques i interpretar-la tu. Silencia la guitarra i serà la teva
       guitarra la que soni a la mescla. Fes solo de bateria per clavar el
       ritme. Baixa la veu i canta la línia tu. Tria dos stems (veus i
-      acompanyament, l'opció més ràpida), quatre stems o tots sis; cada
-      model fa servir la targeta gràfica quan el teu PC ho permet. També
-      tens un model ràpid de 4 stems i un model de 2 stems d'alta qualitat,
-      i pots començar a tocar una cançó abans que acabi de separar-se.
+      acompanyament), quatre stems o tots sis; cada model fa servir la
+      targeta gràfica quan el teu PC ho permet. També tens un model ràpid de
+      4 stems i un model de 2 stems d'alta qualitat, i si no tens cap altra
+      cançó oberta pots començar a tocar-ne una abans que acabi de
+      separar-se.
 
       La resta està pensada per aprendre cada part com cal. Marca un loop A-B
       sobre els dos compassos que se't resisteixen i repeteix-los. Alenteix el
@@ -339,17 +342,17 @@ translations:
 
         Dos models de separació nous: un model ràpid de 4 stems (SCNet) i
         un model opcional de 2 stems d'alta qualitat (Mel-Band RoFormer) per
-        a les veus i l'acompanyament més nets. Tots dos fan servir la
-        targeta gràfica quan la poden executar.
+        a unes veus i un acompanyament més nets. Tots dos fan servir la
+        targeta gràfica quan aquesta els pot executar.
 
-        Toca una cançó mentre encara s'està separant: s'obre tan bon punt la
-        primera part és a punt, i la forma d'ona mostra fins on ha arribat
-        la separació.
+        Toca una cançó mentre encara s'està separant: si no tens cap altra
+        cançó oberta, s'obre tan bon punt la primera part és a punt, i la
+        forma d'ona mostra fins on ha arribat la separació.
 
         La fitxa de la Store i el web ara també són en castellà i en català.
 
-        Correccions: un setlist o la cua ara passen a la cançó següent encara
-        que la cançó tingui el loop activat, i l'avís de poca memòria abans
+        Correccions: un setlist o la cua que arriben a la cançó que ja tens
+        oberta ja no es queden en el seu loop, i l'avís de poca memòria abans
         d'importar és més precís.
     captions:
       01_practice.png: "Silencia la teva part i toca amb la banda"
@@ -357,7 +360,7 @@ translations:
       03_detected.png: "Tonalitat i tempo detectats, amb els propers acords en un carril"
       04_import.png: "Separa en 2, 4 o 6 stems amb acceleració per GPU"
       05_takes.png: "Grava preses sobre els stems i alinea-les"
-      06_setlists.png: "Organitza cançons amb etiquetes i setlists, i posa en cua què sona després"
+      06_setlists.png: "Toca les cançons seguides com a setlist i posa en cua què sona després"
   es-ES:
     short_description: |
       Practica cualquier canción con la banda. stemma separa una pista en
@@ -374,10 +377,11 @@ translations:
       silenciar la parte que tocas e interpretarla tú. Silencia la guitarra y
       será tu guitarra la que suene en la mezcla. Haz solo con la batería para
       clavar el ritmo. Baja la voz y canta la línea tú. Elige dos stems (voces
-      y acompañamiento, la opción más rápida), cuatro stems o los seis; cada
-      modelo usa la tarjeta gráfica cuando tu PC lo permite. También hay un
-      modelo rápido de 4 stems y un modelo de 2 stems de alta calidad, y
-      puedes empezar a tocar una canción antes de que termine de separarse.
+      y acompañamiento), cuatro stems o los seis; cada modelo usa la tarjeta
+      gráfica cuando tu PC lo permite. También hay un modelo rápido de 4
+      stems y un modelo de 2 stems de alta calidad, y si no tienes otra
+      canción abierta puedes empezar a tocar una antes de que termine de
+      separarse.
 
       Todo lo demás está pensado para aprender una parte como toca. Marca un
       loop A-B sobre los dos compases que se te resisten y repítelos.
@@ -452,18 +456,18 @@ translations:
 
         Dos modelos de separación nuevos: un modelo rápido de 4 stems
         (SCNet) y un modelo opcional de 2 stems de alta calidad (Mel-Band
-        RoFormer) para las voces y el acompañamiento más limpios. Los dos
+        RoFormer) para unas voces y un acompañamiento más limpios. Los dos
         usan tu tarjeta gráfica cuando pueden ejecutarse en ella.
 
-        Toca una canción mientras aún se está separando: se abre en cuanto
-        la primera parte está lista, y la forma de onda muestra hasta dónde
-        ha llegado la separación.
+        Toca una canción mientras aún se está separando: si no tienes otra
+        canción abierta, se abre en cuanto la primera parte está lista, y la
+        forma de onda muestra hasta dónde ha llegado la separación.
 
         La ficha de la Store y la web ahora también están en español y en
         catalán.
 
-        Correcciones: un setlist o la cola ahora pasan a la siguiente canción
-        aunque la canción tenga el loop activado, y el aviso de poca memoria
+        Correcciones: un setlist o la cola que llegan a la canción que ya
+        tienes abierta ya no se quedan en su loop, y el aviso de poca memoria
         antes de importar es más preciso.
     captions:
       01_practice.png: "Silencia tu parte y toca con la banda"
@@ -471,4 +475,4 @@ translations:
       03_detected.png: "Tonalidad y tempo detectados, con los próximos acordes en un carril"
       04_import.png: "Separa en 2, 4 o 6 stems con aceleración por GPU"
       05_takes.png: "Graba tomas sobre los stems y alinéalas"
-      06_setlists.png: "Organiza canciones con etiquetas y setlists, y pon en cola qué suena después"
+      06_setlists.png: "Toca las canciones seguidas como setlist y pon en cola qué suena después"
