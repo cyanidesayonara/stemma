@@ -519,8 +519,19 @@ def _resolve_conv_split_sizes(
     inits: dict[str, dict],
     producer_by_output: dict[str, dict] | None,
 ) -> list[int] | None:
-    """Infer equal 2-way channel Split sizes from a preceding Conv weight."""
-    if producer_by_output is None or axis != 1 or len(node["outputs"]) != 2:
+    """Infer channel Split sizes from the Conv that feeds the Split.
+
+    Only called for a Split without sizes (no ``split`` input or attribute).
+    The ONNX spec defines that as an equal split of the axis into one part
+    per output, so the sizes follow from the channel count alone, which the
+    Conv weight's first dimension gives when the graph carries no
+    ``value_info`` (SCNet Small's GLU splits, #290). A channel count the
+    outputs do not divide evenly gets None: opset 18 would make the last
+    part smaller, and guessing that is not worth it, so the caller reports
+    the node as unpatchable instead.
+    """
+    n_outputs = len(node["outputs"])
+    if producer_by_output is None or axis != 1 or n_outputs < 2:
         return None
     src_name = node["inputs"][0] if node["inputs"] else ""
     producer = producer_by_output.get(src_name)
@@ -540,10 +551,13 @@ def _resolve_conv_split_sizes(
     if weight is None or not weight["dims"]:
         return None
     channels = weight["dims"][0]
-    if not isinstance(channels, int) or channels <= 0 or channels % 2 != 0:
+    if (
+        not isinstance(channels, int)
+        or channels <= 0
+        or channels % n_outputs != 0
+    ):
         return None
-    half = channels // 2
-    return [half, half]
+    return [channels // n_outputs] * n_outputs
 
 
 def _resolve_split_sizes(
