@@ -370,6 +370,11 @@ class MultiTrackPlayer(QObject):
         return self._total_frames / self._sample_rate
 
     @property
+    def total_frames(self) -> int:
+        """Return the song's length in frames, separated or not."""
+        return self._total_frames
+
+    @property
     def is_progressive(self) -> bool:
         """Return True while stems are still streaming in from separation."""
         return self._is_progressive
@@ -383,6 +388,21 @@ class MultiTrackPlayer(QObject):
     def playable_frames(self) -> int:
         """Return the upper frame bound currently reachable by playback/seek."""
         return self._available_frames if self._is_progressive else self._total_frames
+
+    @property
+    def waiting_for_separation(self) -> bool:
+        """Return True while playback has caught up with the separation.
+
+        The stream keeps running and outputs silence until the next chunk
+        arrives (see ``append_progressive_chunk``); the UI says so instead
+        of leaving the player looking stuck.
+        """
+        return (
+            self._is_progressive
+            and self._is_playing
+            and self._available_frames < self._total_frames
+            and self._current_frame >= self._available_frames
+        )
 
     @property
     def available_seconds(self) -> float:

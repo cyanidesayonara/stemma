@@ -528,6 +528,8 @@ class TestExportUsesAudibleMix:
         )
         player = stub._player
         player.has_stems = True
+        # A finished song: export refuses one still separating (#13).
+        player.is_progressive = False
         # recording_take2 exists on disk but is not loaded in the player.
         player.stems = {"vocals": 0, "drums": 0, "recording_take1": 0}
         player.soloed_stems = set(soloed)

@@ -10,7 +10,9 @@ coding agent -- without launching the app and importing a song by hand.
         [--text-scale 1.5]
 
 It writes one PNG per state, theme, and size plus an ``index.html`` contact
-sheet to ``build/ui-review/`` (ignored by git). Render once on ``main`` and
+sheet to ``build/ui-review/`` (ignored by git). The states are the empty
+player, the song loaded, a practice loop with a muted stem, and the song
+playing while it still separates. Render once on ``main`` and
 once on a branch with different ``--out`` directories to compare.
 ``--text-scale`` renders as Windows "Make text bigger" would (1.0-2.25).
 
@@ -50,6 +52,8 @@ _BPM = 100.0
 # may also download the beat model, which the longer first wait covers.
 _DETECTION_TIMEOUT_S = 90.0
 _BUSY_MARKERS = ("detecting", "downloading")
+# How long the separating state waits for its first lane peaks.
+_LANES_TIMEOUT_S = 30.0
 # The model each stem count comes from, so the fixture looks exactly like a
 # finished import of that kind: MDX two-stem, HTDemucs four- or six-stem.
 MODEL_KEYS = {2: "mdx_inst_hq3", 4: "htdemucs", 6: "htdemucs_6s"}
@@ -198,7 +202,58 @@ def stage_practice(app, window) -> None:
     pump(app, 0.4)
 
 
-STATES = ("empty", "loaded", "practice")
+def stage_separating(app, window, song_id, stem_count: int) -> None:
+    """Show the song playing as it separates, caught up with it (#13).
+
+    Feeds the first 40 % of the fixture through the same progressive
+    handlers a running separation calls, then parks the playhead at the
+    separated edge as playing, which is where the waveform says it waits.
+    The player is marked playing without opening an audio stream, so the
+    render needs no output device; ``end_separating`` undoes it.
+    """
+    window._on_close_song()
+    pump(app, 0.2)
+    stems = synth_stems(stem_count)
+    names = tuple(stems)
+    total = next(iter(stems.values())).shape[0]
+    window._on_separation_started(song_id)
+    window._on_separation_progressive_ready(
+        song_id, names, total, SAMPLE_RATE,
+    )
+    step = total // 10
+    for start in range(0, int(total * 0.4), step):
+        end = min(start + step, total)
+        window._on_separation_progressive_chunk(
+            song_id, start, end,
+            {name: data[start:end] for name, data in stems.items()},
+        )
+    # Until the first peaks land the waveform shows its loading shimmer,
+    # which hides the veil this state is for: wait for the lanes.
+    waveform = window._player_controls._waveform
+    end_time = time.monotonic() + _LANES_TIMEOUT_S
+    pump(app, 0.2)
+    while waveform._loading and time.monotonic() < end_time:
+        pump(app, 0.1)
+    if waveform._loading:
+        print("  note: lanes still loading at capture")
+    player = window._player
+    available = player.available_frames
+    player._current_frame = available
+    player._is_playing = True
+    player.state_changed.emit(True)
+    player.position_changed.emit(available / SAMPLE_RATE)
+    pump(app, 0.4)
+
+
+def end_separating(app, window) -> None:
+    """Undo ``stage_separating``'s pretend playback before the window closes."""
+    player = window._player
+    player._is_playing = False
+    player.state_changed.emit(False)
+    pump(app, 0.1)
+
+
+STATES = ("empty", "loaded", "practice", "separating")
 # Contact-sheet sections: the window states, then the About dialog (one
 # fixed size, captured once per theme).
 SECTIONS = STATES + ("about",)
@@ -336,6 +391,8 @@ def render(
                         app, window._player_controls, 20.0,
                     ):
                         print("  note: detection still busy at capture")
+                elif state == "separating":
+                    stage_separating(app, window, song_id, stem_count)
 
                 name = f"{state}_{theme}_{width}x{height}.png"
                 window.grab().save(os.path.join(out_dir, name))
@@ -344,6 +401,8 @@ def render(
                     "size": f"{width}x{height}",
                 })
                 print("wrote", name)
+                if state == "separating":
+                    end_separating(app, window)
 
             if (width, height) == sizes[0]:
                 records.append(capture_about(app, window, out_dir, theme))

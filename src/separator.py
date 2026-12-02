@@ -90,30 +90,51 @@ def to_stereo(audio: np.ndarray) -> np.ndarray:
     return stereo.astype(np.float32, copy=False)
 
 
+# Full-track stereo buffers each model holds at its peak: the stems its
+# overlap-add accumulates during inference, and the stems it writes. The
+# two-stem models accumulate one stem and derive the other from the mix.
+_MEMORY_STEMS: dict[str, tuple[int, int]] = {
+    "htdemucs": (4, 4),
+    "htdemucs_6s": (6, 6),
+    "scnet_small": (4, 4),
+    "mdx_inst_hq3": (1, 2),
+    "roformer_vocals": (1, 2),
+}
+# An unknown model is estimated as the largest one rather than not at all.
+_MEMORY_STEMS_FALLBACK = (6, 6)
+
+
 def estimate_separation_memory(
     duration_seconds: float,
-    is_6_stem: bool,
+    model_key: str,
 ) -> int:
     """Return estimated peak RAM in bytes for separating a track.
 
-    The dominant allocations are:
-    * Input audio (stereo float32)
-    * The overlap-add accumulator (n_stems * 2 * total_samples * float32)
-    * Per-segment ONNX temporaries (~100 MB, bounded by segment size)
-    * ORT session / model weights
+    The dominant allocations, all stereo float32 over the whole track:
+
+    * The input audio, twice: as decoded and as resampled or padded for
+      the model.
+    * The stems the model accumulates during inference (see
+      ``_MEMORY_STEMS``), and any further stem it derives when saving.
+    * The player's copy of every output stem: since progressive playback
+      (#13) a separating song can be played while it separates, so the
+      player fills its own buffers next to the separator's.
+    * Per-segment ONNX temporaries (~100 MB, bounded by segment size).
+    * The ORT session and model weights.
 
     ``wiener_filter`` sums the mixture per chunk in the frequency domain,
     so it no longer holds a full-track mixture copy.
     """
-    n_stems = 6 if is_6_stem else 4
-    total_samples = int(SAMPLE_RATE * duration_seconds)
-    bps = 4  # float32
+    accumulated, outputs = _MEMORY_STEMS.get(model_key, _MEMORY_STEMS_FALLBACK)
+    total_samples = int(SAMPLE_RATE * max(0.0, duration_seconds))
+    stem_bytes = 2 * total_samples * 4  # stereo float32
 
-    audio = 2 * total_samples * bps
-    accumulator = n_stems * 2 * total_samples * bps
+    audio = 2 * stem_bytes
+    separation = max(accumulated, outputs) * stem_bytes
+    playback = outputs * stem_bytes
     segment_temps = 100 * 1024 * 1024
 
-    return audio + accumulator + segment_temps + _ORT_OVERHEAD_BYTES
+    return audio + separation + playback + segment_temps + _ORT_OVERHEAD_BYTES
 
 
 def available_memory_bytes() -> int | None:
@@ -230,6 +251,16 @@ class SeparatorWorker(QThread):
         if self._is_cancelled:
             self.error.emit("Separation cancelled by user.")
             return
+
+        # The streamed chunks were cut before the Wiener filter and soft
+        # gate, which need the whole song. Send the filtered stems over the
+        # whole range once more, so a song played while it separated keeps
+        # playing what is saved, not the unfiltered stems (#13).
+        self.progressive_chunk.emit(
+            0,
+            separated.shape[-1],
+            {name: separated[i].T for i, name in enumerate(self.stems)},
+        )
 
         self.progress.emit(95, "Saving separated files...")
         result_files = self._save_stems(separated)

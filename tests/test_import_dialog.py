@@ -236,11 +236,11 @@ class TestDemucsMemoryConfirmation:
 
         assert len(library.songs) == 1
         assert queue.enqueue.call_count == 1
-        assert memory_check.call_args_list[0].args == (str(source), False)
-        assert memory_check.call_args_list[1].args == (str(source), False)
+        assert memory_check.call_args_list[0].args == (str(source), "htdemucs")
+        assert memory_check.call_args_list[1].args == (str(source), "htdemucs")
         dialog.close()
 
-    def test_mdx_import_does_not_prompt_for_demucs_ram(self, qapp, tmp_path):
+    def test_mdx_import_checks_ram_with_its_own_model(self, qapp, tmp_path):
         source = tmp_path / "song.wav"
         _write_wav(source)
         library = SongLibrary(str(tmp_path / "data"))
@@ -254,11 +254,15 @@ class TestDemucsMemoryConfirmation:
             separation_queue=queue,
         )
         dialog._model_combo.setCurrentIndex(2)
+        model_key = dialog._model_combo.currentData()
+        assert model_key.startswith("mdx_")
 
-        with patch.object(dialog, "_check_memory_ok") as memory_check:
+        with patch.object(
+            dialog, "_check_memory_ok", return_value=True,
+        ) as memory_check:
             dialog._start_local_import(str(source))
 
-        memory_check.assert_not_called()
+        memory_check.assert_called_once_with(str(source), model_key)
         assert len(library.songs) == 1
         assert queue.enqueue.call_count == 1
         dialog.close()

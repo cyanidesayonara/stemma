@@ -763,3 +763,67 @@ def test_rewrites_split_from_conv_weight_channels_without_value_info():
         s_orig.run(None, {"x": x_in})[0],
         atol=1e-6,
     )
+
+
+def _conv_split_model(channels: int, n_outputs: int) -> bytes:
+    """A Conv with *channels* outputs feeding a size-less channel Split."""
+    weight = (
+        np.arange(channels * 2, dtype=np.float32).reshape(channels, 2, 1, 1)
+        / (channels * 2)
+    )
+    outs = [f"s{i}" for i in range(n_outputs)]
+    nodes = [
+        _node("Conv", ["x", "w"], ["c"]),
+        _node(
+            "Split",
+            ["c"],
+            outs,
+            name="split",
+            attrs=[_attr_int("axis", 1), _attr_int("num_outputs", n_outputs)],
+        ),
+    ]
+    # Sum the parts so the graph has a single output of fixed shape.
+    acc = outs[0]
+    for i, name in enumerate(outs[1:]):
+        nxt = "y" if i == n_outputs - 2 else f"acc{i}"
+        nodes.append(_node("Add", [acc, name], [nxt]))
+        acc = nxt
+    part = channels // n_outputs
+    return _model(
+        nodes=nodes,
+        inputs=[_value_info("x", 1, [1, 2, 3, 4])],
+        outputs=[_value_info("y", 1, [1, part, 3, 4])],
+        initializers=[_tensor_f32("w", weight)],
+    )
+
+
+def test_conv_split_sizes_cover_any_equal_split():
+    """No sizes means an equal split (ONNX spec), for 3 outputs as for 2."""
+    raw_model = _conv_split_model(channels=6, n_outputs=3)
+    patched_bytes, changes = patch_onnx_bytes(raw_model)
+    assert changes == 1
+
+    x_in = np.linspace(-1.0, 1.0, 24, dtype=np.float32).reshape(1, 2, 3, 4)
+    s_orig = ort.InferenceSession(raw_model, providers=["CPUExecutionProvider"])
+    s_pat = ort.InferenceSession(patched_bytes, providers=["CPUExecutionProvider"])
+    np.testing.assert_allclose(
+        s_pat.run(None, {"x": x_in})[0],
+        s_orig.run(None, {"x": x_in})[0],
+        atol=1e-6,
+    )
+
+
+def test_conv_split_with_uneven_channels_is_not_guessed():
+    """5 channels in 2 parts is 3 + 2 under opset 18: refuse, never 2 + 2."""
+    from src.htdemucs_dml import _resolve_conv_split_sizes
+
+    weight = {"dims": [5, 2, 1, 1]}
+    node = {"inputs": ["c"], "outputs": ["a", "b"]}
+    producer = {"op_type": "Conv", "inputs": ["x", "w"]}
+    assert _resolve_conv_split_sizes(
+        node, 1, {"w": weight}, {"c": producer},
+    ) is None
+    weight_even = {"dims": [6, 2, 1, 1]}
+    assert _resolve_conv_split_sizes(
+        node, 1, {"w": weight_even}, {"c": producer},
+    ) == [3, 3]

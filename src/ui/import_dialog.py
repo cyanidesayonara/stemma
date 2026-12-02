@@ -560,11 +560,9 @@ class ImportDialog(QDialog):
         if not _is_readable_audio(path):
             self._show_problem(MSG_UNREADABLE_AUDIO)
             return
-        if not model_key.startswith("mdx_"):
-            is_6_stem = model_key == "htdemucs_6s"
-            if not self._check_memory_ok(path, is_6_stem):
-                self._set_busy(False)
-                return
+        if not self._check_memory_ok(path, model_key):
+            self._set_busy(False)
+            return
         if not self._confirm_model_download(model_key):
             self._set_busy(False)
             return
@@ -623,11 +621,10 @@ class ImportDialog(QDialog):
         if not self._warn_large_source_ok(largest):
             self._set_busy(False)
             return
-        if not model_key.startswith("mdx_"):
-            longest = self._longest_batch_file()
-            if not self._check_memory_ok(longest, model_key == "htdemucs_6s"):
-                self._set_busy(False)
-                return
+        longest = self._longest_batch_file()
+        if not self._check_memory_ok(longest, model_key):
+            self._set_busy(False)
+            return
         if not self._confirm_model_download(model_key):
             self._set_busy(False)
             return
@@ -935,10 +932,13 @@ class ImportDialog(QDialog):
         self._worker.error.connect(self._on_error)
         self._worker.start()
 
-    def _check_memory_ok(self, audio_path: str, is_6_stem: bool) -> bool:
+    def _check_memory_ok(self, audio_path: str, model_key: str) -> bool:
         """Warn and ask the user if available RAM looks insufficient.
 
-        Returns True to proceed, False to abort.
+        The estimate is per model (``estimate_separation_memory``): every
+        model is checked, as each now also fills the player's buffers when
+        the song plays while it separates. Returns True to proceed, False
+        to abort.
         """
         # An MP3 is decoded in full to get its real length (#206), which
         # takes about a second per five minutes of audio.
@@ -950,7 +950,7 @@ class ImportDialog(QDialog):
         finally:
             QApplication.restoreOverrideCursor()
 
-        needed = estimate_separation_memory(duration, is_6_stem)
+        needed = estimate_separation_memory(duration, model_key)
         avail = available_memory_bytes()
         if avail is None or avail >= needed:
             return True

@@ -44,6 +44,8 @@ _LOOP_TOLERANCE_S = 0.01
 PLACEHOLDER_DETECTING = "Finding sections..."
 PLACEHOLDER_NONE = "No clear sections found"
 PLACEHOLDER_FAILED = "Section detection failed"
+# While the song plays as it separates (#13); see chord_lane.
+PLACEHOLDER_SEPARATING = "Sections appear when separation finishes"
 _GUTTER_TITLE = "Sections"
 _GUTTER_TAG = "beta"
 _HELP = (
@@ -73,6 +75,7 @@ class SectionRulerWidget(QWidget):
         self._loop: tuple[float, float] | None = None
         self._detecting = False
         self._failed = False
+        self._awaiting_separation = False
         self._frame_key: tuple | None = None
         self._blocks_cache: QPixmap | None = None
         self._blocks_cache_key: tuple | None = None
@@ -146,6 +149,12 @@ class SectionRulerWidget(QWidget):
             self._detecting = detecting
             self.update()
 
+    def set_awaiting_separation(self, awaiting: bool) -> None:
+        """The song is still separating, so detection has not run yet."""
+        if awaiting != self._awaiting_separation:
+            self._awaiting_separation = awaiting
+            self.update()
+
     def set_detection_failed(self) -> None:
         """Detection of the whole song failed: no sections, and say why."""
         self._sections = []
@@ -164,6 +173,7 @@ class SectionRulerWidget(QWidget):
         self._loop = None
         self._detecting = False
         self._failed = False
+        self._awaiting_separation = False
         self._update_accessible_description()
         self._invalidate()
 
@@ -220,6 +230,8 @@ class SectionRulerWidget(QWidget):
         """The quiet note shown instead of sections, or "" when none."""
         if self._sections or self._total <= 0:
             return ""
+        if self._awaiting_separation:
+            return PLACEHOLDER_SEPARATING
         if self._detecting:
             return PLACEHOLDER_DETECTING
         return PLACEHOLDER_FAILED if self._failed else PLACEHOLDER_NONE
