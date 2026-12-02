@@ -55,7 +55,7 @@ Two new separation models: a fast 4-stem model (SCNet), and an optional high-qua
 
 Play a song while it is still separating: with no other song open, it opens as soon as the first part is ready, and the waveform shows how far separation has got.
 
-The Store listing and the website are now in Spanish and Catalan too.
+The website is now in Spanish and Catalan too.
 
 Fixes: a setlist or queue that reaches the song already open no longer stays on its loop, and the low-memory warning before an import is more accurate.
 
@@ -120,7 +120,7 @@ Dos models de separació nous: un model ràpid de 4 stems (SCNet) i un model opc
 
 Toca una cançó mentre encara s'està separant: si no tens cap altra cançó oberta, s'obre tan bon punt la primera part és a punt, i la forma d'ona mostra fins on ha arribat la separació.
 
-La fitxa de la Store i el web ara també són en castellà i en català.
+El web ara també és en castellà i en català.
 
 Correccions: un setlist o la cua que arriben a la cançó que ja tens oberta ja no es queden en el seu loop, i l'avís de poca memòria abans d'importar és més precís.
 
@@ -181,7 +181,7 @@ Dos modelos de separación nuevos: un modelo rápido de 4 stems (SCNet) y un mod
 
 Toca una canción mientras aún se está separando: si no tienes otra canción abierta, se abre en cuanto la primera parte está lista, y la forma de onda muestra hasta dónde ha llegado la separación.
 
-La ficha de la Store y la web ahora también están en español y en catalán.
+La web ahora también está en español y en catalán.
 
 Correcciones: un setlist o la cola que llegan a la canción que ya tienes abierta ya no se quedan en su loop, y el aviso de poca memoria antes de importar es más preciso.
 

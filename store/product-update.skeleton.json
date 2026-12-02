@@ -46,7 +46,7 @@
       "play along",
       "stem separation"
     ],
-    "whatsNew": "What's new in version 3.4.0\n\nTwo new separation models: a fast 4-stem model (SCNet), and an optional high-quality 2-stem model (Mel-Band RoFormer) for cleaner vocals and backing. Both use your graphics card when it can run them.\n\nPlay a song while it is still separating: with no other song open, it opens as soon as the first part is ready, and the waveform shows how far separation has got.\n\nThe Store listing and the website are now in Spanish and Catalan too.\n\nFixes: a setlist or queue that reaches the song already open no longer stays on its loop, and the low-memory warning before an import is more accurate."
+    "whatsNew": "What's new in version 3.4.0\n\nTwo new separation models: a fast 4-stem model (SCNet), and an optional high-quality 2-stem model (Mel-Band RoFormer) for cleaner vocals and backing. Both use your graphics card when it can run them.\n\nPlay a song while it is still separating: with no other song open, it opens as soon as the first part is ready, and the waveform shows how far separation has got.\n\nThe website is now in Spanish and Catalan too.\n\nFixes: a setlist or queue that reaches the song already open no longer stays on its loop, and the low-memory warning before an import is more accurate."
   },
   "productId": "9P2W12L8F381",
   "packageFamilyName": "SanttuNyknen.stemma_rt9h3xsn8gsh8",
