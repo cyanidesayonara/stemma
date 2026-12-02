@@ -601,13 +601,20 @@ class PlayerControls(QWidget):
         self._section_ruler.set_awaiting_separation(separating)
 
     def refresh_progressive_peaks(self) -> None:
-        """Redraw the lanes as separated chunks arrive, at most once a beat.
+        """Redraw the lanes as separated chunks arrive, without starving.
 
-        Chunks can come several times a second. The debounced recompute
-        restarts its timer on every call and would not fire until they
-        stop, so this one lets a running timer finish instead.
+        Chunks can come about once a second on a fast GPU, while one peak
+        pass over a long six-stem song takes several seconds. Bumping the
+        generation would mark every pass stale before it landed, so the
+        lanes (and the not-yet-separated veil over them) would never show.
+        A pass over a partly filled buffer is still worth showing: let the
+        one in flight land and queue a single pass behind it. Nor restart
+        a running debounce timer: it would not fire until chunks stop.
         """
-        self._peak_generation += 1
+        future = self._peak_future
+        if future is not None and not future.done():
+            self._peak_refresh_pending = True
+            return
         if not self._peaks_timer.isActive():
             self._peaks_timer.start()
 

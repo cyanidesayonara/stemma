@@ -647,3 +647,143 @@ def test_progressive_peak_refresh_does_not_starve_its_timer(qapp, tmp_path):
         assert timer.remainingTime() <= left
     finally:
         win.close()
+
+
+def test_progressive_refresh_lets_the_running_peak_pass_land(qapp, tmp_path):
+    """A chunk during a slow peak pass must not make that pass stale.
+
+    With chunks every second and a pass taking several seconds, bumping the
+    generation discarded every pass, and the lanes and veil never showed
+    (#293 review).
+    """
+    from concurrent.futures import Future
+
+    open_settings().clear()
+    lib = SongLibrary(str(tmp_path / "data"))
+    player = MultiTrackPlayer()
+    with patch.object(main_window_module.QTimer, "singleShot"):
+        win = main_window_module.MainWindow(lib, player, MagicMock())
+    try:
+        controls = win._player_controls
+        generation = controls._peak_generation
+        running = Future()
+        controls._peak_future = running
+        controls._peak_future_generation = generation
+
+        for _ in range(5):  # Five chunks arrive during the pass.
+            controls.refresh_progressive_peaks()
+        assert controls._peak_generation == generation
+        assert controls._peak_refresh_pending is True
+
+        running.set_result({"vocals": np.ones(10, dtype=np.float32)})
+        with (
+            patch.object(controls, "_on_peaks_computed") as applied,
+            patch.object(controls, "_start_peak_computation") as next_pass,
+        ):
+            controls._poll_peak_future()
+        applied.assert_called_once()
+        # One more pass covers the chunks that came meanwhile.
+        next_pass.assert_called_once()
+    finally:
+        win.close()
+
+
+def _progressive_window(tmp_path, total, names=("vocals", "other")):
+    open_settings().clear()
+    lib = SongLibrary(str(tmp_path / "data"))
+    src = tmp_path / "song.wav"
+    sf.write(src, np.zeros((4410, 2), dtype=np.float32), 44100)
+    player = MultiTrackPlayer()
+    with patch.object(main_window_module.QTimer, "singleShot"):
+        win = main_window_module.MainWindow(lib, player, MagicMock())
+    song = lib.add_song("Demo", "Artist", str(src), "htdemucs")
+    win._on_separation_started(song.id)
+    win._on_separation_progressive_ready(song.id, names, total, 44100)
+    win._on_separation_progressive_chunk(
+        song.id, 0, 1000,
+        {n: np.zeros((1000, 2), dtype=np.float32) for n in names},
+    )
+    return win, player, song
+
+
+def test_large_final_chunk_is_applied_in_slices_before_finishing(
+    qapp, tmp_path,
+):
+    """HTDemucs' whole-song resend must not freeze the window (#293 review)."""
+    slice_frames = main_window_module.PROGRESSIVE_SLICE_FRAMES
+    total = 3 * slice_frames + 5
+    win, player, song = _progressive_window(tmp_path, total)
+    try:
+        filtered = np.full((2, total), 0.5, dtype=np.float32)
+        final = {n: filtered.T for n in ("vocals", "other")}
+        with patch.object(win._player_controls, "start_detection"):
+            win._on_separation_progressive_chunk(song.id, 0, total, final)
+            # Nothing applied synchronously: four slices wait their turn.
+            assert len(win._progressive_backlog) == 4
+            assert player.stems["vocals"][-1, 0] == 0.0
+
+            win._on_separation_finished(song.id, "htdemucs")
+            # Not unlocked until the filtered stems are all in.
+            assert player.is_progressive is True
+            assert win._progressive_finish_pending == song.id
+
+            turns = 0
+            while win._progressive_backlog:
+                win._apply_progressive_backlog()
+                turns += 1
+            assert turns == 4
+        assert player.is_progressive is False
+        assert win._progressive_song_id is None
+        np.testing.assert_allclose(player.stems["vocals"], 0.5)
+        np.testing.assert_allclose(player.stems["other"], 0.5)
+    finally:
+        win.close()
+
+
+def test_small_chunks_queue_behind_a_backlog_in_order(qapp, tmp_path):
+    slice_frames = main_window_module.PROGRESSIVE_SLICE_FRAMES
+    total = 2 * slice_frames
+    win, player, song = _progressive_window(tmp_path, total)
+    try:
+        win._on_separation_progressive_chunk(
+            song.id, 0, total,
+            {n: np.full((total, 2), 0.25, dtype=np.float32)
+             for n in ("vocals", "other")},
+        )
+        # A later small chunk must not overtake the queued slices.
+        win._on_separation_progressive_chunk(
+            song.id, 0, 10,
+            {n: np.full((10, 2), 0.75, dtype=np.float32)
+             for n in ("vocals", "other")},
+        )
+        while win._progressive_backlog:
+            win._apply_progressive_backlog()
+        np.testing.assert_allclose(player.stems["vocals"][:10], 0.75)
+        np.testing.assert_allclose(player.stems["vocals"][10:], 0.25)
+    finally:
+        win.close()
+
+
+def test_closing_or_failing_drops_the_progressive_backlog(qapp, tmp_path):
+    slice_frames = main_window_module.PROGRESSIVE_SLICE_FRAMES
+    total = 2 * slice_frames
+    win, player, song = _progressive_window(tmp_path, total)
+    try:
+        win._on_separation_progressive_chunk(
+            song.id, 0, total,
+            {n: np.zeros((total, 2), dtype=np.float32)
+             for n in ("vocals", "other")},
+        )
+        assert win._progressive_backlog
+        box = main_window_module.QMessageBox
+        with (
+            patch.object(box, "warning"),
+            patch.object(box, "information"),
+            patch.object(box, "critical"),
+        ):
+            win._on_separation_failed(song.id, "Separation cancelled.")
+        assert not win._progressive_backlog
+        assert win._progressive_finish_pending is None
+        assert not win._progressive_apply_timer.isActive()
+    finally:
+        win.close()

@@ -108,6 +108,9 @@ def test_separating_state_parks_playback_at_the_separated_edge(tmp_path):
         with patch.object(window._player_controls, "start_detection"):
             stage_separating(app, window, song_id, 2)
         waveform = window._player_controls._waveform
+        # Captured with lanes, not the loading shimmer that hides the veil.
+        assert waveform._loading is False
+        assert waveform.lane_count() == 2
         assert player.is_progressive
         assert waveform.available_ratio() == pytest.approx(0.4, abs=0.01)
         assert waveform.pending_label_text() == "Waiting for separation..."

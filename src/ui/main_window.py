@@ -11,6 +11,7 @@ import logging
 import math
 import os
 import random
+from collections import deque
 
 import soundfile as sf
 from PySide6.QtCore import (
@@ -122,6 +123,10 @@ _FIRST_RUN_HEIGHT_SHARE = 0.92
 # leaves for the title bar on a screen shorter than that (#188).
 _MINIMUM_SIZE = QSize(900, 600)
 _MINIMUM_TITLE_BAR_ALLOWANCE = 40
+# Frames of a large progressive chunk applied per event-loop turn: ten
+# seconds of six stems copy in tens of milliseconds, the whole song in
+# about 1.5 s (#293 review).
+PROGRESSIVE_SLICE_FRAMES = 441_000
 
 
 def minimum_window_size(area: QRect) -> QSize:
@@ -230,6 +235,18 @@ class MainWindow(QMainWindow):
         self._watched_separation: str | None = None
         self._progressive_song_id: str | None = None
         self._progressive_meta: tuple[tuple[str, ...], int, int] | None = None
+        # Large progressive chunks (HTDemucs resends the whole filtered song
+        # at the end) are applied in slices across event-loop turns, so the
+        # window does not freeze for the second or more one copy would take.
+        self._progressive_backlog: deque[tuple[int, int, dict]] = deque()
+        # A finished separation whose backlog is still being applied.
+        self._progressive_finish_pending: str | None = None
+        self._progressive_apply_timer = QTimer(self)
+        self._progressive_apply_timer.setSingleShot(True)
+        self._progressive_apply_timer.setInterval(0)
+        self._progressive_apply_timer.timeout.connect(
+            self._apply_progressive_backlog
+        )
         # The latest (song id, percent) report of the running separation.
         self._separation_percent: tuple[str | None, int] = (None, 0)
         self._export_worker: ExportWorker | BatchExportWorker | None = None
@@ -1762,6 +1779,7 @@ class MainWindow(QMainWindow):
             self._suppress_recording_reload = False
         self._current_song_id = None
         self._loading_song_id = song_id
+        self._drop_progressive_backlog()
         self._progressive_song_id = None
         self._progressive_meta = None
         # The load owns the empty player now; a separation that finishes
@@ -2578,6 +2596,7 @@ class MainWindow(QMainWindow):
             self._suppress_recording_reload = False
         self._player.set_recording_song_dir(None)
         self._player_controls.clear_song()
+        self._drop_progressive_backlog()
         self._progressive_song_id = None
         self._progressive_meta = None
         self._watch_separation(self._separation_queue.active_song_id)
@@ -2766,10 +2785,69 @@ class MainWindow(QMainWindow):
                 f"{song.artist} \u2014 {song.title} (Separating...) \u2014 stemma",
             )
         elif song_id == self._progressive_song_id:
+            if (
+                self._progressive_backlog
+                or end_frame - start_frame > PROGRESSIVE_SLICE_FRAMES
+            ):
+                # Behind a backlog too, so chunks are applied in order.
+                self._queue_progressive_chunk(
+                    start_frame, end_frame, stems_chunk,
+                )
+                return
             self._player.append_progressive_chunk(
                 start_frame, end_frame, stems_chunk,
             )
             self._player_controls.refresh_progressive_peaks()
+
+    def _queue_progressive_chunk(
+        self, start_frame: int, end_frame: int, stems_chunk: dict,
+    ) -> None:
+        """Split a chunk into slices applied one per event-loop turn."""
+        step = PROGRESSIVE_SLICE_FRAMES
+        for start in range(start_frame, end_frame, step):
+            end = min(end_frame, start + step)
+            lo, hi = start - start_frame, end - start_frame
+            self._progressive_backlog.append(
+                (start, end, {n: a[lo:hi] for n, a in stems_chunk.items()})
+            )
+        if not self._progressive_apply_timer.isActive():
+            self._progressive_apply_timer.start()
+
+    def _apply_progressive_backlog(self) -> None:
+        """Apply one queued slice; finish the separation after the last."""
+        if not self._progressive_backlog:
+            return
+        start, end, chunk = self._progressive_backlog.popleft()
+        self._player.append_progressive_chunk(start, end, chunk)
+        if self._progressive_backlog:
+            self._progressive_apply_timer.start()
+            return
+        self._player_controls.refresh_progressive_peaks()
+        song_id = self._progressive_finish_pending
+        if song_id is not None:
+            self._progressive_finish_pending = None
+            self._finish_progressive_song(song_id)
+
+    def _drop_progressive_backlog(self) -> None:
+        """Forget queued slices, when the separating song stops being shown."""
+        self._progressive_apply_timer.stop()
+        self._progressive_backlog.clear()
+        self._progressive_finish_pending = None
+
+    def _finish_progressive_song(self, song_id: str) -> None:
+        """The separation of the song being played finished: unlock it."""
+        self._progressive_song_id = None
+        self._progressive_meta = None
+        self._player.finish_progressive_stems()
+        self._player_controls.refresh_peaks()
+        song = self._library.get_song(song_id)
+        if song is not None:
+            self.setWindowTitle(
+                f"{song.artist} \u2014 {song.title} \u2014 stemma",
+            )
+        self._library_panel.set_playing_song(song_id)
+        if not self._player.beat_times:
+            self._player_controls.start_detection()
 
     def _on_separation_finished(self, song_id: str, model_key: str) -> None:
         """Job done: record the model and make the row selectable.
@@ -2784,18 +2862,12 @@ class MainWindow(QMainWindow):
         self._library_panel.clear_song_separating(song_id)
         self._library_panel.refresh()
         if song_id == self._progressive_song_id:
-            self._progressive_song_id = None
-            self._progressive_meta = None
-            self._player.finish_progressive_stems()
-            self._player_controls.refresh_peaks()
-            song = self._library.get_song(song_id)
-            if song is not None:
-                self.setWindowTitle(
-                    f"{song.artist} \u2014 {song.title} \u2014 stemma",
-                )
-            self._library_panel.set_playing_song(song_id)
-            if not self._player.beat_times:
-                self._player_controls.start_detection()
+            if self._progressive_backlog:
+                # The filtered stems are still being applied; unlock the
+                # song once they all are.
+                self._progressive_finish_pending = song_id
+            else:
+                self._finish_progressive_song(song_id)
             return
         if song_id == self._watched_separation:
             self._watched_separation = None
@@ -2810,6 +2882,7 @@ class MainWindow(QMainWindow):
         """Job failed or was cancelled: roll the library row back."""
         self._library_panel.clear_song_separating(song_id)
         if song_id == self._progressive_song_id:
+            self._drop_progressive_backlog()
             self._progressive_song_id = None
             self._progressive_meta = None
             self._player.stop()

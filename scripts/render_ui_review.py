@@ -52,6 +52,8 @@ _BPM = 100.0
 # may also download the beat model, which the longer first wait covers.
 _DETECTION_TIMEOUT_S = 90.0
 _BUSY_MARKERS = ("detecting", "downloading")
+# How long the separating state waits for its first lane peaks.
+_LANES_TIMEOUT_S = 30.0
 # The model each stem count comes from, so the fixture looks exactly like a
 # finished import of that kind: MDX two-stem, HTDemucs four- or six-stem.
 MODEL_KEYS = {2: "mdx_inst_hq3", 4: "htdemucs", 6: "htdemucs_6s"}
@@ -225,7 +227,15 @@ def stage_separating(app, window, song_id, stem_count: int) -> None:
             song_id, start, end,
             {name: data[start:end] for name, data in stems.items()},
         )
-    pump(app, 1.0)
+    # Until the first peaks land the waveform shows its loading shimmer,
+    # which hides the veil this state is for: wait for the lanes.
+    waveform = window._player_controls._waveform
+    end_time = time.monotonic() + _LANES_TIMEOUT_S
+    pump(app, 0.2)
+    while waveform._loading and time.monotonic() < end_time:
+        pump(app, 0.1)
+    if waveform._loading:
+        print("  note: lanes still loading at capture")
     player = window._player
     available = player.available_frames
     player._current_frame = available
