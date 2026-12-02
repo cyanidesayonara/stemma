@@ -501,17 +501,46 @@ class TestMemoryEstimation:
     """Verify peak memory estimation helpers."""
 
     def test_6_stem_higher_than_4_stem(self):
-        est4 = estimate_separation_memory(240.0, is_6_stem=False)
-        est6 = estimate_separation_memory(240.0, is_6_stem=True)
+        est4 = estimate_separation_memory(240.0, "htdemucs")
+        est6 = estimate_separation_memory(240.0, "htdemucs_6s")
         assert est6 > est4
 
+    def test_two_stem_models_need_less_than_four_stem(self):
+        est4 = estimate_separation_memory(240.0, "htdemucs")
+        assert estimate_separation_memory(240.0, "scnet_small") == est4
+        assert estimate_separation_memory(240.0, "mdx_inst_hq3") < est4
+        assert estimate_separation_memory(240.0, "roformer_vocals") < est4
+
+    def test_counts_the_players_progressive_copy(self):
+        """Four minutes of four stems: separator and player each hold all."""
+        from src.separator import SAMPLE_RATE
+
+        stem = 2 * int(SAMPLE_RATE * 240.0) * 4
+        fixed = estimate_separation_memory(0.0, "htdemucs")
+        assert estimate_separation_memory(240.0, "htdemucs") - fixed == (
+            2 * stem + 4 * stem + 4 * stem
+        )
+
+    def test_every_model_has_a_profile_matching_its_stems(self):
+        from src.separation_state import EXPECTED_STEMS
+        from src.separator import _MEMORY_STEMS
+
+        assert set(_MEMORY_STEMS) == set(EXPECTED_STEMS)
+        for key, (_accumulated, outputs) in _MEMORY_STEMS.items():
+            assert outputs == len(EXPECTED_STEMS[key]), key
+
+    def test_unknown_model_is_estimated_as_the_largest(self):
+        assert estimate_separation_memory(240.0, "future_model") == (
+            estimate_separation_memory(240.0, "htdemucs_6s")
+        )
+
     def test_longer_song_needs_more_memory(self):
-        short = estimate_separation_memory(60.0, is_6_stem=False)
-        long = estimate_separation_memory(600.0, is_6_stem=False)
+        short = estimate_separation_memory(60.0, "htdemucs")
+        long = estimate_separation_memory(600.0, "htdemucs")
         assert long > short
 
     def test_returns_positive_int(self):
-        est = estimate_separation_memory(120.0, is_6_stem=False)
+        est = estimate_separation_memory(120.0, "htdemucs")
         assert isinstance(est, int)
         assert est > 0
 

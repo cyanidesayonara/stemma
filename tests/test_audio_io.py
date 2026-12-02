@@ -163,9 +163,10 @@ def test_memory_check_uses_decoded_duration(qapp, headerless_mp3):
         "src.ui.import_dialog.estimate_separation_memory", return_value=0,
     ) as estimate:
         assert ImportDialog._check_memory_ok(
-            MagicMock(), headerless_mp3, False
+            MagicMock(), headerless_mp3, "htdemucs"
         )
     duration = estimate.call_args.args[0]
+    assert estimate.call_args.args[1] == "htdemucs"
     _assert_full_length(round(duration * _SR))
 
 
