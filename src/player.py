@@ -167,7 +167,11 @@ class _SourceReader:
             and loop_b is not None
             and loop_b > loop_a
         )
-        boundary = loop_b if looping else player._total_frames
+        playable_end = (
+            player._available_frames if player._is_progressive
+            else player._total_frames
+        )
+        boundary = min(loop_b, playable_end) if looping else playable_end
         start = self.head
         if start >= boundary:
             if not looping:
@@ -210,6 +214,7 @@ class MultiTrackPlayer(QObject):
     # a short user-facing message. Emitted after recording_saved.
     recording_silent = Signal(str)
     loop_wrapped = Signal()  # A-B loop repeated (wrapped back to A)
+    progressive_availability_changed = Signal(int, int)  # available, total
 
     def __init__(self) -> None:
         super().__init__()
@@ -218,6 +223,8 @@ class MultiTrackPlayer(QObject):
         self._sample_rate: int = 44100
         self._total_frames: int = 0
         self._current_frame: int = 0
+        self._is_progressive: bool = False
+        self._available_frames: int = 0
 
         # Mixing state. State tracking is safe because sounddevice acquires
         # the GIL before invoking the Python audio callback, ensuring atomicity.
@@ -361,6 +368,28 @@ class MultiTrackPlayer(QObject):
         if self._sample_rate == 0:
             return 0.0
         return self._total_frames / self._sample_rate
+
+    @property
+    def is_progressive(self) -> bool:
+        """Return True while stems are still streaming in from separation."""
+        return self._is_progressive
+
+    @property
+    def available_frames(self) -> int:
+        """Return the number of frames currently separated and playable."""
+        return self._available_frames if self._is_progressive else self._total_frames
+
+    @property
+    def playable_frames(self) -> int:
+        """Return the upper frame bound currently reachable by playback/seek."""
+        return self._available_frames if self._is_progressive else self._total_frames
+
+    @property
+    def available_seconds(self) -> float:
+        """Return the currently playable duration in seconds."""
+        if self._sample_rate == 0:
+            return 0.0
+        return self.playable_frames / self._sample_rate
 
     @staticmethod
     def _generate_click(sample_rate: int) -> np.ndarray:
@@ -851,6 +880,8 @@ class MultiTrackPlayer(QObject):
         self._device_lost = False
         self._pending_status = None
         self._nudge_offsets.clear()
+        self._is_progressive = False
+        self._available_frames = 0
 
     def unload(self) -> None:
         """Unload the current song entirely.
@@ -862,6 +893,8 @@ class MultiTrackPlayer(QObject):
         """
         self._reset_song_state()
         self._total_frames = 0
+        self._available_frames = 0
+        self._is_progressive = False
         self._current_frame = 0
         self.position_changed.emit(0.0)
 
@@ -886,11 +919,76 @@ class MultiTrackPlayer(QObject):
         self._total_frames = max(
             (data.shape[0] for data in stems.values()), default=0,
         )
+        self._available_frames = self._total_frames
+        self._is_progressive = False
         self._current_frame = 0
         self._click_buf = self._generate_click(self._sample_rate)
         self._metronome_phase = 0
 
         self.position_changed.emit(0.0)
+
+    def start_progressive_stems(
+        self,
+        stem_names: tuple[str, ...],
+        total_frames: int,
+        sample_rate: int,
+    ) -> None:
+        """Pre-allocate zeroed stem buffers for progressive playback."""
+        self._reset_song_state()
+        total = max(0, int(total_frames))
+        self._stems = {
+            name: np.zeros((total, 2), dtype=np.float32)
+            for name in stem_names
+        }
+        self._sample_rate = int(sample_rate)
+        self._total_frames = total
+        self._available_frames = 0
+        self._is_progressive = True
+        self._current_frame = 0
+        self._click_buf = self._generate_click(self._sample_rate)
+        self._metronome_phase = 0
+        self.position_changed.emit(0.0)
+        self.progressive_availability_changed.emit(0, total)
+
+    def append_progressive_chunk(
+        self,
+        start_frame: int,
+        end_frame: int,
+        stems_chunk: dict[str, np.ndarray],
+    ) -> None:
+        """Write a finalized stem chunk and advance ``available_frames``."""
+        if not self._is_progressive:
+            return
+        start = max(0, min(int(start_frame), self._total_frames))
+        end = max(start, min(int(end_frame), self._total_frames))
+        length = end - start
+        if length <= 0:
+            return
+        for name, buf in self._stems.items():
+            chunk = stems_chunk.get(name)
+            if chunk is None:
+                continue
+            arr = np.asarray(chunk, dtype=np.float32)
+            if arr.ndim == 1:
+                arr = np.repeat(arr[:, np.newaxis], 2, axis=1)
+            copy_len = min(length, arr.shape[0])
+            if copy_len > 0:
+                buf[start : start + copy_len] = arr[:copy_len, :2]
+        if end > self._available_frames:
+            self._available_frames = end
+            self.progressive_availability_changed.emit(
+                self._available_frames, self._total_frames,
+            )
+
+    def finish_progressive_stems(self) -> None:
+        """Mark progressive separation complete and unlock the full track."""
+        if not self._is_progressive:
+            return
+        self._available_frames = self._total_frames
+        self._is_progressive = False
+        self.progressive_availability_changed.emit(
+            self._total_frames, self._total_frames,
+        )
 
     def set_output_device(self, device: int | None) -> None:
         """Select the PortAudio output device index, or None for the system default."""
@@ -1134,7 +1232,7 @@ class MultiTrackPlayer(QObject):
             position_s: Target time in seconds.
         """
         target_frame = int(position_s * self._sample_rate)
-        target_frame = max(0, min(target_frame, self._total_frames))
+        target_frame = max(0, min(target_frame, self.playable_frames))
         if self._loop_region_is_active():
             la = self._loop_a_frame
             lb = self._loop_b_frame
@@ -1875,14 +1973,21 @@ class MultiTrackPlayer(QObject):
         loop_a = self._loop_a_frame
         loop_b = self._loop_b_frame
 
-        # If at or past end and not looping, stop playback.
+        playable_end = (
+            self._available_frames if self._is_progressive
+            else self._total_frames
+        )
+        # If at or past end and not looping, buffer (progressive) or stop.
         looping = (self._looping
                    and loop_a is not None
                    and loop_b is not None
                    and loop_b > loop_a)
-        if self._current_frame >= self._total_frames:
+        if self._current_frame >= playable_end:
             if looping:
                 self._current_frame = loop_a
+            elif self._is_progressive and playable_end < self._total_frames:
+                outdata.fill(0.0)
+                return
             else:
                 outdata.fill(0.0)
                 self._is_playing = False
@@ -1914,9 +2019,9 @@ class MultiTrackPlayer(QObject):
 
         while remaining > 0:
             if looping:
-                boundary = loop_b
+                boundary = min(loop_b, playable_end)
             else:
-                boundary = self._total_frames
+                boundary = playable_end
 
             frames_available = boundary - self._current_frame
             frames_to_read = min(remaining, max(frames_available, 0))

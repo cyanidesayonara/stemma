@@ -141,6 +141,7 @@ def separate_vocals_chunks(
     stft_frames: int = 801,
     on_progress: Callable[[int, int], None] | None = None,
     is_cancelled: Callable[[], bool] | None = None,
+    on_chunk_ready: Callable[[int, int, np.ndarray], None] | None = None,
 ) -> np.ndarray:
     """Separate ``(2, total_samples)`` audio into ``(2, total_samples)`` vocals."""
     total_samples = audio_stereo.shape[1]
@@ -162,6 +163,7 @@ def separate_vocals_chunks(
     weight_sum = np.zeros(padded_len, dtype=np.float32)
 
     total_chunks = len(starts)
+    emitted_until = 0
     for idx, start in enumerate(starts):
         if is_cancelled is not None and is_cancelled():
             return np.zeros((2, total_samples), dtype=np.float32)
@@ -181,6 +183,20 @@ def separate_vocals_chunks(
         out[:, start:end] += vocals_chunk[:, :valid] * w
         weight_sum[start:end] += w
 
+        if on_chunk_ready is not None:
+            next_start = (
+                starts[idx + 1]
+                if idx + 1 < total_chunks
+                else pad + total_samples
+            )
+            safe_end = min(total_samples, max(0, next_start - pad))
+            if safe_end > emitted_until:
+                sl = slice(pad + emitted_until, pad + safe_end)
+                w_slice = np.maximum(weight_sum[sl], 1e-8)
+                norm = out[:, sl] / w_slice
+                on_chunk_ready(emitted_until, safe_end, norm)
+                emitted_until = safe_end
+
         if on_progress is not None:
             on_progress(idx + 1, total_chunks)
 
@@ -195,6 +211,8 @@ class RoformerSeparatorWorker(QThread):
     progress = Signal(int, str)
     finished = Signal(dict)
     error = Signal(str)
+    progressive_ready = Signal(tuple, int, int)
+    progressive_chunk = Signal(int, int, dict)
 
     def __init__(
         self,
@@ -239,10 +257,25 @@ class RoformerSeparatorWorker(QThread):
         )
 
         self.progress.emit(15, "Separating (2-stem HQ)...")
+        self.progressive_ready.emit(
+            ROFORMER_STEMS, audio_44k.shape[1], SAMPLE_RATE,
+        )
 
         def on_chunk(done: int, total: int) -> None:
             pct = 15 + int(75 * done / max(1, total))
             self.progress.emit(pct, f"Separating... ({done}/{total})")
+
+        def on_chunk_ready(s_idx: int, e_idx: int, vocals_part: np.ndarray) -> None:
+            v_clip = np.clip(vocals_part, -1.0, 1.0)
+            o_clip = np.clip(audio_44k[:, s_idx:e_idx] - v_clip, -1.0, 1.0)
+            self.progressive_chunk.emit(
+                s_idx,
+                e_idx,
+                {
+                    "vocals": np.ascontiguousarray(v_clip.T, dtype=np.float32),
+                    "other": np.ascontiguousarray(o_clip.T, dtype=np.float32),
+                },
+            )
 
         vocals_44k = separate_vocals_chunks(
             audio_44k,
@@ -255,6 +288,7 @@ class RoformerSeparatorWorker(QThread):
             stft_frames=self.params["stft_frames"],
             on_progress=on_chunk,
             is_cancelled=lambda: self._is_cancelled,
+            on_chunk_ready=on_chunk_ready,
         )
         run_session = None
         session = None

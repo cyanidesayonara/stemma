@@ -154,6 +154,8 @@ class SeparatorWorker(QThread):
     progress = Signal(int, str)
     finished = Signal(dict)
     error = Signal(str)
+    progressive_ready = Signal(tuple, int, int)
+    progressive_chunk = Signal(int, int, dict)
 
     def __init__(self, input_path: str, output_dir: str, model_path: str,
                  is_6_stem: bool = False) -> None:
@@ -373,7 +375,14 @@ class SeparatorWorker(QThread):
             ThreadPoolExecutor(max_workers=1) if use_dml_pipeline else None
         )
 
-        def _accumulate(start_pos: int, outputs: list[np.ndarray]) -> None:
+        stem_names = self.stems
+        self.progressive_ready.emit(stem_names, total_samples, SAMPLE_RATE)
+        emitted_until = 0
+
+        def _accumulate(
+            seg_idx: int, start_pos: int, outputs: list[np.ndarray],
+        ) -> None:
+            nonlocal emitted_until
             stems_out = self._postprocess_outputs(
                 outputs,
                 stem_pool=stem_pool,
@@ -382,6 +391,23 @@ class SeparatorWorker(QThread):
             end_pos = start_pos + SEGMENT_SAMPLES
             result[:, :, start_pos:end_pos] += stems_out * window
             weight[start_pos:end_pos] += window
+
+            next_start = (
+                starts[seg_idx + 1]
+                if seg_idx + 1 < n_segments
+                else context + total_samples
+            )
+            safe_end = min(total_samples, max(0, next_start - context))
+            if safe_end > emitted_until:
+                sl = slice(context + emitted_until, context + safe_end)
+                w = np.maximum(weight[sl], 1e-8)
+                norm = np.clip(result[:, :, sl] / w, -1.0, 1.0)
+                chunk_dict = {
+                    name: np.ascontiguousarray(norm[i].T, dtype=np.float32)
+                    for i, name in enumerate(stem_names)
+                }
+                self.progressive_chunk.emit(emitted_until, safe_end, chunk_dict)
+                emitted_until = safe_end
 
         pending = None
         try:
@@ -405,9 +431,11 @@ class SeparatorWorker(QThread):
                     return result
 
                 if pipeline_pool is not None:
-                    pending = pipeline_pool.submit(_accumulate, start, outputs)
+                    pending = pipeline_pool.submit(
+                        _accumulate, seg_idx, start, outputs,
+                    )
                 else:
-                    _accumulate(start, outputs)
+                    _accumulate(seg_idx, start, outputs)
 
             if pending is not None:
                 pending.result()

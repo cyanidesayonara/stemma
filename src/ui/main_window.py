@@ -228,6 +228,8 @@ class MainWindow(QMainWindow):
         self._current_song_id: str | None = None
         # The import whose separation the empty player is showing.
         self._watched_separation: str | None = None
+        self._progressive_song_id: str | None = None
+        self._progressive_meta: tuple[tuple[str, ...], int, int] | None = None
         # The latest (song id, percent) report of the running separation.
         self._separation_percent: tuple[str | None, int] = (None, 0)
         self._export_worker: ExportWorker | BatchExportWorker | None = None
@@ -1651,6 +1653,12 @@ class MainWindow(QMainWindow):
         self._separation_queue.job_progress.connect(
             self._on_separation_progress
         )
+        self._separation_queue.job_progressive_ready.connect(
+            self._on_separation_progressive_ready
+        )
+        self._separation_queue.job_progressive_chunk.connect(
+            self._on_separation_progressive_chunk
+        )
         self._separation_queue.job_finished.connect(
             self._on_separation_finished
         )
@@ -1754,6 +1762,8 @@ class MainWindow(QMainWindow):
             self._suppress_recording_reload = False
         self._current_song_id = None
         self._loading_song_id = song_id
+        self._progressive_song_id = None
+        self._progressive_meta = None
         # The load owns the empty player now; a separation that finishes
         # meanwhile stays in the library.
         self._watch_separation(None)
@@ -2700,6 +2710,55 @@ class MainWindow(QMainWindow):
         if song_id == self._watched_separation:
             self._player_controls.update_separation(percent)
 
+    def _on_separation_progressive_ready(
+        self,
+        song_id: str,
+        stem_names: tuple[str, ...],
+        total_frames: int,
+        sample_rate: int,
+    ) -> None:
+        if song_id == self._watched_separation:
+            self._progressive_meta = (stem_names, total_frames, sample_rate)
+
+    def _on_separation_progressive_chunk(
+        self,
+        song_id: str,
+        start_frame: int,
+        end_frame: int,
+        stems_chunk: dict,
+    ) -> None:
+        if (
+            song_id == self._watched_separation
+            and self._progressive_song_id != song_id
+            and self._progressive_meta is not None
+            and self._current_song_id is None
+            and self._loading_song_id is None
+        ):
+            song = self._library.get_song(song_id)
+            if song is None:
+                return
+            self._player.start_progressive_stems(*self._progressive_meta)
+            self._player.append_progressive_chunk(
+                start_frame, end_frame, stems_chunk,
+            )
+            self._progressive_song_id = song_id
+            self._current_song_id = song_id
+            self._watched_separation = None
+            self._player_controls.hide_separation()
+            self._library_panel.set_playing_song(song_id)
+            self._player_controls.set_stem_names(
+                list(self._progressive_meta[0]),
+            )
+            self._player.set_recording_song_dir(song.stems_path)
+            self.setWindowTitle(
+                f"{song.artist} \u2014 {song.title} (Separating...) \u2014 stemma",
+            )
+        elif song_id == self._progressive_song_id:
+            self._player.append_progressive_chunk(
+                start_frame, end_frame, stems_chunk,
+            )
+            self._player_controls._do_recompute_peaks()
+
     def _on_separation_finished(self, song_id: str, model_key: str) -> None:
         """Job done: record the model and make the row selectable.
 
@@ -2712,6 +2771,20 @@ class MainWindow(QMainWindow):
             pass  # Row removed while the job was finishing.
         self._library_panel.clear_song_separating(song_id)
         self._library_panel.refresh()
+        if song_id == self._progressive_song_id:
+            self._progressive_song_id = None
+            self._progressive_meta = None
+            self._player.finish_progressive_stems()
+            self._player_controls._do_recompute_peaks()
+            song = self._library.get_song(song_id)
+            if song is not None:
+                self.setWindowTitle(
+                    f"{song.artist} \u2014 {song.title} \u2014 stemma",
+                )
+            self._library_panel.set_playing_song(song_id)
+            if not self._player.beat_times:
+                self._player_controls.start_detection()
+            return
         if song_id == self._watched_separation:
             self._watched_separation = None
             self._player_controls.hide_separation()
@@ -2724,6 +2797,14 @@ class MainWindow(QMainWindow):
     def _on_separation_failed(self, song_id: str, message: str) -> None:
         """Job failed or was cancelled: roll the library row back."""
         self._library_panel.clear_song_separating(song_id)
+        if song_id == self._progressive_song_id:
+            self._progressive_song_id = None
+            self._progressive_meta = None
+            self._player.stop()
+            self._player.unload()
+            self._current_song_id = None
+            self._player_controls.clear_song()
+            self.setWindowTitle("stemma")
         if song_id == self._watched_separation:
             self._watched_separation = None
             self._player_controls.hide_separation()

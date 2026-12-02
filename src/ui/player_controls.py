@@ -609,7 +609,11 @@ class PlayerControls(QWidget):
         # times saved before DETECTION_VERSION are not restored, so this
         # fires.
         self._sync_chord_lane_from_player()
-        if has_stems and not self._player.beat_times:
+        if (
+            has_stems
+            and not self._player.beat_times
+            and not self._player.is_progressive
+        ):
             self.start_detection()
 
         if stem_names:

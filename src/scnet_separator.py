@@ -141,6 +141,7 @@ def separate_audio_chunks(
     stft_frames: int = 476,
     on_progress: Callable[[int, int], None] | None = None,
     is_cancelled: Callable[[], bool] | None = None,
+    on_chunk_ready: Callable[[int, int, np.ndarray], None] | None = None,
 ) -> np.ndarray:
     """Separate ``(2, total_samples)`` audio into ``(4, 2, total_samples)`` stems."""
     n_stems = len(SCNET_STEMS)
@@ -158,6 +159,7 @@ def separate_audio_chunks(
     weight_sum = np.zeros(total_samples, dtype=np.float32)
 
     total_chunks = len(starts)
+    emitted_until = 0
     for idx, start in enumerate(starts):
         if is_cancelled is not None and is_cancelled():
             return out
@@ -181,6 +183,20 @@ def separate_audio_chunks(
         out[:, :, start:end] += stems_chunk[:, :, :valid] * w
         weight_sum[start:end] += w
 
+        if on_chunk_ready is not None:
+            safe_end = (
+                min(total_samples, starts[idx + 1])
+                if idx + 1 < total_chunks
+                else total_samples
+            )
+            if safe_end > emitted_until:
+                w_slice = np.maximum(weight_sum[emitted_until:safe_end], 1e-8)
+                norm = np.clip(
+                    out[:, :, emitted_until:safe_end] / w_slice, -1.0, 1.0,
+                )
+                on_chunk_ready(emitted_until, safe_end, norm)
+                emitted_until = safe_end
+
         if on_progress is not None:
             on_progress(idx + 1, total_chunks)
 
@@ -195,6 +211,8 @@ class ScnetSeparatorWorker(QThread):
     progress = Signal(int, str)
     finished = Signal(dict)
     error = Signal(str)
+    progressive_ready = Signal(tuple, int, int)
+    progressive_chunk = Signal(int, int, dict)
 
     def __init__(
         self,
@@ -239,10 +257,18 @@ class ScnetSeparatorWorker(QThread):
         )
 
         self.progress.emit(15, "Separating (4-stem fast)...")
+        self.progressive_ready.emit(SCNET_STEMS, audio_44k.shape[1], SAMPLE_RATE)
 
         def on_chunk(done: int, total: int) -> None:
             pct = 15 + int(75 * done / max(1, total))
             self.progress.emit(pct, f"Separating... ({done}/{total})")
+
+        def on_chunk_ready(s_idx: int, e_idx: int, norm: np.ndarray) -> None:
+            chunk_dict = {
+                name: np.ascontiguousarray(norm[i].T, dtype=np.float32)
+                for i, name in enumerate(SCNET_STEMS)
+            }
+            self.progressive_chunk.emit(s_idx, e_idx, chunk_dict)
 
         stems_44k = separate_audio_chunks(
             audio_44k,
@@ -254,6 +280,7 @@ class ScnetSeparatorWorker(QThread):
             stft_frames=self.params["stft_frames"],
             on_progress=on_chunk,
             is_cancelled=lambda: self._is_cancelled,
+            on_chunk_ready=on_chunk_ready,
         )
         run_session = None
         session = None
