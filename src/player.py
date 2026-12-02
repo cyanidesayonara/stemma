@@ -1354,7 +1354,7 @@ class MultiTrackPlayer(QObject):
         A is always before B.
         """
         frame = int(position_s * self._sample_rate)
-        frame = max(0, min(frame, self._total_frames))
+        frame = max(0, min(frame, self.playable_frames))
 
         if self._loop_b_frame is not None and frame > self._loop_b_frame:
             self._loop_a_frame = self._loop_b_frame
@@ -1369,7 +1369,7 @@ class MultiTrackPlayer(QObject):
         A is always before B.
         """
         frame = int(position_s * self._sample_rate)
-        frame = max(0, min(frame, self._total_frames))
+        frame = max(0, min(frame, self.playable_frames))
 
         if self._loop_a_frame is not None and frame < self._loop_a_frame:
             self._loop_b_frame = self._loop_a_frame
@@ -1788,6 +1788,20 @@ class MultiTrackPlayer(QObject):
         keep their shape at any speed.
         """
         outdata.fill(0.0)
+        playable_end = (
+            self._available_frames if self._is_progressive
+            else self._total_frames
+        )
+        looping = (
+            self._looping
+            and self._loop_a_frame is not None
+            and self._loop_b_frame is not None
+            and self._loop_b_frame > self._loop_a_frame
+        )
+        if (not looping and self._is_progressive
+                and playable_end < self._total_frames
+                and self._current_frame >= playable_end):
+            return
         speed = self._playback_speed
         offset = 0
         remaining = frames
@@ -1843,6 +1857,13 @@ class MultiTrackPlayer(QObject):
                 offset += n
                 remaining -= n
                 if main.finished:
+                    if (self._is_progressive
+                            and playable_end < self._total_frames):
+                        pos = min(int(main.position), playable_end)
+                        for s, r in paths:
+                            s.reset(pos)
+                            r.head = pos
+                        break
                     ended = True
                     break
             self._current_frame = min(int(main.position), self._total_frames)
@@ -2152,7 +2173,9 @@ class MultiTrackPlayer(QObject):
         np.clip(outdata, -1.0, 1.0, out=outdata)
 
         # If we didn't fill the entire buffer and no count-in was just armed,
-        # we hit EOF without looping.
-        if remaining > 0 and self._count_in_remaining == 0:
+        # we hit EOF without looping (unless more progressive chunks are coming).
+        if (remaining > 0 and self._count_in_remaining == 0
+                and not (self._is_progressive
+                         and playable_end < self._total_frames)):
             self._is_playing = False
             raise sd.CallbackStop

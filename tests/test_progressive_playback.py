@@ -245,3 +245,76 @@ def test_main_window_progressive_playback_flow(qapp, tmp_path):
             detect_mock.assert_called_once()
     finally:
         win.close()
+
+
+def test_progressive_midblock_underrun_stretch_and_loop_clamping():
+    player = MultiTrackPlayer()
+    player.start_progressive_stems(("vocals",), 4000, 44100)
+    player.append_progressive_chunk(
+        0, 1000, {"vocals": np.full((1000, 2), 0.5, dtype=np.float32)},
+    )
+
+    # Loop points clamp to playable_frames while progressive.
+    player.set_loop_a(1.0)
+    player.set_loop_b(2.0)
+    assert player._loop_a_frame == 1000
+    assert player._loop_b_frame == 1000
+    player.clear_loop()
+
+    # Mid-block underrun in direct _audio_callback buffers silence without CallbackStop.
+    player._is_playing = True
+    player._current_frame = 900
+    out = np.ones((256, 2), dtype=np.float32)
+    player._audio_callback(out, 256, None, None)
+    assert player.is_playing is True
+    np.testing.assert_allclose(out[:100], 0.5, atol=1e-5)
+    assert np.all(out[100:] == 0.0)
+
+    # Stretched playback also buffers silence without stopping on progressive underrun.
+    player.set_speed(0.75)
+    player.seek(900 / 44100)
+    out_stretch = np.zeros((256, 2), dtype=np.float32)
+    player._audio_callback(out_stretch, 256, None, None)
+    assert player.is_playing is True
+
+    # Appending another chunk lets stretched playback continue.
+    player.append_progressive_chunk(
+        1000, 2500, {"vocals": np.full((1500, 2), 0.5, dtype=np.float32)},
+    )
+    out_stretch2 = np.zeros((512, 2), dtype=np.float32)
+    player._audio_callback(out_stretch2, 512, None, None)
+    assert player.is_playing is True
+    assert np.any(out_stretch2 != 0.0)
+
+
+def test_main_window_close_song_clears_progressive_state(qapp, tmp_path):
+    open_settings().clear()
+    lib = SongLibrary(str(tmp_path / "data"))
+    src = tmp_path / "song.wav"
+    sf.write(src, np.zeros((44100, 2), dtype=np.float32), 44100)
+    player = MultiTrackPlayer()
+
+    with patch.object(main_window_module.QTimer, "singleShot"):
+        win = main_window_module.MainWindow(lib, player, MagicMock())
+    try:
+        song = lib.add_song("Demo", "Artist", str(src), "htdemucs")
+        win._on_separation_started(song.id)
+        win._on_separation_progressive_ready(
+            song.id, ("drums", "bass", "other", "vocals"), 44100, 44100,
+        )
+        chunk = {
+            name: np.full((22050, 2), 0.1, dtype=np.float32)
+            for name in ("drums", "bass", "other", "vocals")
+        }
+        win._on_separation_progressive_chunk(song.id, 0, 22050, chunk)
+        assert win._progressive_song_id == song.id
+
+        win._on_close_song()
+        assert win._progressive_song_id is None
+        assert win._progressive_meta is None
+        assert win.windowTitle() == "stemma"
+
+        win._on_separation_finished(song.id, "htdemucs")
+        assert win.windowTitle() == "stemma"
+    finally:
+        win.close()

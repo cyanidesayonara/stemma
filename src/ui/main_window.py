@@ -2578,6 +2578,8 @@ class MainWindow(QMainWindow):
             self._suppress_recording_reload = False
         self._player.set_recording_song_dir(None)
         self._player_controls.clear_song()
+        self._progressive_song_id = None
+        self._progressive_meta = None
         self._watch_separation(self._separation_queue.active_song_id)
         self._library_panel.set_playing_song(None)
         self._library_panel.clear_selection()
