@@ -252,6 +252,16 @@ class SeparatorWorker(QThread):
             self.error.emit("Separation cancelled by user.")
             return
 
+        # The streamed chunks were cut before the Wiener filter and soft
+        # gate, which need the whole song. Send the filtered stems over the
+        # whole range once more, so a song played while it separated keeps
+        # playing what is saved, not the unfiltered stems (#13).
+        self.progressive_chunk.emit(
+            0,
+            separated.shape[-1],
+            {name: separated[i].T for i, name in enumerate(self.stems)},
+        )
+
         self.progress.emit(95, "Saving separated files...")
         result_files = self._save_stems(separated)
 

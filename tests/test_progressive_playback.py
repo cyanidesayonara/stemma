@@ -173,6 +173,60 @@ def test_mdx_and_htdemucs_workers_emit_progressive_signals(tmp_path):
     assert ht_chunks[-1][1] == total
 
 
+def test_htdemucs_resends_the_post_processed_stems_over_the_whole_song(
+    tmp_path,
+):
+    """Streamed chunks predate the Wiener filter; the last one must not."""
+    sr = 44100
+    total = sr // 2
+    in_wav = tmp_path / "song.wav"
+    sf.write(in_wav, np.zeros((total, 2), dtype=np.float32), sr)
+    model_path = tmp_path / "model.onnx"
+    model_path.write_bytes(b"fake")
+    worker = SeparatorWorker(str(in_wav), str(tmp_path / "ht"), str(model_path))
+    chunks = []
+    worker.progressive_chunk.connect(
+        lambda s, e, c: chunks.append((s, e, {k: np.array(v) for k, v in c.items()})),
+    )
+    fake_sess = MagicMock()
+    fake_sess.get_providers.return_value = ["CPUExecutionProvider"]
+
+    def post_process(stems):
+        # A marker value the filtered stems have and the raw ones do not.
+        return np.full_like(stems, 0.25)
+
+    with (
+        patch("src.separator.prepare_htdemucs_dml_path", return_value=str(model_path)),
+        patch("src.separator.create_onnx_session", return_value=fake_sess),
+        patch.object(
+            worker,
+            "_run_model",
+            return_value=[
+                np.zeros((1, 4, 4, 2048, 336), dtype=np.float32),
+                np.zeros((1, 4, 2, SEGMENT_SAMPLES), dtype=np.float32),
+            ],
+        ),
+        patch.object(worker, "_post_process", side_effect=post_process),
+    ):
+        worker.run()
+
+    start, end, final = chunks[-1]
+    assert (start, end) == (0, total)
+    assert set(final) == {"drums", "bass", "other", "vocals"}
+    for data in final.values():
+        assert data.shape == (total, 2)
+        np.testing.assert_allclose(data, 0.25)
+    # Earlier chunks are the unfiltered stream.
+    assert all(np.allclose(c["vocals"], 0.0) for _, _, c in chunks[:-1])
+
+    # Applied as the player applies chunks, the song ends up filtered.
+    player = MultiTrackPlayer()
+    player.start_progressive_stems(tuple(final), total, sr)
+    for s, e, c in chunks:
+        player.append_progressive_chunk(s, e, c)
+    np.testing.assert_allclose(player.stems["vocals"], 0.25)
+
+
 def test_separation_queue_forwards_progressive_signals():
     queue = SeparationQueue()
     ready_events = []
