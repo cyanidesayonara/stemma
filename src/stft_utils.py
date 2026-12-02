@@ -20,10 +20,22 @@ import scipy.signal
 _TINY_F32 = float(np.finfo(np.float32).tiny)
 
 
+# Analysis/synthesis windows. "hann" is the periodic Hann window librosa and
+# most models use. "ones" is the rectangular window ``torch.stft`` falls back
+# to when no window is passed, which SCNet was trained with.
+WINDOWS = ("hann", "ones")
+
+
 @lru_cache(maxsize=32)
-def _hann_window(n_fft: int) -> np.ndarray:
-    """Return a cached read-only float32 periodic Hann window."""
-    win = scipy.signal.get_window("hann", n_fft, fftbins=True).astype(np.float32)
+def _window(n_fft: int, kind: str = "hann") -> np.ndarray:
+    """Return a cached read-only float32 window of *kind* (see ``WINDOWS``)."""
+    if kind == "hann":
+        win = scipy.signal.get_window("hann", n_fft, fftbins=True)
+    elif kind == "ones":
+        win = np.ones(n_fft)
+    else:
+        raise ValueError(f"Unknown STFT window {kind!r}; expected one of {WINDOWS}")
+    win = win.astype(np.float32)
     win.setflags(write=False)
     return win
 
@@ -34,6 +46,7 @@ def _window_sumsquare_inv(
     hop_length: int,
     n_frames: int,
     length: int | None,
+    window: str = "hann",
 ) -> tuple[np.ndarray, int, int]:
     """Return ``(inv_envelope, copy_len, out_len)`` for centered iSTFT overlap-add."""
     expected_len = n_fft + hop_length * (n_frames - 1)
@@ -42,7 +55,7 @@ def _window_sumsquare_inv(
     out_len = max(0, expected_len - 2 * pad) if length is None else length
     copy_len = min(out_len, avail)
 
-    win = _hann_window(n_fft).astype(np.float64)
+    win = _window(n_fft, window).astype(np.float64)
     w2 = win * win
     win_sq = np.zeros(expected_len, dtype=np.float64)
     if n_fft % hop_length == 0:
@@ -71,6 +84,7 @@ def stft_frames_first(
     n_fft: int,
     hop_length: int,
     pad_mode: str = "constant",
+    window: str = "hann",
 ) -> np.ndarray:
     """Compute centered STFT returning ``(..., n_frames, n_fft // 2 + 1)`` complex64."""
     arr = np.asarray(y, dtype=np.float32)
@@ -80,7 +94,7 @@ def stft_frames_first(
     frames = np.lib.stride_tricks.sliding_window_view(
         padded, n_fft, axis=-1
     )[..., ::hop_length, :]
-    windowed = frames * _hann_window(n_fft)
+    windowed = frames * _window(n_fft, window)
     return scipy.fft.rfft(windowed, n=n_fft, axis=-1)
 
 
@@ -90,12 +104,14 @@ def stft_batch(
     n_fft: int,
     hop_length: int,
     pad_mode: str = "constant",
+    window: str = "hann",
 ) -> np.ndarray:
     """Compute centered STFT returning ``(..., n_fft // 2 + 1, n_frames)`` complex64."""
     return np.ascontiguousarray(
         np.swapaxes(
             stft_frames_first(
-                y, n_fft=n_fft, hop_length=hop_length, pad_mode=pad_mode
+                y, n_fft=n_fft, hop_length=hop_length, pad_mode=pad_mode,
+                window=window,
             ),
             -1,
             -2,
@@ -110,6 +126,7 @@ def istft_frames_first(
     hop_length: int,
     length: int | None = None,
     overwrite_x: bool = False,
+    window: str = "hann",
 ) -> np.ndarray:
     """Invert ``(..., n_frames, n_fft // 2 + 1)`` spectrogram to ``(..., length)`` float32."""
     n_frames = spec_t.shape[-2]
@@ -117,7 +134,9 @@ def istft_frames_first(
     if n_frames == 0:
         empty_len = 0 if length is None else max(0, length)
         return np.zeros(lead_shape + (empty_len,), dtype=np.float32)
-    inv, copy_len, out_len = _window_sumsquare_inv(n_fft, hop_length, n_frames, length)
+    inv, copy_len, out_len = _window_sumsquare_inv(
+        n_fft, hop_length, n_frames, length, window,
+    )
     if out_len == 0:
         return np.zeros(lead_shape + (0,), dtype=np.float32)
 
@@ -125,7 +144,7 @@ def istft_frames_first(
     frames = scipy.fft.irfft(
         spec_t, n=n_fft, axis=-1, overwrite_x=overwrite_x
     ).astype(np.float32, copy=False)
-    frames *= _hann_window(n_fft)
+    frames *= _window(n_fft, window)
 
     overlap_buf = np.zeros(lead_shape + (expected_len,), dtype=np.float32)
     if n_fft % hop_length == 0:
@@ -159,6 +178,7 @@ def istft_batch(
     n_fft: int,
     hop_length: int,
     length: int | None = None,
+    window: str = "hann",
 ) -> np.ndarray:
     """Invert ``(..., n_fft // 2 + 1, n_frames)`` spectrogram to ``(..., length)`` float32."""
     spec_t = np.ascontiguousarray(np.swapaxes(stft_matrix, -1, -2))
@@ -170,4 +190,5 @@ def istft_batch(
         hop_length=hop_length,
         length=length,
         overwrite_x=not np.shares_memory(spec_t, stft_matrix),
+        window=window,
     )

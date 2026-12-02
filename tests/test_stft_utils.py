@@ -54,6 +54,52 @@ def _librosa_istft_batch(
     return waves.reshape(*spec.shape[:-2], waves.shape[-1])
 
 
+def test_rectangular_window_matches_librosa_and_round_trips():
+    """The "ones" window is what torch.stft uses without one (SCNet)."""
+    rng = np.random.default_rng(3)
+    y = rng.standard_normal((2, 40960)).astype(np.float32)
+    n_fft, hop = 4096, 1024
+    ones = np.ones(n_fft)
+    ref = np.stack([
+        librosa.stft(
+            row, n_fft=n_fft, hop_length=hop, window=ones,
+            center=True, pad_mode="reflect",
+        )
+        for row in y
+    ])
+    spec = stft_batch(
+        y, n_fft=n_fft, hop_length=hop, pad_mode="reflect", window="ones",
+    )
+    np.testing.assert_allclose(spec, ref, rtol=1e-4, atol=1e-3)
+
+    wave = istft_batch(
+        spec, n_fft=n_fft, hop_length=hop, length=y.shape[1], window="ones",
+    )
+    ref_wave = np.stack([
+        librosa.istft(
+            mat, n_fft=n_fft, hop_length=hop, window=ones, center=True,
+            length=y.shape[1],
+        )
+        for mat in ref
+    ])
+    np.testing.assert_allclose(wave, ref_wave, rtol=1e-4, atol=1e-4)
+    np.testing.assert_allclose(wave, y, rtol=1e-4, atol=1e-4)
+
+
+def test_hann_and_rectangular_spectra_differ():
+    """Guards against the window argument being ignored."""
+    y = np.random.default_rng(4).standard_normal((1, 16384)).astype(np.float32)
+    hann = stft_batch(y, n_fft=1024, hop_length=256)
+    rect = stft_batch(y, n_fft=1024, hop_length=256, window="ones")
+    assert not np.allclose(hann, rect)
+
+
+def test_unknown_window_is_refused():
+    y = np.zeros((1, 4096), dtype=np.float32)
+    with pytest.raises(ValueError, match="Unknown STFT window"):
+        stft_batch(y, n_fft=1024, hop_length=256, window="hamming")
+
+
 @pytest.mark.parametrize(
     ("n_fft", "hop_length", "pad_mode", "samples"),
     [

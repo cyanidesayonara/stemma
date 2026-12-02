@@ -5,10 +5,13 @@ from __future__ import annotations
 import os
 from unittest.mock import MagicMock, patch
 
+import librosa
 import numpy as np
+import pytest
 import soundfile as sf
 
 from src.app_settings import SEPARATION_MODELS
+from src.data_paths import platform_user_data_dir
 from src.model_manager import MODEL_FILE_SIZES, MODEL_LABELS, ModelManager
 from src.scnet_separator import (
     SCNET_MODELS,
@@ -43,6 +46,73 @@ def test_pack_and_unpack_spectrogram_round_trip():
     assert stems.dtype == np.float32
     for idx in range(4):
         np.testing.assert_allclose(stems[idx], audio, atol=1e-4)
+
+
+def test_pack_uses_scnets_stft_conventions():
+    """torch.stft(center=True, normalized=True) without a window."""
+    rng = np.random.default_rng(5)
+    chunk_len = SCNET_MODELS["scnet_small"]["chunk_samples"]
+    audio = (rng.standard_normal((2, chunk_len)) * 0.1).astype(np.float32)
+    spec_in = pack_chunk_spectrogram(audio)
+
+    target = (476 - 1) * 1024
+    padded = np.zeros((2, target), dtype=np.float32)
+    padded[:, :chunk_len] = audio
+    for ch in range(2):
+        ref = librosa.stft(
+            padded[ch], n_fft=4096, hop_length=1024, window=np.ones(4096),
+            center=True, pad_mode="reflect",
+        ) / np.sqrt(4096)  # normalized=True
+        np.testing.assert_allclose(spec_in[0, 2 * ch], ref.real, atol=1e-4)
+        np.testing.assert_allclose(spec_in[0, 2 * ch + 1], ref.imag, atol=1e-4)
+
+
+def _scnet_model_path() -> str | None:
+    """The real SCNet model: $STEMMA_TEST_MODELS_DIR, else the app's cache."""
+    name = SCNET_MODELS["scnet_small"]["file"]
+    for folder in (
+        os.environ.get("STEMMA_TEST_MODELS_DIR", ""),
+        os.path.join(platform_user_data_dir(), "models"),
+    ):
+        path = os.path.join(folder, name) if folder else ""
+        if path and os.path.isfile(path):
+            return path
+    return None
+
+
+@pytest.mark.slow
+def test_real_scnet_stems_sum_back_to_the_mix(tmp_path):
+    """With the wrong STFT window every stem was ~1.9x too loud (1 dB SNR)."""
+    model = _scnet_model_path()
+    if model is None:
+        pytest.skip("SCNet Small model not downloaded")
+    sr = 44100
+    t = np.arange(sr * 14) / sr
+    beat = np.mod(t, 0.5)
+    kick = np.exp(-25 * beat) * np.sin(2 * np.pi * 55 * t)
+    bass = 0.3 * np.sin(2 * np.pi * 82.4 * t)
+    chords = sum(0.08 * np.sin(2 * np.pi * f * t) for f in (220, 277.2, 329.6))
+    voice = 0.2 * np.sin(2 * np.pi * (440 + 30 * np.sin(2 * np.pi * 5 * t)) * t)
+    voice *= np.sin(2 * np.pi * t / 4) > 0
+    mono = (kick + bass + chords + voice) * 0.5
+    mix = np.stack([mono, mono * 0.9], axis=1).astype(np.float32)
+    song = tmp_path / "mix.wav"
+    sf.write(song, mix, sr, subtype="FLOAT")
+
+    worker = ScnetSeparatorWorker(str(song), str(tmp_path / "out"), model)
+    result = {}
+    worker.finished.connect(lambda files: result.update(files=files))
+    worker.error.connect(lambda msg: result.update(error=msg))
+    worker.run()
+    assert "files" in result, result.get("error")
+
+    total = sum(sf.read(p, dtype="float32")[0] for p in result["files"].values())
+    n = min(len(total), len(mix))
+    ref, est = mix[:n], total[:n]
+    snr = 10 * np.log10(np.sum(ref ** 2) / np.sum((ref - est) ** 2))
+    gain = float(np.dot(ref.ravel(), est.ravel()) / np.dot(ref.ravel(), ref.ravel()))
+    assert snr > 12.0, f"stems sum to the mix at only {snr:.1f} dB"
+    assert 0.8 < gain < 1.2, f"stems sum to {gain:.2f}x the mix"
 
 
 def test_separate_audio_chunks_overlap_add_and_cancellation():
