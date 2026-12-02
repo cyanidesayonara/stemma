@@ -100,17 +100,19 @@ def test_separating_state_parks_playback_at_the_separated_edge(tmp_path):
     assert STATES[-1] == "separating"
     app = QApplication.instance() or QApplication([])
     open_settings().clear()
-    library, song_id = prepare_library(str(tmp_path), 2)
+    # Six stems: their first peaks take longer than a fixed short pump, so
+    # this fails if staging stops waiting for the lanes (#293 re-review).
+    library, song_id = prepare_library(str(tmp_path), 6)
     player = MultiTrackPlayer()
     with patch.object(main_window_module.QTimer, "singleShot"):
         window = main_window_module.MainWindow(library, player, MagicMock())
     try:
         with patch.object(window._player_controls, "start_detection"):
-            stage_separating(app, window, song_id, 2)
+            stage_separating(app, window, song_id, 6)
         waveform = window._player_controls._waveform
         # Captured with lanes, not the loading shimmer that hides the veil.
         assert waveform._loading is False
-        assert waveform.lane_count() == 2
+        assert waveform.lane_count() == 6
         assert player.is_progressive
         assert waveform.available_ratio() == pytest.approx(0.4, abs=0.01)
         assert waveform.pending_label_text() == "Waiting for separation..."

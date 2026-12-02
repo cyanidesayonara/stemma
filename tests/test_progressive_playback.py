@@ -787,3 +787,37 @@ def test_closing_or_failing_drops_the_progressive_backlog(qapp, tmp_path):
         assert not win._progressive_apply_timer.isActive()
     finally:
         win.close()
+
+
+@pytest.mark.parametrize("leave", ["close", "load_other"])
+def test_leaving_the_song_drops_the_progressive_backlog(qapp, tmp_path, leave):
+    """Closing the song, or opening another, leaves no slice behind."""
+    slice_frames = main_window_module.PROGRESSIVE_SLICE_FRAMES
+    total = 2 * slice_frames
+    win, player, song = _progressive_window(tmp_path, total)
+    lib = win._library
+    try:
+        win._on_separation_progressive_chunk(
+            song.id, 0, total,
+            {n: np.zeros((total, 2), dtype=np.float32)
+             for n in ("vocals", "other")},
+        )
+        win._on_separation_finished(song.id, "htdemucs")
+        assert win._progressive_backlog
+        assert win._progressive_finish_pending == song.id
+        if leave == "close":
+            win._on_close_song()
+        else:
+            other = lib.add_song("Other", "Artist", str(tmp_path / "song.wav"), "htdemucs")
+            sf.write(
+                os.path.join(other.stems_path, "vocals.wav"),
+                np.zeros((4410, 2), dtype=np.float32), 44100,
+            )
+            with patch.object(main_window_module, "StemLoadWorker"):
+                win._on_song_selected(other.id)
+        assert not win._progressive_backlog
+        assert win._progressive_finish_pending is None
+        assert not win._progressive_apply_timer.isActive()
+        assert win._progressive_song_id is None
+    finally:
+        win.close()
