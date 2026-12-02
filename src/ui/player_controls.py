@@ -563,6 +563,57 @@ class PlayerControls(QWidget):
         self._player.speed_changed.connect(self._on_speed_applied)
         self._player.pitch_changed.connect(self._on_pitch_applied)
         self._player.loop_wrapped.connect(self._on_loop_wrapped)
+        self._player.progressive_availability_changed.connect(
+            self._on_progressive_availability_changed
+        )
+
+    def _on_progressive_availability_changed(
+        self, available: int, total: int,
+    ) -> None:
+        """Show how much of a separating song can be played (#13)."""
+        self.sync_separation_state(available, total)
+        # Recording unlocks when the whole song is there.
+        self.update_record_button_state()
+
+    def sync_separation_state(
+        self, available: int | None = None, total: int | None = None,
+    ) -> None:
+        """Mark the not-yet-separated part on the waveform and lanes.
+
+        Called with the player's latest report, or with nothing to read the
+        player again: the window calls it after ``set_stem_names``, which
+        clears the lanes after that report has already arrived.
+        """
+        if available is None or total is None:
+            available = self._player.available_frames
+            total = self._player.total_frames
+        separating = (
+            self._player.is_progressive and total > 0 and available < total
+        )
+        if separating:
+            self._waveform.set_available_ratio(available / total)
+            self._waveform.set_waiting_for_separation(
+                self._player.waiting_for_separation
+            )
+        else:
+            self._waveform.set_available_ratio(None)
+        self._chord_lane.set_awaiting_separation(separating)
+        self._section_ruler.set_awaiting_separation(separating)
+
+    def refresh_progressive_peaks(self) -> None:
+        """Redraw the lanes as separated chunks arrive, at most once a beat.
+
+        Chunks can come several times a second. The debounced recompute
+        restarts its timer on every call and would not fire until they
+        stop, so this one lets a running timer finish instead.
+        """
+        self._peak_generation += 1
+        if not self._peaks_timer.isActive():
+            self._peaks_timer.start()
+
+    def refresh_peaks(self) -> None:
+        """Recompute the lane peaks now, for example after the stems changed."""
+        self._do_recompute_peaks()
 
     def set_stem_names(self, stem_names: list[str]) -> None:
         """Populate the stem mixer with rows for each stem."""
@@ -631,6 +682,7 @@ class PlayerControls(QWidget):
         self._waveform.set_loading(False)
         self._waveform.set_stem_lanes([], muted=set(), soloed=set())
         self._waveform.set_position(0.0)
+        self._waveform.set_available_ratio(None)
         self._chord_lane.clear()
         self._section_ruler.clear()
         self._time_label.setText("0:00 / 0:00")
@@ -728,6 +780,9 @@ class PlayerControls(QWidget):
         )
         if total > 0:
             self._waveform.set_position(pos_s / total)
+        self._waveform.set_waiting_for_separation(
+            self._player.waiting_for_separation
+        )
         self._chord_lane.set_position(pos_s)
         self._section_ruler.set_position(pos_s)
         self.update_count_in_display()
@@ -767,6 +822,9 @@ class PlayerControls(QWidget):
     def _on_state_changed(self, playing: bool) -> None:
         self._play_btn.setIcon(self._pause_icon if playing else self._play_icon)
         self._play_btn.setAccessibleName("Pause" if playing else "Play")
+        self._waveform.set_waiting_for_separation(
+            self._player.waiting_for_separation
+        )
         if not playing:
             self._count_in_label.setText("")
             self._chord_timer.stop()
@@ -2106,21 +2164,31 @@ class PlayerControls(QWidget):
         return self._stem_mixer.max_recordings_reached
 
     def update_record_button_state(self) -> None:
-        """Sync Record button enabled state with current speed and pitch."""
+        """Sync Record button enabled state with speed, pitch, and separation.
+
+        A song that is still separating cannot record: playback pauses
+        whenever it catches up with the separation while the microphone
+        keeps going, so the take would drift out of time, and a cancelled
+        separation removes the song folder the take is saved in.
+        """
         at_identity = (
             self._player.speed == 1.0
             and self._player.pitch_semitones == 0
         )
-        self._record_btn.setEnabled(at_identity and self._player.has_stems)
-        if not at_identity:
-            reasons = []
-            if self._player.speed != 1.0:
-                reasons.append("1.0x speed")
-            if self._player.pitch_semitones != 0:
-                reasons.append("0 st pitch")
-            self._record_btn.setToolTip(
-                "Recording requires " + " and ".join(reasons)
-            )
+        separating = self._player.is_progressive
+        allowed = at_identity and not separating
+        self._record_btn.setEnabled(allowed and self._player.has_stems)
+        if not allowed:
+            if separating:
+                tip = "Recording is available once separation finishes"
+            else:
+                reasons = []
+                if self._player.speed != 1.0:
+                    reasons.append("1.0x speed")
+                if self._player.pitch_semitones != 0:
+                    reasons.append("0 st pitch")
+                tip = "Recording requires " + " and ".join(reasons)
+            self._record_btn.setToolTip(tip)
             if self._record_btn.isChecked():
                 self._record_btn.blockSignals(True)
                 self._record_btn.setChecked(False)

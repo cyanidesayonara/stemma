@@ -2751,6 +2751,16 @@ class MainWindow(QMainWindow):
             self._player_controls.set_stem_names(
                 list(self._progressive_meta[0]),
             )
+            self._player_controls.sync_separation_state()
+            # The loop button and markers of the song closed before must not
+            # carry over. Reset rather than restore: loop points clamp to the
+            # separated part, so a stored loop would collapse onto its edge.
+            self._loop_held_off = False
+            self._restoring_practice = True
+            try:
+                self._player_controls.restore_loop_state(None, None, False)
+            finally:
+                self._restoring_practice = False
             self._player.set_recording_song_dir(song.stems_path)
             self.setWindowTitle(
                 f"{song.artist} \u2014 {song.title} (Separating...) \u2014 stemma",
@@ -2759,7 +2769,7 @@ class MainWindow(QMainWindow):
             self._player.append_progressive_chunk(
                 start_frame, end_frame, stems_chunk,
             )
-            self._player_controls._do_recompute_peaks()
+            self._player_controls.refresh_progressive_peaks()
 
     def _on_separation_finished(self, song_id: str, model_key: str) -> None:
         """Job done: record the model and make the row selectable.
@@ -2777,7 +2787,7 @@ class MainWindow(QMainWindow):
             self._progressive_song_id = None
             self._progressive_meta = None
             self._player.finish_progressive_stems()
-            self._player_controls._do_recompute_peaks()
+            self._player_controls.refresh_peaks()
             song = self._library.get_song(song_id)
             if song is not None:
                 self.setWindowTitle(
@@ -2913,6 +2923,17 @@ class MainWindow(QMainWindow):
         if not self._player.has_stems:
             QMessageBox.information(
                 self, "Export", "No stems loaded. Import and separate a song first."
+            )
+            return
+
+        if self._player.is_progressive:
+            # Export reads the stem files, which are written only when the
+            # separation finishes; without this it silently did nothing.
+            QMessageBox.information(
+                self,
+                "Export",
+                "This song is still separating. Export it once separation "
+                "finishes.",
             )
             return
 

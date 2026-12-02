@@ -20,6 +20,7 @@ from PySide6.QtCore import Qt, Signal, QSize, QPointF, QRectF, QTimer
 from PySide6.QtGui import (
     QAccessible,
     QAccessibleValueChangeEvent,
+    QBrush,
     QColor,
     QFont,
     QFontMetrics,
@@ -180,6 +181,11 @@ class WaveformStackWidget(QWidget):
         self._loop_a_ratio: float | None = None
         self._loop_b_ratio: float | None = None
         self._total_seconds: float = 0.0
+        # While a song plays as it separates (#13): the separated share of
+        # the song (None when it is all there) and whether playback has
+        # caught up with it and is waiting for the next part.
+        self._available_ratio: float | None = None
+        self._waiting_for_separation: bool = False
         self._seeking: bool = False
         self._loading: bool = False
         self._shimmer_phase: float = 0.0
@@ -220,6 +226,13 @@ class WaveformStackWidget(QWidget):
             else "#ffffff"
         )
         self._label_color = QColor(colors["text"])
+        # The not-yet-separated part of the song: the background laid over
+        # the lanes, so the zeroed buffer reads as "not here yet" rather
+        # than as silence.
+        self._pending_veil_color = QColor(self._bg_color)
+        self._pending_veil_color.setAlpha(205)
+        self._pending_hatch_color = QColor(colors["text"])
+        self._pending_hatch_color.setAlpha(28)
         accent = QColor(colors["accent"])
         self._accent_color = accent
         self._loop_region_color = QColor(
@@ -349,10 +362,18 @@ class WaveformStackWidget(QWidget):
         return self._total_seconds
 
     def seek_to_seconds(self, seconds: float) -> None:
-        """Seek as a click would, clamped to the song; no-op without one."""
+        """Seek as a click would, clamped to the song; no-op without one.
+
+        While the song is still separating, the clamp is the separated part:
+        the player cannot go further, and the cursor must not jump there
+        only to snap back on the next position update.
+        """
         if self._total_seconds <= 0:
             return
-        seconds = max(0.0, min(self._total_seconds, seconds))
+        limit = self._total_seconds
+        if self._available_ratio is not None:
+            limit = self._available_ratio * self._total_seconds
+        seconds = max(0.0, min(limit, seconds))
         self._position_ratio = seconds / self._total_seconds
         self.update()
         self.seek_requested.emit(seconds)
@@ -375,6 +396,11 @@ class WaveformStackWidget(QWidget):
             f"{format_loop_time(ratio * self._total_seconds)}"
             for letter, ratio in self._loop_points()
         ]
+        if self._available_ratio is not None:
+            parts.append(
+                "separated up to "
+                f"{format_loop_time(self._available_ratio * self._total_seconds)}"
+            )
         if not parts:
             return ""
         text = ", ".join(parts)
@@ -438,6 +464,43 @@ class WaveformStackWidget(QWidget):
         self._total_seconds = total
         self.update()
 
+    def set_available_ratio(self, ratio: float | None) -> None:
+        """Mark how much of the song is separated (0.0 to 1.0).
+
+        None (or 1.0) means the whole song is there and nothing is drawn.
+        Below 1.0 the rest of the timeline is veiled and labelled.
+        """
+        if ratio is not None:
+            ratio = max(0.0, min(1.0, ratio))
+            if ratio >= 1.0:
+                ratio = None
+        if ratio is None:
+            self._waiting_for_separation = False
+        if ratio == self._available_ratio:
+            return
+        self._available_ratio = ratio
+        self.update()
+
+    def available_ratio(self) -> float | None:
+        """The separated share of the song, or None when all of it is."""
+        return self._available_ratio
+
+    def set_waiting_for_separation(self, waiting: bool) -> None:
+        """Say that playback has caught up and waits for the next part."""
+        waiting = bool(waiting) and self._available_ratio is not None
+        if waiting == self._waiting_for_separation:
+            return
+        self._waiting_for_separation = waiting
+        self.update()
+
+    def pending_label_text(self) -> str | None:
+        """The text drawn over the not-yet-separated part, if any."""
+        if self._available_ratio is None:
+            return None
+        if self._waiting_for_separation:
+            return "Waiting for separation..."
+        return "Separating..."
+
     def _invalidate_lane_paths(self) -> None:
         for lane in self._lanes:
             lane.cached_size = (0, 0)
@@ -490,6 +553,8 @@ class WaveformStackWidget(QWidget):
 
             if self._lanes:
                 self._draw_lanes(painter, w, h)
+            if self._available_ratio is not None:
+                self._draw_pending_region(painter, w, h)
             # Under the loop markers, so their tags stay on top of it.
             if self.draws_focus_ring():
                 self._draw_focus_ring(painter, w, h)
@@ -648,6 +713,53 @@ class WaveformStackWidget(QWidget):
             )
 
         return path
+
+    def _draw_pending_region(self, painter: QPainter, w: int, h: int) -> None:
+        """Veil the part of the song that is not separated yet.
+
+        A dashed accent line marks how far separation has got, and the
+        veil says so in words: "Separating...", or "Waiting for
+        separation..." when playback has caught up with it.
+        """
+        assert self._available_ratio is not None
+        x0, span = self._plot_span(w)
+        x = self._x_for_ratio(self._available_ratio, w)
+        right = x0 + span
+        if right - x < 1.0:
+            return
+        region = QRectF(x, 0.0, right - x, float(h))
+        painter.fillRect(region, self._pending_veil_color)
+        # Hatched, so the empty part reads as "not here yet" and not as a
+        # silent stretch of the song.
+        painter.fillRect(
+            region,
+            QBrush(self._pending_hatch_color, Qt.BrushStyle.BDiagPattern),
+        )
+        edge = QPen(self._accent_color, 1.5)
+        edge.setStyle(Qt.PenStyle.DashLine)
+        painter.setPen(edge)
+        painter.drawLine(QPointF(x, 0.0), QPointF(x, float(h)))
+
+        text = self.pending_label_text()
+        if not text:
+            return
+        font = QFont()
+        font.setPixelSize(12)
+        font.setBold(self._waiting_for_separation)
+        metrics = QFontMetrics(font)
+        pad = 8
+        if metrics.horizontalAdvance(text) + 2 * pad > right - x:
+            return  # Too little room left: the line alone says it.
+        painter.setFont(font)
+        painter.setPen(
+            self._accent_color if self._waiting_for_separation
+            else self._label_color
+        )
+        painter.drawText(
+            QRectF(x + pad, 0.0, right - x - 2 * pad, float(h)),
+            int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft),
+            text,
+        )
 
     def _draw_loop_region(self, painter: QPainter, w: int, h: int) -> None:
         assert self._loop_a_ratio is not None

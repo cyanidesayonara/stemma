@@ -62,6 +62,9 @@ _PAST_OPACITY = 0.45
 PLACEHOLDER_DETECTING = "Finding chords..."
 PLACEHOLDER_NONE = "No chords detected"
 PLACEHOLDER_FAILED = "Chord detection failed"
+# Shown while the song plays as it separates (#13): detection runs once the
+# whole song is there, so "No chords detected" would be wrong meanwhile.
+PLACEHOLDER_SEPARATING = "Chords appear when separation finishes"
 
 
 def _small_font() -> QFont:
@@ -128,6 +131,7 @@ class ChordLaneWidget(QWidget):
         self._position = 0.0
         self._detecting = False
         self._failed = False
+        self._awaiting_separation = False
         self._frame_key: tuple | None = None
         self._overview_cache: QPixmap | None = None
         self._overview_cache_key: tuple | None = None
@@ -205,6 +209,12 @@ class ChordLaneWidget(QWidget):
             self._detecting = detecting
             self.update()
 
+    def set_awaiting_separation(self, awaiting: bool) -> None:
+        """The song is still separating, so detection has not run yet."""
+        if awaiting != self._awaiting_separation:
+            self._awaiting_separation = awaiting
+            self.update()
+
     def set_detection_failed(self) -> None:
         """Detection of the whole song failed: no chords, and say why."""
         self._chords = []
@@ -224,6 +234,7 @@ class ChordLaneWidget(QWidget):
         self._position = 0.0
         self._detecting = False
         self._failed = False
+        self._awaiting_separation = False
         self._invalidate()
 
     def set_position(self, seconds: float) -> None:
@@ -287,6 +298,8 @@ class ChordLaneWidget(QWidget):
         """The quiet note shown instead of chords, or "" when none."""
         if self._chords or self._total <= 0:
             return ""
+        if self._awaiting_separation:
+            return PLACEHOLDER_SEPARATING
         if self._detecting:
             return PLACEHOLDER_DETECTING
         return PLACEHOLDER_FAILED if self._failed else PLACEHOLDER_NONE

@@ -318,3 +318,278 @@ def test_main_window_close_song_clears_progressive_state(qapp, tmp_path):
         assert win.windowTitle() == "stemma"
     finally:
         win.close()
+
+
+def test_player_reports_waiting_for_separation_only_at_the_frontier():
+    player = MultiTrackPlayer()
+    assert player.waiting_for_separation is False
+    player.start_progressive_stems(("vocals",), 4000, 44100)
+    player.append_progressive_chunk(
+        0, 1000, {"vocals": np.full((1000, 2), 0.5, dtype=np.float32)},
+    )
+    player._is_playing = True
+    player._current_frame = 500
+    assert player.waiting_for_separation is False
+
+    player._audio_callback(np.zeros((1024, 2), dtype=np.float32), 1024, None, None)
+    assert player._current_frame == 1000
+    assert player.waiting_for_separation is True
+
+    # Paused at the frontier is not waiting: nothing is trying to play.
+    player._is_playing = False
+    assert player.waiting_for_separation is False
+    player._is_playing = True
+
+    player.append_progressive_chunk(
+        1000, 2000, {"vocals": np.full((1000, 2), 0.5, dtype=np.float32)},
+    )
+    assert player.waiting_for_separation is False
+
+    player._current_frame = 2000
+    assert player.waiting_for_separation is True
+    player.finish_progressive_stems()
+    assert player.waiting_for_separation is False
+
+
+def test_waveform_veils_the_unseparated_part_and_clamps_seeks(qapp):
+    from src.ui.waveform_stack_widget import WaveformStackWidget
+
+    widget = WaveformStackWidget()
+    widget.resize(600, 200)
+    widget.set_total_seconds(100.0)
+    seeks = []
+    widget.seek_requested.connect(seeks.append)
+
+    assert widget.pending_label_text() is None
+    # Waiting means nothing without a pending part.
+    widget.set_waiting_for_separation(True)
+    assert widget.pending_label_text() is None
+
+    widget.set_available_ratio(0.25)
+    assert widget.available_ratio() == 0.25
+    assert widget.pending_label_text() == "Separating..."
+    assert "Separated up to 0:25" in widget.accessible_description_text()
+
+    widget.seek_to_seconds(80.0)
+    assert seeks[-1] == pytest.approx(25.0)
+    widget.seek_to_seconds(10.0)
+    assert seeks[-1] == pytest.approx(10.0)
+
+    widget.set_waiting_for_separation(True)
+    assert widget.pending_label_text() == "Waiting for separation..."
+
+    # Paints in both states without raising, veil over the right side.
+    image = widget.grab().toImage()
+    assert not image.isNull()
+
+    # The whole song separated: no veil, seeks reach the end again.
+    widget.set_available_ratio(1.0)
+    assert widget.available_ratio() is None
+    assert widget.pending_label_text() is None
+    assert widget.accessible_description_text() == ""
+    widget.seek_to_seconds(80.0)
+    assert seeks[-1] == pytest.approx(80.0)
+
+
+def test_waveform_veil_dims_lanes_right_of_the_frontier(qapp):
+    from src.ui.waveform_stack_widget import WaveformStackWidget
+
+    widget = WaveformStackWidget()
+    widget.resize(652, 120)
+    widget.set_total_seconds(10.0)
+    peaks = np.ones(600, dtype=np.float32)
+    widget.set_stem_lanes(
+        [("vocals", peaks, "#ff0000")], muted=set(), soloed=set(),
+    )
+    full = widget.grab().toImage()
+    widget.set_available_ratio(0.5)
+    veiled = widget.grab().toImage()
+
+    # Left of the frontier (x ~ 52 + 150) is untouched, right of it
+    # (x ~ 52 + 450) is dimmed towards the background.
+    y = 60
+    left_x, right_x = 52 + 150, 52 + 450
+    assert veiled.pixelColor(left_x, y) == full.pixelColor(left_x, y)
+    assert (
+        veiled.pixelColor(right_x, y).red()
+        < full.pixelColor(right_x, y).red()
+    )
+
+
+def _start_progressive_song(win, lib, src):
+    song = lib.add_song("Demo", "Artist", str(src), "htdemucs")
+    win._on_separation_started(song.id)
+    win._on_separation_progressive_ready(
+        song.id, ("drums", "bass", "other", "vocals"), 44100, 44100,
+    )
+    chunk = {
+        name: np.full((22050, 2), 0.1, dtype=np.float32)
+        for name in ("drums", "bass", "other", "vocals")
+    }
+    win._on_separation_progressive_chunk(song.id, 0, 22050, chunk)
+    return song
+
+
+def test_main_window_shows_progress_and_blocks_record_and_export(qapp, tmp_path):
+    open_settings().clear()
+    lib = SongLibrary(str(tmp_path / "data"))
+    src = tmp_path / "song.wav"
+    sf.write(src, np.zeros((44100, 2), dtype=np.float32), 44100)
+    player = MultiTrackPlayer()
+
+    with patch.object(main_window_module.QTimer, "singleShot"):
+        win = main_window_module.MainWindow(lib, player, MagicMock())
+    try:
+        with patch.object(win._player_controls, "start_detection"):
+            song = _start_progressive_song(win, lib, src)
+            controls = win._player_controls
+            waveform = controls._waveform
+            assert waveform.available_ratio() == pytest.approx(0.5)
+            controls._chord_lane.set_total_seconds(1.0)
+            controls._section_ruler.set_total_seconds(1.0)
+            assert "separation finishes" in (
+                controls._chord_lane.placeholder_text()
+            )
+            assert "separation finishes" in (
+                controls._section_ruler.placeholder_text()
+            )
+
+            # Recording waits for the whole song.
+            assert controls._record_btn.isEnabled() is False
+            assert "separation finishes" in controls._record_btn.toolTip()
+            controls.toggle_record()
+            assert player.recording_armed is False
+
+            # Export says why it cannot run yet instead of doing nothing.
+            with (
+                patch.object(
+                    main_window_module.QMessageBox, "information",
+                ) as info,
+                patch.object(main_window_module, "ExportWorker") as worker,
+            ):
+                win._on_export()
+            info.assert_called_once()
+            assert "still separating" in info.call_args[0][2]
+            worker.assert_not_called()
+
+            for name in ("drums", "bass", "other", "vocals"):
+                sf.write(
+                    os.path.join(song.stems_path, f"{name}.wav"),
+                    np.zeros((44100, 2), dtype=np.float32),
+                    44100,
+                )
+            win._on_separation_finished(song.id, "htdemucs")
+            assert waveform.available_ratio() is None
+            assert controls._record_btn.isEnabled() is True
+            assert "separation" not in controls._chord_lane.placeholder_text()
+            assert "separation" not in (
+                controls._section_ruler.placeholder_text()
+            )
+    finally:
+        win.close()
+
+
+def test_progressive_song_does_not_inherit_the_closed_songs_loop(
+    qapp, tmp_path,
+):
+    open_settings().clear()
+    lib = SongLibrary(str(tmp_path / "data"))
+    src = tmp_path / "song.wav"
+    sf.write(src, np.zeros((44100, 2), dtype=np.float32), 44100)
+    player = MultiTrackPlayer()
+
+    with patch.object(main_window_module.QTimer, "singleShot"):
+        win = main_window_module.MainWindow(lib, player, MagicMock())
+    try:
+        controls = win._player_controls
+        # The loop button is still on from the song closed before.
+        controls._loop_toggle_btn.setChecked(True)
+        song = _start_progressive_song(win, lib, src)
+        assert controls._loop_toggle_btn.isChecked() is False
+        assert player.looping is False
+        assert player.loop_a is None and player.loop_b is None
+        # Resetting is not a user change: nothing is stored for the song.
+        assert win._stored_practice_state(song.id) is None
+    finally:
+        win.close()
+
+
+def test_progressive_song_ignores_a_stored_loop_past_the_separated_part(
+    qapp, tmp_path,
+):
+    """A stored loop would clamp onto the separated edge as A = B."""
+    from src.practice_state import PracticeState
+
+    open_settings().clear()
+    lib = SongLibrary(str(tmp_path / "data"))
+    src = tmp_path / "song.wav"
+    sf.write(src, np.zeros((44100, 2), dtype=np.float32), 44100)
+    player = MultiTrackPlayer()
+
+    with patch.object(main_window_module.QTimer, "singleShot"):
+        win = main_window_module.MainWindow(lib, player, MagicMock())
+    try:
+        song = lib.add_song("Demo", "Artist", str(src), "htdemucs")
+        stored = PracticeState(loop_a=0.7, loop_b=0.9, looping=True)
+        win._settings.setValue(f"practice/{song.id}", stored.to_json())
+        win._on_separation_started(song.id)
+        win._on_separation_progressive_ready(
+            song.id, ("vocals", "other"), 44100, 44100,
+        )
+        win._on_separation_progressive_chunk(
+            song.id, 0, 22050,
+            {n: np.zeros((22050, 2), dtype=np.float32)
+             for n in ("vocals", "other")},
+        )
+        assert player.loop_a is None and player.loop_b is None
+        assert player.looping is False
+        assert win._stored_practice_state(song.id) == stored
+    finally:
+        win.close()
+
+
+def test_failed_progressive_separation_clears_the_veil(qapp, tmp_path):
+    open_settings().clear()
+    lib = SongLibrary(str(tmp_path / "data"))
+    src = tmp_path / "song.wav"
+    sf.write(src, np.zeros((44100, 2), dtype=np.float32), 44100)
+    player = MultiTrackPlayer()
+
+    with patch.object(main_window_module.QTimer, "singleShot"):
+        win = main_window_module.MainWindow(lib, player, MagicMock())
+    try:
+        song = _start_progressive_song(win, lib, src)
+        assert win._player_controls._waveform.available_ratio() is not None
+        box = main_window_module.QMessageBox
+        with (
+            patch.object(box, "warning"),
+            patch.object(box, "information"),
+            patch.object(box, "critical"),
+        ):
+            win._on_separation_failed(song.id, "Separation cancelled.")
+        assert win._player_controls._waveform.available_ratio() is None
+        assert player.is_progressive is False
+    finally:
+        win.close()
+
+
+def test_progressive_peak_refresh_does_not_starve_its_timer(qapp, tmp_path):
+    open_settings().clear()
+    lib = SongLibrary(str(tmp_path / "data"))
+    player = MultiTrackPlayer()
+    with patch.object(main_window_module.QTimer, "singleShot"):
+        win = main_window_module.MainWindow(lib, player, MagicMock())
+    try:
+        controls = win._player_controls
+        timer = controls._peaks_timer
+        timer.stop()
+        controls.refresh_progressive_peaks()
+        assert timer.isActive()
+        left = timer.remainingTime()
+        # A second chunk soon after must not push the redraw back.
+        with patch.object(timer, "start") as restart:
+            controls.refresh_progressive_peaks()
+        restart.assert_not_called()
+        assert timer.remainingTime() <= left
+    finally:
+        win.close()
