@@ -147,11 +147,15 @@ jobs:
           # submission JSON (it holds FileUploadUrl) only ever goes to files;
           # what the log shows passes through redact_submission.py
           NO_COLOR=1 msstore submission get "$PRODUCT_ID" > submission.json
+          # --annotate: each translation the draft has no language for
+          # becomes a ::warning:: in the run summary (warn only: an
+          # English-only product is valid)
           python scripts/merge_partner_center_metadata.py \
             --submission submission.json \
             --listing store/listing.yaml \
             --tag "$TAG" \
-            --out submission-metadata.json
+            --out submission-metadata.json \
+            --annotate
           if [ "$MODE" = "update_draft" ]; then
             # The listing images (screenshots and art) travel like the
             # package: listed as PendingUpload in the draft, the files in

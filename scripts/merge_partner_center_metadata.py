@@ -16,6 +16,7 @@ from src.store_listing import (  # noqa: E402
     merge_submission_listing_metadata,
     parse_msstore_submission_json,
     tag_to_version,
+    unstaged_listing_translations,
 )
 
 
@@ -25,6 +26,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--tag", required=True, help="Release tag, e.g. v2.6.0")
     parser.add_argument("--listing", type=Path, default=DEFAULT_LISTING_YAML)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument(
+        "--annotate",
+        action="store_true",
+        help="Prefix skipped-translation lines with ::warning:: for GitHub Actions",
+    )
     args = parser.parse_args(argv)
 
     version = tag_to_version(args.tag)
@@ -44,6 +50,14 @@ def main(argv: list[str] | None = None) -> int:
         newline="\n",
     )
     print(f"Wrote {args.out}")
+    # A product with only some languages is valid, so this warns, never fails.
+    prefix = "::warning::" if args.annotate else ""
+    for lang in unstaged_listing_translations(submission, data):
+        print(
+            f"{prefix}Translation {lang} not staged: the draft has no {lang} "
+            "listing; add the language in Partner Center, then rerun "
+            "update_metadata.",
+        )
     return 0
 
 

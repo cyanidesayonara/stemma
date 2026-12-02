@@ -66,6 +66,14 @@ A release goes in with two runs:
    Partner Center shows "Update in certification" after a page reload (it
    lags a few minutes).
 
+Translations under `translations:` in `store/listing.yaml` are staged only
+for languages the Partner Center product already has. For each one the
+draft lacks, `update_draft` and `update_metadata` print a warning in the
+run summary ("Translation es-ES not staged: the draft has no es-ES
+listing"); the run still passes, since a product with fewer languages is
+valid. To ship that translation, add the language in Partner Center, then
+rerun `update_metadata`.
+
 **Never press "Submit for certification" in Partner Center for a draft
 staged by the workflow.** Until the draft is committed, Partner Center's
 page shows it as "Unchanged" (the old package and listing), and its Submit
