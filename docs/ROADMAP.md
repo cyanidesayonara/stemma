@@ -79,9 +79,11 @@ scope or date. Each upcoming version has a GitHub milestone.
   — released in v3.4.0: a separating song plays as its chunks arrive
   ([#292](https://github.com/cyanidesayonara/stemma/pull/292), follow-ups in
   [#293](https://github.com/cyanidesayonara/stemma/pull/293)).
-- Spanish and Catalan Store listing and website
-  ([#288](https://github.com/cyanidesayonara/stemma/pull/288),
-  [#289](https://github.com/cyanidesayonara/stemma/pull/289)); the app
+- Spanish and Catalan website
+  ([#289](https://github.com/cyanidesayonara/stemma/pull/289)). The
+  Spanish and Catalan Store listing text is ready
+  ([#288](https://github.com/cyanidesayonara/stemma/pull/288)) but not live
+  until those languages are added to the product in Partner Center; the app
   itself stays English for now.
 - [#295: acceptance pass and release checklist](https://github.com/cyanidesayonara/stemma/issues/295).
 
