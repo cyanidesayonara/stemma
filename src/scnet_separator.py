@@ -8,7 +8,9 @@ The ONNX graph maps a spectrogram chunk to four stem spectrograms:
     output [1, 16, 2049, 476]  -- [drums, bass, other, vocals] x [L, R] x [re, im]
 
 STFT and iSTFT run outside the graph via ``src/stft_utils.py`` (``n_fft=4096``,
-``hop_length=1024``, 44.1 kHz). On DirectML, ``src/htdemucs_dml.py`` rewrites
+``hop_length=1024``, 44.1 kHz) with SCNet's own conventions: a rectangular
+window, reflect padding, and ``normalized=True`` scaling (see
+``STFT_WINDOW``). On DirectML, ``src/htdemucs_dml.py`` rewrites
 SCNet's 21 GLU ``Split`` nodes to ``Slice`` nodes in a cached ``.dml.onnx``
 sidecar so GPU execution matches CPU output.
 """
@@ -37,6 +39,21 @@ from src.stft_utils import istft_frames_first, stft_batch
 
 SAMPLE_RATE = 44100
 SCNET_STEMS = ("drums", "bass", "other", "vocals")
+# SCNet's STFT is ``torch.stft(..., center=True, normalized=True)`` with no
+# window: a rectangular window, reflect padding, and the spectrum scaled by
+# 1/sqrt(n_fft) (``torch.istft`` scales back by sqrt(n_fft)). The network is
+# not scale-invariant, so both matter. On real songs, Hann and no scaling
+# gave stems about 1.9x too loud that summed back to the mix at 1 dB SNR;
+# with these conventions they sum at 32-34 dB, and the vocals agree with
+# Mel-Band RoFormer's at about 11 dB.
+STFT_WINDOW = "ones"
+STFT_PAD_MODE = "reflect"
+STFT_NORMALIZED = True
+
+
+def _spectrum_scale(n_fft: int) -> float:
+    """``torch.stft(normalized=True)``'s factor: 1/sqrt(frame length)."""
+    return 1.0 / float(np.sqrt(n_fft)) if STFT_NORMALIZED else 1.0
 
 SCNET_MODELS: dict[str, dict] = {
     "scnet_small": {
@@ -80,12 +97,17 @@ def pack_chunk_spectrogram(
         padded = np.asarray(chunk_stereo, dtype=np.float32)
 
     spec = stft_batch(
-        padded, n_fft=n_fft, hop_length=hop_length, pad_mode="constant",
+        padded,
+        n_fft=n_fft,
+        hop_length=hop_length,
+        pad_mode=STFT_PAD_MODE,
+        window=STFT_WINDOW,
     )
     if spec.shape[-1] != stft_frames:
         raise ValueError(
             f"Expected {stft_frames} STFT frames, got {spec.shape[-1]}"
         )
+    spec *= np.float32(_spectrum_scale(n_fft))
     out = np.empty((1, 4, spec.shape[1], stft_frames), dtype=np.float32)
     out[0, 0] = spec[0].real
     out[0, 1] = spec[0].imag
@@ -110,12 +132,14 @@ def unpack_stems_spectrogram(
     spec = np.empty((n_stems, 2, n_bins, stft_frames), dtype=np.complex64)
     spec.real = view[:, :, 0, :, :]
     spec.imag = view[:, :, 1, :, :]
+    spec /= np.float32(_spectrum_scale(n_fft))
     audio = istft_frames_first(
         np.swapaxes(spec, -1, -2),
         n_fft=n_fft,
         hop_length=hop_length,
         length=target_samples,
         overwrite_x=True,
+        window=STFT_WINDOW,
     )
     return np.ascontiguousarray(audio[:, :, :length], dtype=np.float32)
 
