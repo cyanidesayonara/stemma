@@ -1,5 +1,6 @@
 01_practice.png: Mute your part and play along with the band
 02_loop_trainer.png: Slow down, transpose, and loop the hard bars
 03_detected.png: Key and tempo detected, with the chords ahead in a lane
-04_import.png: Split into 2, 4, or 6 stems; two-stem mode can use your GPU
+04_import.png: Split into 2, 4, or 6 stems with GPU acceleration
 05_takes.png: Record takes over the stems and line them up
+06_setlists.png: Organize songs with tags and setlists, and line up what plays next in a queue
