@@ -27,8 +27,8 @@ published.
   recording, and export become available when separation finishes.
 - The low-memory warning before an import is estimated per model and counts
   the player's copy of the stems; every model is checked now (#293).
-- The Microsoft Store listing and the website are also in Spanish and
-  Catalan (#288, #289).
+- The website is also in Spanish and Catalan (#289). The Store listing
+  stays in English for now.
 - A setlist or queue that reaches the song already open no longer stays on
   that song's loop (#286).
 - The Store screenshots show a setlist and the play queue (#287).

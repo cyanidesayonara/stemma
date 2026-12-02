@@ -97,7 +97,8 @@ rationale and subsystem boundaries.
 
 Set with the v3.4.0 release prep on 2026-12-02:
 
-- Latest stable: **v3.4.0** (SCNet Small fast 4-stem and Mel-Band RoFormer HQ 2-stem tiers, [#28](https://github.com/cyanidesayonara/stemma/issues/28); progressive playback while separating, [#13](https://github.com/cyanidesayonara/stemma/issues/13); Spanish and Catalan Store listing and website)
+- Latest stable: **v3.4.0** (SCNet Small fast 4-stem and Mel-Band RoFormer HQ 2-stem tiers, [#28](https://github.com/cyanidesayonara/stemma/issues/28); progressive playback while separating, [#13](https://github.com/cyanidesayonara/stemma/issues/13); Spanish and Catalan website)
+- The Spanish and Catalan Store listing text in `store/listing.yaml` is not live: the Partner Center product has only an English listing, and `merge_submission_listing_metadata` skips languages the draft lacks. Add those languages in Partner Center, then restage with `update_metadata`.
 - Release checklist and the human acceptance pass: [#295](https://github.com/cyanidesayonara/stemma/issues/295)
 - Next: not decided; see `docs/ROADMAP.md`
 
