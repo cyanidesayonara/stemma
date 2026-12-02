@@ -106,6 +106,8 @@ class MdxSeparatorWorker(QThread):
     progress = Signal(int, str)
     finished = Signal(dict)
     error = Signal(str)
+    progressive_ready = Signal(tuple, int, int)
+    progressive_chunk = Signal(int, int, dict)
 
     def __init__(
         self,
@@ -263,6 +265,13 @@ class MdxSeparatorWorker(QThread):
         input_name = session.get_inputs()[0].name
         out = np.zeros((2, n + pad), dtype=np.float32)
         num_windows = (n + pad) // gen_size
+        primary_file, secondary_file = PRIMARY_TO_FILES[
+            self.params["primary_stem"]
+        ]
+        self.progressive_ready.emit(
+            (primary_file, secondary_file), n, SAMPLE_RATE,
+        )
+        compensate = self.params["compensate"]
 
         for k in range(num_windows):
             if self._is_cancelled:
@@ -273,6 +282,26 @@ class MdxSeparatorWorker(QThread):
             pred = session.run(None, {input_name: spec})[0][0]
             wave = self._istft(pred, chunk_size)
             out[:, start:start + gen_size] = wave[:, trim:trim + gen_size]
+            valid_end = min(n, start + gen_size)
+            if valid_end > start:
+                prim_chunk = np.clip(
+                    out[:, start:valid_end] * compensate, -1.0, 1.0,
+                )
+                sec_chunk = np.clip(
+                    mix[:, start:valid_end] - prim_chunk, -1.0, 1.0,
+                )
+                self.progressive_chunk.emit(
+                    start,
+                    valid_end,
+                    {
+                        primary_file: np.ascontiguousarray(
+                            prim_chunk.T, dtype=np.float32,
+                        ),
+                        secondary_file: np.ascontiguousarray(
+                            sec_chunk.T, dtype=np.float32,
+                        ),
+                    },
+                )
             # 15..90% across the windows.
             pct = 15 + int(75 * (k + 1) / num_windows)
             self.progress.emit(

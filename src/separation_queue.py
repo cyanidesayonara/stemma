@@ -51,6 +51,8 @@ class SeparationQueue(QObject):
     job_queued = Signal(str)
     job_started = Signal(str)
     job_progress = Signal(str, int, str)
+    job_progressive_ready = Signal(str, tuple, int, int)
+    job_progressive_chunk = Signal(str, int, int, dict)
     job_finished = Signal(str, str)
     job_failed = Signal(str, str)
 
@@ -181,6 +183,20 @@ class SeparationQueue(QObject):
         worker.progress.connect(
             lambda pct, msg, s=sid: self.job_progress.emit(s, pct, msg)
         )
+        prog_ready = getattr(worker, "progressive_ready", None)
+        if prog_ready is not None:
+            prog_ready.connect(
+                lambda names, total, sr, s=sid: self.job_progressive_ready.emit(
+                    s, names, total, sr,
+                )
+            )
+        prog_chunk = getattr(worker, "progressive_chunk", None)
+        if prog_chunk is not None:
+            prog_chunk.connect(
+                lambda start, end, chunk, s=sid: self.job_progressive_chunk.emit(
+                    s, start, end, chunk,
+                )
+            )
         # Both engines emit their custom `finished(dict)` on success and
         # `error(str)` on failure/cancellation, exactly once.
         worker.finished.connect(lambda _files: self._on_worker_done(None))
@@ -194,6 +210,12 @@ class SeparationQueue(QObject):
         worker = self._active_worker
         if worker is not None:
             _safe_disconnect(worker.progress)
+            prog_ready = getattr(worker, "progressive_ready", None)
+            if prog_ready is not None:
+                _safe_disconnect(prog_ready)
+            prog_chunk = getattr(worker, "progressive_chunk", None)
+            if prog_chunk is not None:
+                _safe_disconnect(prog_chunk)
             _safe_disconnect(worker.finished)
             _safe_disconnect(worker.error)
         self._active_job = None
