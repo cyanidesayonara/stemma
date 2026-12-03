@@ -83,21 +83,71 @@ def read_default_export_format(settings: QSettings) -> str:
     return "wav"
 
 
-# Separation models offered in Import and Preferences, in menu order.
+# Separation models offered in Import and Preferences, in menu order: by
+# stems, then quickest first (#301). Labels say what you get; the model
+# names are in the hint under the list. The stem the app calls Other is
+# "other" here too, never "backing".
 SEPARATION_MODELS: tuple[tuple[str, str], ...] = (
-    ("htdemucs", "4-stem (vocals, drums, bass, other)"),
-    ("htdemucs_6s", "6-stem (+ guitar, piano)"),
-    ("mdx_inst_hq3", "2-stem fast (vocals + other)"),
-    ("scnet_small", "4-stem fast (SCNet)"),
-    ("roformer_vocals", "2-stem HQ (RoFormer, 443 MB)"),
+    ("mdx_inst_hq3", "2 stems: vocals + other, fast"),
+    ("roformer_vocals", "2 stems: vocals + other, best vocals"),
+    ("scnet_small", "4 stems, fast"),
+    ("htdemucs", "4 stems"),
+    ("htdemucs_6s", "6 stems, adds guitar and piano"),
 )
 SEPARATION_MODEL_TOOLTIP = (
-    "4 and 6 stems separate every instrument; 4-stem fast (SCNet) is a "
-    "compact 4-stem option; 2 stems splits the vocals from everything else "
-    "(the Other stem), with RoFormer offering higher vocal quality at a "
-    "larger download. All models use your GPU when available and fall back "
-    "to the CPU."
+    "2 stems split the vocals from everything else (the Other stem); 4 stems "
+    "split vocals, drums, bass, and other; 6 stems add guitar and piano. "
+    "Every model uses your graphics card (GPU) when it can, and the "
+    "processor otherwise."
 )
+# What each model gives, how long it takes, and its name. Speeds are
+# relative to the standard 4 stems, which is anchored in time: measured for
+# #301 on one 5:13 song with DirectML, all five in one run, twice. Absolute
+# times on the same laptop GPU varied about 2x between runs (heat); the
+# ratios held: 2 stems fast about 0.4x, 4 stems fast about 0.8x, 6 stems
+# about 1x, best vocals about 3x.
+_MODEL_DETAILS: dict[str, tuple[str, str, str]] = {
+    "mdx_inst_hq3": (
+        "Vocals and other.",
+        "The quickest, under half the time of 4 stems.",
+        "MDX-Net",
+    ),
+    "roformer_vocals": (
+        "Vocals and other, with the cleanest vocals.",
+        "Takes about three times as long as 4 stems.",
+        "Mel-Band RoFormer",
+    ),
+    "scnet_small": (
+        "Vocals, drums, bass, and other.",
+        "A little quicker than the standard 4 stems.",
+        "SCNet Small",
+    ),
+    "htdemucs": (
+        "Vocals, drums, bass, and other.",
+        "A minute or two for a five-minute song with a graphics card.",
+        "HTDemucs",
+    ),
+    "htdemucs_6s": (
+        "Vocals, drums, bass, guitar, piano, and other.",
+        "About as long as 4 stems.",
+        "HTDemucs 6-stem",
+    ),
+}
+
+
+def separation_model_hint(model_key: str, download_mb: int = 0) -> str:
+    """One line on *model_key*: its stems, speed, name, and any download.
+
+    *download_mb* is what is still to download (0 once it is on this PC).
+    """
+    details = _MODEL_DETAILS.get(model_key)
+    if details is None:
+        return ""
+    stems, speed, name = details
+    hint = f"{stems} {speed} {name}"
+    if download_mb > 0:
+        hint += f", {download_mb} MB download"
+    return hint + "."
 
 
 def read_default_import_model(settings: QSettings) -> str:

@@ -281,7 +281,7 @@ class ScnetSeparatorWorker(QThread):
             f"Using {session_provider_label(session)} for SCNet separation.",
         )
 
-        self.progress.emit(15, "Separating (4-stem fast)...")
+        self.progress.emit(15, "Separating (4 stems, fast)...")
         self.progressive_ready.emit(SCNET_STEMS, audio_44k.shape[1], SAMPLE_RATE)
 
         def on_chunk(done: int, total: int) -> None:

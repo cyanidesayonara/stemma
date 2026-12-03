@@ -291,4 +291,4 @@ class TestBeatModelConsent:
 def test_manager_reports_the_beat_model_host(tmp_path):
     manager = ModelManager(str(tmp_path))
     assert manager.beat_model_host() == "raw.githubusercontent.com"
-    assert manager.download_size_mb("beat_this") == 79
+    assert manager.download_size_mb("beat_this") == 83

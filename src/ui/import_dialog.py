@@ -34,6 +34,7 @@ from src.app_settings import (
     SEPARATION_MODELS,
     open_settings,
     read_default_import_model,
+    separation_model_hint,
 )
 from src.audio_io import audio_duration
 from src.crash_log import logger
@@ -235,6 +236,8 @@ class ImportDialog(QDialog):
         self._model_combo.setCurrentIndex(max(0, self._model_combo.findData(
             read_default_import_model(open_settings()),
         )))
+        # Index 0 being the default would not emit a change.
+        self._update_model_hint()
 
         if file_path or file_paths:
             self._select_files(file_paths or [file_path])
@@ -336,6 +339,15 @@ class ImportDialog(QDialog):
             self._model_combo.addItem(label, model_key)
         self._model_combo.setToolTip(SEPARATION_MODEL_TOOLTIP)
         form.addRow("&Model:", self._model_combo)
+        # What the chosen model gives and costs (#301).
+        self._model_hint = QLabel("")
+        self._model_hint.setObjectName("subtle-label")
+        self._model_hint.setWordWrap(True)
+        self._model_hint.setAlignment(
+            Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft
+        )
+        form.addRow("", self._model_hint)
+        self._model_combo.currentIndexChanged.connect(self._update_model_hint)
 
         # -- Progress --
         self._progress_bar = QProgressBar()
@@ -396,11 +408,17 @@ class ImportDialog(QDialog):
         else:
             label.setMinimumHeight(0)
 
+    def showEvent(self, event) -> None:
+        """Fit the model hint once the dialog has its real width."""
+        super().showEvent(event)
+        self._fit_model_hint()
+
     def resizeEvent(self, event) -> None:
-        """Refit the status text when the width changes its wrapping."""
+        """Refit wrapped text when the width changes its wrapping."""
         super().resizeEvent(event)
         if event.size().width() != event.oldSize().width():
             self._fit_status()
+            self._fit_model_hint()
 
     def _show_problem(self, message: str) -> None:
         """Show *message* in the status line and allow another try."""
@@ -705,6 +723,58 @@ class ImportDialog(QDialog):
         return self._model_manager.model_path(
             is_6_stem=model_key == "htdemucs_6s"
         )
+
+    def _fit_model_hint(self) -> None:
+        """Reserve room for the longest model hint at the label's real width.
+
+        The hint wraps, and a form row does not grow for height-for-width on
+        its own, so measuring every possible hint (including a download
+        size) keeps the label unclipped and the dialog height constant
+        across model changes.
+        """
+        width = self._model_hint.width()
+        if width <= 0:
+            return
+        self._model_hint.ensurePolished()
+        probe = QLabel()
+        probe.setWordWrap(True)
+        probe.setFont(self._model_hint.font())
+        probe.setContentsMargins(self._model_hint.contentsMargins())
+        probe.setIndent(self._model_hint.indent())
+        probe.setMargin(self._model_hint.margin())
+        heights = [self._model_hint.heightForWidth(width)]
+        for key, _label in SEPARATION_MODELS:
+            probe.setText(separation_model_hint(key, 999))
+            heights.append(probe.heightForWidth(width))
+        if self._model_hint.text():
+            probe.setText(self._model_hint.text())
+            heights.append(probe.heightForWidth(width))
+        needed = max(heights)
+        if needed > 0 and needed != self._model_hint.minimumHeight():
+            self._model_hint.setMinimumHeight(needed)
+            if self.isVisible() and self.height() < self.minimumSizeHint().height():
+                self.resize(self.width(), self.minimumSizeHint().height())
+
+    def _update_model_hint(self, _index: int = 0) -> None:
+        """Say what the chosen model gives, how fast, and any download."""
+        model_key = self._model_combo.currentData()
+        if not model_key:
+            self._model_hint.setText("")
+            self._model_combo.setAccessibleDescription("")
+            return
+        try:
+            download_mb = self._model_manager.download_size_mb(model_key)
+        except (OSError, KeyError, AttributeError, TypeError):
+            # A size that cannot be read must not keep the dialog from
+            # opening; the hint just leaves the download out.
+            download_mb = 0
+        if not isinstance(download_mb, int):
+            download_mb = 0
+        hint = separation_model_hint(model_key, download_mb)
+        self._model_hint.setText(hint)
+        self._model_combo.setAccessibleDescription(hint)
+        if self.isVisible():
+            self._fit_model_hint()
 
     def _model_downloaded_for(self, model_key: str) -> bool:
         """True when all artifacts for *model_key* exist on disk.

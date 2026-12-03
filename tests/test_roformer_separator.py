@@ -126,7 +126,7 @@ def test_roformer_model_registration_and_queue_dispatch(tmp_path):
     )
     assert mgr.roformer_model_path("roformer_vocals") == expected_path
     assert mgr.is_roformer_model_downloaded("roformer_vocals") is False
-    assert mgr.download_size_mb("roformer_vocals") == 443
+    assert mgr.download_size_mb("roformer_vocals") == 464
 
     downloader = mgr.download_roformer_model("roformer_vocals")
     plan = downloader._plan()

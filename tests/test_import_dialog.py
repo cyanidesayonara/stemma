@@ -253,7 +253,7 @@ class TestDemucsMemoryConfirmation:
             manager,
             separation_queue=queue,
         )
-        dialog._model_combo.setCurrentIndex(2)
+        dialog._model_combo.setCurrentIndex(dialog._model_combo.findData("mdx_inst_hq3"))
         model_key = dialog._model_combo.currentData()
         assert model_key.startswith("mdx_")
 
@@ -369,3 +369,95 @@ def test_edit_song_fields_line_up(qapp):
     finally:
         dlg.close()
         dlg.deleteLater()
+
+
+# -----------------------------------------------------------------------
+# Choosing a model by what you want (#301)
+# -----------------------------------------------------------------------
+
+class TestModelChoice:
+    def test_models_are_grouped_by_stems_quickest_first(self):
+        from src.app_settings import SEPARATION_MODELS
+
+        assert [key for key, _label in SEPARATION_MODELS] == [
+            "mdx_inst_hq3", "roformer_vocals",
+            "scnet_small", "htdemucs",
+            "htdemucs_6s",
+        ]
+
+    def test_labels_say_what_you_get_not_the_model(self):
+        from src.app_settings import SEPARATION_MODELS
+
+        labels = " ".join(label for _key, label in SEPARATION_MODELS)
+        for name in ("SCNet", "RoFormer", "MDX", "HTDemucs", "MB"):
+            assert name not in labels
+
+    def test_every_model_has_a_hint_with_a_measured_speed(self):
+        from src.app_settings import SEPARATION_MODELS, separation_model_hint
+
+        for key, _label in SEPARATION_MODELS:
+            hint = separation_model_hint(key)
+            assert hint.endswith(".")
+            assert "TODO" not in hint
+            # Each says how long, relative to 4 stems or in time.
+            assert "4 stems" in hint or "minute" in hint
+
+    def test_hint_names_the_model_and_any_download(self):
+        from src.app_settings import separation_model_hint
+
+        hint = separation_model_hint("roformer_vocals", 464)
+        assert "Mel-Band RoFormer" in hint
+        assert hint.endswith(", 464 MB download.")
+        assert "download" not in separation_model_hint("roformer_vocals", 0)
+        assert separation_model_hint("no_such_model") == ""
+
+    def test_dialog_hint_follows_the_choice(self, dialog):
+        sizes = {"scnet_small": 23}
+        dialog._model_manager.download_size_mb.side_effect = (
+            lambda key: sizes.get(key, 0)
+        )
+        combo = dialog._model_combo
+        combo.setCurrentIndex(combo.findData("scnet_small"))
+        assert "SCNet Small, 23 MB download." in dialog._model_hint.text()
+        combo.setCurrentIndex(combo.findData("htdemucs"))
+        hint = dialog._model_hint.text()
+        assert "HTDemucs" in hint and "download" not in hint
+
+    def test_an_unreadable_size_leaves_the_download_out(self, dialog):
+        dialog._model_manager.download_size_mb.side_effect = OSError("gone")
+        combo = dialog._model_combo
+        combo.setCurrentIndex(combo.findData("roformer_vocals"))
+        assert "download" not in dialog._model_hint.text()
+
+    def test_hint_sets_accessible_description_on_model_combo(self, dialog):
+        combo = dialog._model_combo
+        for key in ("scnet_small", "htdemucs", "roformer_vocals"):
+            combo.setCurrentIndex(combo.findData(key))
+            desc = combo.accessibleDescription()
+            assert desc
+            assert desc == dialog._model_hint.text()
+
+    def test_hint_fits_without_clipping_at_large_text(self, qapp, tmp_path):
+        from src.app_settings import SEPARATION_MODELS
+        from src.ui.styles import get_stylesheet, get_text_scale, set_text_scale
+
+        prev_scale = get_text_scale()
+        set_text_scale(1.5)
+        dlg = _form_dialog(tmp_path)
+        try:
+            dlg.setStyleSheet(get_stylesheet("dark"))
+            dlg.show()
+            qapp.processEvents()
+            heights = set()
+            for key, _label in SEPARATION_MODELS:
+                dlg._model_combo.setCurrentIndex(dlg._model_combo.findData(key))
+                qapp.processEvents()
+                assert dlg._model_manager.download_size_mb(key) > 0
+                hint = dlg._model_hint
+                assert hint.heightForWidth(hint.width()) <= hint.height()
+                heights.add(dlg.height())
+            assert len(heights) == 1
+        finally:
+            dlg.close()
+            dlg.deleteLater()
+            set_text_scale(prev_scale)

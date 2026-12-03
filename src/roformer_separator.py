@@ -256,7 +256,7 @@ class RoformerSeparatorWorker(QThread):
             f"Using {session_provider_label(session)} for RoFormer separation.",
         )
 
-        self.progress.emit(15, "Separating (2-stem HQ)...")
+        self.progress.emit(15, "Separating (2 stems, best vocals)...")
         self.progressive_ready.emit(
             ROFORMER_STEMS, audio_44k.shape[1], SAMPLE_RATE,
         )

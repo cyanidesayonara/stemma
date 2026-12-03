@@ -152,7 +152,7 @@ class TestDownloadConsent:
             dlg._start_local_import(source)
         text = ask.call_args.args[2]
         assert "4-stem model" in text
-        assert "172 MB" in text
+        assert "180 MB" in text
         assert ".onnx" not in text
         assert library.songs == []
         download.assert_not_called()

@@ -60,10 +60,10 @@ MODEL_FILE_SIZES = {
 # What the user sees instead of file names.
 MODEL_LABELS = {
     "htdemucs": "4-stem model",
-    "scnet_small": "4-stem fast model (SCNet)",
+    "scnet_small": "fast 4-stem model (SCNet Small)",
     "htdemucs_6s": "6-stem model",
     "mdx_inst_hq3": "2-stem model",
-    "roformer_vocals": "2-stem HQ model (RoFormer)",
+    "roformer_vocals": "best-vocals 2-stem model (Mel-Band RoFormer)",
     "beat_this": "beat detection model",
 }
 _MODEL_SHA256 = {
@@ -302,8 +302,12 @@ class ModelDownloader(QThread):
 
 
 def _mb(num_bytes: int) -> int:
-    """Whole megabytes (MiB), rounded, for progress and consent text."""
-    return int(round(num_bytes / (1024 * 1024)))
+    """Whole megabytes, rounded, for progress, consent, and hint text.
+
+    Decimal (10^6 bytes), as the website and the Store listing give them:
+    RoFormer was "443 MB" here and "464 MB" there (#296 review, #301).
+    """
+    return int(round(num_bytes / 1_000_000))
 
 
 def _is_complete(path: str, expected_size: int) -> bool:
