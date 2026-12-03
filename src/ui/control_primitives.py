@@ -332,6 +332,20 @@ def draw_trash(painter: QPainter, size: int) -> None:
     painter.setPen(Qt.PenStyle.NoPen)
 
 
+def draw_bookmark(painter: QPainter, size: int) -> None:
+    """Draw a ribbon bookmark: the saved-loops menu (#299)."""
+    left, right = size * 0.28, size * 0.72
+    top, bottom = size * 0.16, size * 0.86
+    notch = size * 0.66
+    painter.drawPolygon(QPolygonF([
+        QPointF(left, top),
+        QPointF(right, top),
+        QPointF(right, bottom),
+        QPointF(size / 2.0, notch),
+        QPointF(left, bottom),
+    ]))
+
+
 def draw_repeat(painter: QPainter, size: int) -> None:
     """Draw cycle arrows."""
     center = size / 2.0

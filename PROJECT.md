@@ -230,6 +230,12 @@ stemma/
   every adjustment
 - A song loaded by autoplay gets its loop points back without looping, so
   a setlist can move on
+- Saved loops (#299): up to 20 named `SavedLoop(name, a, b)` per song, in
+  the same JSON. A new loop is named after the section it matches, else
+  its times; names are unique per song. Old stored states load with none.
+  `PlayerControls` holds the open song's list and builds the bookmark
+  menu each time it opens; `MainWindow` loads it before either restore
+  path, since both end in a store that would otherwise write it away
 
 ### `exporter.py` — Stem Export
 - Export individual stems or custom mix (the mix you hear: current mute/solo, stem volumes, and take nudge, at the original speed and pitch; the master volume is the listening level and is not applied) as WAV or MP3

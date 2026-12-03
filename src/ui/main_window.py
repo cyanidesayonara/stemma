@@ -582,6 +582,13 @@ class MainWindow(QMainWindow):
         g(Qt.Key.Key_L, self._player_controls.toggle_looping)
         g(Qt.Modifier.SHIFT | Qt.Key.Key_L,
           self._player_controls.loop_current_section)
+        # Saved loops (#299): Shift with the S, N, and P they sit beside.
+        g(Qt.Modifier.SHIFT | Qt.Key.Key_S,
+          self._player_controls.request_save_loop)
+        g(Qt.Modifier.SHIFT | Qt.Key.Key_N,
+          lambda: self._player_controls.step_saved_loop(1))
+        g(Qt.Modifier.SHIFT | Qt.Key.Key_P,
+          lambda: self._player_controls.step_saved_loop(-1))
 
         # -- Metronome / Count-in / Recording --
         g(Qt.Key.Key_M, self._player_controls.toggle_metronome)
@@ -898,6 +905,8 @@ class MainWindow(QMainWindow):
                 ("L", "Toggle A-B loop"),
                 ("Shift+L", "Loop the song section playing\n"
                             "(experimental)"),
+                ("Shift+S", "Save the loop"),
+                ("Shift+N / Shift+P", "Next / previous saved loop"),
             )),
             ("Library", (
                 ("N", "Next song"),
@@ -1652,6 +1661,9 @@ class MainWindow(QMainWindow):
         self._library_panel.song_removed.connect(self._on_song_removed)
         self._library_panel.set_practice_provider(self._practice_state)
         self._player_controls.loop_changed.connect(self._on_loop_changed)
+        self._player_controls.saved_loops_changed.connect(
+            self._store_practice_state
+        )
         self._player.speed_changed.connect(
             lambda _speed: self._store_practice_state()
         )
@@ -1847,6 +1859,11 @@ class MainWindow(QMainWindow):
         self._player.set_recording_song_dir(song.stems_path)
         self.setWindowTitle(f"{song.artist} \u2014 {song.title} \u2014 stemma")
         self._load_existing_recordings(song.stems_path)
+        # Before either restore below: both end in a store of the practice
+        # state, which would otherwise write the song's saved loops away.
+        self._player_controls.set_saved_loops(
+            self._practice_state(song_id).saved_loops
+        )
 
         if self._session_restore_song_id == song_id:
             self._session_restore_song_id = None
@@ -1894,6 +1911,7 @@ class MainWindow(QMainWindow):
             looping=self._player.looping or self._loop_held_off,
             speed=self._player.speed,
             pitch=self._player.pitch_semitones,
+            saved_loops=self._player_controls.saved_loops,
         )
         # Defaults are stored too: a reset song must not look like one whose
         # values are still in an old session.

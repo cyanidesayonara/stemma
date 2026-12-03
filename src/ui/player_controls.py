@@ -10,6 +10,7 @@ integration points.
 """
 
 from concurrent.futures import Future, ThreadPoolExecutor, wait
+from dataclasses import replace
 import time
 
 import numpy as np
@@ -17,7 +18,9 @@ import numpy as np
 from PySide6.QtCore import QEvent, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QFrame,
+    QInputDialog,
     QLabel,
+    QMenu,
     QMessageBox,
     QScrollArea,
     QSpinBox,
@@ -37,6 +40,12 @@ from src.player import (
     RECORDING_STEM_PREFIX,
     SPEED_PRESETS,
     MultiTrackPlayer,
+)
+from src.practice_state import (
+    MAX_SAVED_LOOPS,
+    SavedLoop,
+    default_loop_name,
+    unique_loop_name,
 )
 from src.qt_signal_utils import safe_disconnect
 from src.ui.animated_logo import AnimatedLogoWidget
@@ -121,6 +130,8 @@ class PlayerControls(QWidget):
 
     # The A-B points or the loop switch changed.
     loop_changed = Signal()
+    # A loop was saved, renamed, or deleted (#299).
+    saved_loops_changed = Signal()
 
     def __init__(self, player: MultiTrackPlayer,
                  parent: QWidget | None = None) -> None:
@@ -168,6 +179,8 @@ class PlayerControls(QWidget):
         self._pending_detect_generation: int | None = None
         self._detection_generation = 0
         self._closing = False
+        # The open song's saved loops, kept in start-time order (#299).
+        self._saved_loops: tuple[SavedLoop, ...] = ()
         self._key_conf: str = ""
         self._bpm_conf: str = ""
         self._detected_key_raw: str = ""
@@ -431,6 +444,7 @@ class PlayerControls(QWidget):
         practice.loop_b_requested.connect(self.set_loop_b)
         practice.loop_toggled.connect(self._on_loop_toggled)
         practice.loop_clear_requested.connect(self._on_clear_loop)
+        practice.loops_menu.aboutToShow.connect(self.populate_loops_menu)
         practice.speed_changed.connect(
             lambda _speed: self._on_speed_changed(
                 self._speed_combo.currentIndex()
@@ -683,6 +697,7 @@ class PlayerControls(QWidget):
     def clear_song(self) -> None:
         """Return to the empty logo state."""
         self._detach_detection_worker()
+        self.set_saved_loops(())
         self.set_stem_names([])
         self._hint_label.setText("Drop an audio file or use File > Import")
         self._cached_stem_peaks = None
@@ -1081,6 +1096,204 @@ class PlayerControls(QWidget):
     def loop_current_section(self) -> None:
         """Loop the section under the playhead (keyboard shortcut)."""
         self.loop_section_at(self._player.current_seconds)
+
+    # -- Saved loops (#299) --------------------------------------------------
+
+    @property
+    def saved_loops(self) -> tuple[SavedLoop, ...]:
+        """The open song's saved loops, in start-time order."""
+        return self._saved_loops
+
+    def set_saved_loops(self, loops) -> None:
+        """Show the saved loops of the song just opened (stores nothing)."""
+        self._saved_loops = tuple(
+            sorted(loops, key=lambda loop: (loop.a, loop.b))
+        )[:MAX_SAVED_LOOPS]
+
+    def _change_saved_loops(self, loops) -> None:
+        self.set_saved_loops(loops)
+        self.saved_loops_changed.emit()
+
+    def _current_loop(self) -> tuple[float, float] | None:
+        """The A-B region that is set, or None."""
+        a, b = self._player.loop_a, self._player.loop_b
+        if a is None or b is None or b <= a:
+            return None
+        return a, b
+
+    def saved_index_of_current_loop(self) -> int | None:
+        """The index of the saved loop the A-B region matches, if any."""
+        region = self._current_loop()
+        if region is None:
+            return None
+        a, b = region
+        for index, loop in enumerate(self._saved_loops):
+            if abs(loop.a - a) <= 0.01 and abs(loop.b - b) <= 0.01:
+                return index
+        return None
+
+    def can_save_loop(self) -> bool:
+        """True when the A-B region is set, new, and there is room."""
+        return (
+            self._player.has_stems
+            and self._current_loop() is not None
+            and self.saved_index_of_current_loop() is None
+            and len(self._saved_loops) < MAX_SAVED_LOOPS
+        )
+
+    def default_loop_name(self) -> str:
+        """The name a new loop is offered (its section, else its times)."""
+        region = self._current_loop()
+        if region is None:
+            return ""
+        return default_loop_name(
+            region[0], region[1], self._player.sections, self._saved_loops,
+        )
+
+    def save_current_loop(self, name: str | None = None) -> SavedLoop | None:
+        """Save the A-B region as *name* (or its default name).
+
+        Returns the saved loop, or None when there is nothing to save.
+        """
+        if not self.can_save_loop():
+            return None
+        a, b = self._current_loop()
+        if not name or not name.strip():
+            name = self.default_loop_name()
+        loop = SavedLoop(unique_loop_name(name, self._saved_loops), a, b)
+        self._change_saved_loops((*self._saved_loops, loop))
+        return loop
+
+    def request_save_loop(self) -> None:
+        """Ask for a name and save the A-B region (menu and Shift+S)."""
+        if not self.can_save_loop():
+            return
+        name, ok = QInputDialog.getText(
+            self, "Save Loop", "Name:", text=self.default_loop_name(),
+        )
+        if ok:
+            self.save_current_loop(name)
+
+    def saved_loop_is_playable(self, loop: SavedLoop) -> bool:
+        """False for a loop past what a separating song has so far."""
+        return (
+            self._player.has_stems
+            and (
+                not self._player.is_progressive
+                or loop.b <= self._player.available_seconds
+            )
+        )
+
+    def apply_saved_loop(self, index: int) -> None:
+        """Loop saved loop *index*, as a section loop does."""
+        if not 0 <= index < len(self._saved_loops):
+            return
+        loop = self._saved_loops[index]
+        if self.saved_loop_is_playable(loop):
+            self.loop_section(loop.a, loop.b)
+
+    def step_saved_loop(self, delta: int) -> None:
+        """Loop the next (+1) or previous (-1) saved loop, wrapping round.
+
+        From a saved loop, steps from it; otherwise from the playhead, so
+        "next" is the first saved loop that starts after it.
+        """
+        loops = self._saved_loops
+        if not loops:
+            return
+        current = self.saved_index_of_current_loop()
+        if current is not None:
+            index = (current + delta) % len(loops)
+        else:
+            position = self._player.current_seconds
+            if delta > 0:
+                later = [i for i, loop in enumerate(loops) if loop.a > position]
+                index = later[0] if later else 0
+            else:
+                earlier = [
+                    i for i, loop in enumerate(loops) if loop.a < position
+                ]
+                index = earlier[-1] if earlier else len(loops) - 1
+        self.apply_saved_loop(index)
+
+    def rename_saved_loop(self, index: int, name: str) -> None:
+        """Rename saved loop *index*; a blank name changes nothing."""
+        if not 0 <= index < len(self._saved_loops) or not name.strip():
+            return
+        others = self._saved_loops[:index] + self._saved_loops[index + 1:]
+        loops = list(self._saved_loops)
+        loops[index] = replace(loops[index], name=unique_loop_name(name, others))
+        self._change_saved_loops(loops)
+
+    def request_rename_saved_loop(self, index: int) -> None:
+        """Ask for a new name for saved loop *index*."""
+        if not 0 <= index < len(self._saved_loops):
+            return
+        name, ok = QInputDialog.getText(
+            self, "Rename Loop", "Name:", text=self._saved_loops[index].name,
+        )
+        if ok:
+            self.rename_saved_loop(index, name)
+
+    def delete_saved_loop(self, index: int) -> None:
+        """Forget saved loop *index*; the A-B region itself stays."""
+        if not 0 <= index < len(self._saved_loops):
+            return
+        self._change_saved_loops(
+            self._saved_loops[:index] + self._saved_loops[index + 1:]
+        )
+
+    def populate_loops_menu(self) -> None:
+        """Fill the saved-loops menu for the song as it is now.
+
+        Built each time the menu opens, so the Save entry and which loops
+        can be played (a separating song has only part of itself) are
+        always current.
+        """
+        menu = self._practice_rack.loops_menu
+        menu.clear()
+        # clear() leaves submenus alive: drop the last opening's.
+        for old in menu.findChildren(QMenu):
+            old.deleteLater()
+        current = self.saved_index_of_current_loop()
+        if not self._saved_loops:
+            empty = menu.addAction("No saved loops")
+            empty.setEnabled(False)
+        for index, loop in enumerate(self._saved_loops):
+            # "&" would be read as a mnemonic marker.
+            action = menu.addAction(loop.label().replace("&", "&&"))
+            action.setCheckable(True)
+            action.setChecked(index == current)
+            action.setEnabled(self.saved_loop_is_playable(loop))
+            action.triggered.connect(
+                lambda _checked=False, i=index: self.apply_saved_loop(i)
+            )
+        menu.addSeparator()
+        # The key is shown after a tab, not set: setShortcut would register
+        # a second Shift+S beside the window's own and make both ambiguous.
+        save = menu.addAction("Save Loop...\tShift+S")
+        save.setEnabled(self.can_save_loop())
+        if current is not None:
+            name = self._saved_loops[current].name.replace("&", "&&")
+            save.setText(f"Saved as {name}")
+        elif len(self._saved_loops) >= MAX_SAVED_LOOPS:
+            save.setText(f"Save Loop (at most {MAX_SAVED_LOOPS} per song)")
+        save.triggered.connect(lambda _checked=False: self.request_save_loop())
+        if self._saved_loops:
+            # Parented to the menu: a QMenu PySide made from addMenu(title)
+            # was collected with its Python name, actions and all.
+            rename = QMenu("Rename", menu)
+            delete = QMenu("Delete", menu)
+            menu.addMenu(rename)
+            menu.addMenu(delete)
+            for index, loop in enumerate(self._saved_loops):
+                rename.addAction(loop.name.replace("&", "&&")).triggered.connect(
+                    lambda _checked=False, i=index:
+                        self.request_rename_saved_loop(i)
+                )
+                delete.addAction(loop.name.replace("&", "&&")).triggered.connect(
+                    lambda _checked=False, i=index: self.delete_saved_loop(i)
+                )
 
     def restore_sections(
         self, sections: list[tuple[float, float, str]],

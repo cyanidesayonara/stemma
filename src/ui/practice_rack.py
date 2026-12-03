@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QMenu,
     QPushButton,
     QSizePolicy,
     QSlider,
@@ -28,11 +29,13 @@ from src.ui.control_primitives import (
     ROW_BUTTON,
     ROW_ICON_SIZE,
     PitchSpinBox,
+    draw_bookmark,
     draw_power,
     draw_repeat,
     fit_combo_width,
     fit_spinbox_width,
     make_display_combo,
+    make_icon,
     make_toggle_icon,
     show_preset_value,
 )
@@ -239,6 +242,31 @@ class PracticeRack(QWidget):
             self.loop_clear_requested.emit
         )
         loop_row.addWidget(self._loop_clear_button)
+
+        # Saved loops (#299). A square icon button like the count-in
+        # toggles: a text button here widened the Loop card enough to wrap
+        # the practice cards at 1366 px. The menu's contents are built by
+        # the player controls each time it opens.
+        self._loops_menu = QMenu(self)
+        self._loops_button = QPushButton()
+        self._loops_button.setObjectName("icon-btn")
+        fix_button_size(self._loops_button, ROW_BUTTON, ROW_BUTTON)
+        self._loops_button.setIcon(
+            make_icon(draw_bookmark, icon_color, ROW_ICON_SIZE)
+        )
+        self._loops_button.setIconSize(QSize(ROW_ICON_SIZE, ROW_ICON_SIZE))
+        self._loops_button.setToolTip(
+            "Saved loops: save this loop (Shift+S), or go back to one\n"
+            "(Shift+N / Shift+P for the next / previous)"
+        )
+        self._loops_button.setAccessibleName("Saved loops")
+        # The menu arrow Qt draws inside a menu button would not fit the
+        # square button.
+        self._loops_button.setStyleSheet(
+            "QPushButton::menu-indicator { image: none; width: 0px; }"
+        )
+        self._loops_button.setMenu(self._loops_menu)
+        loop_row.addWidget(self._loops_button)
 
         # Loop points are drawn as tags on the waveform markers; the label
         # stays for the facade's text API but is not shown (it widened the
@@ -548,3 +576,15 @@ class PracticeRack(QWidget):
         self._count_in_repeats.setIcon(make_toggle_icon(
             draw_repeat, icon_color, ROW_ICON_SIZE, checked_color=on_accent,
         ))
+        self._loops_button.setIcon(
+            make_icon(draw_bookmark, icon_color, ROW_ICON_SIZE)
+        )
+
+    @property
+    def loops_menu(self) -> QMenu:
+        """The saved-loops menu; its contents are filled when it opens."""
+        return self._loops_menu
+
+    @property
+    def loops_button(self) -> QPushButton:
+        return self._loops_button
