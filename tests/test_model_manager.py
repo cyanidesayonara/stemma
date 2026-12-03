@@ -117,6 +117,14 @@ class TestModelManager:
         assert model_manager.model_label("htdemucs") == "4-stem model"
         assert model_manager.model_label("htdemucs_6s") == "6-stem model"
         assert model_manager.model_label("mdx_inst_hq3") == "2-stem model"
+        assert (
+            model_manager.model_label("scnet_small")
+            == "fast 4-stem model (SCNet Small)"
+        )
+        assert (
+            model_manager.model_label("roformer_vocals")
+            == "best-vocals 2-stem model (Mel-Band RoFormer)"
+        )
 
     def test_discard_removes_graph_and_weights(self, tmp_dir):
         graph = _write(tmp_dir, "htdemucs.onnx", 4)

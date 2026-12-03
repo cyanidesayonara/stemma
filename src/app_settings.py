@@ -124,7 +124,7 @@ _MODEL_DETAILS: dict[str, tuple[str, str, str]] = {
     ),
     "htdemucs": (
         "Vocals, drums, bass, and other.",
-        "One to two minutes for a five-minute song with a graphics card.",
+        "A minute or two for a five-minute song with a graphics card.",
         "HTDemucs",
     ),
     "htdemucs_6s": (

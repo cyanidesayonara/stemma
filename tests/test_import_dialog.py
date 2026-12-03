@@ -428,3 +428,36 @@ class TestModelChoice:
         combo = dialog._model_combo
         combo.setCurrentIndex(combo.findData("roformer_vocals"))
         assert "download" not in dialog._model_hint.text()
+
+    def test_hint_sets_accessible_description_on_model_combo(self, dialog):
+        combo = dialog._model_combo
+        for key in ("scnet_small", "htdemucs", "roformer_vocals"):
+            combo.setCurrentIndex(combo.findData(key))
+            desc = combo.accessibleDescription()
+            assert desc
+            assert desc == dialog._model_hint.text()
+
+    def test_hint_fits_without_clipping_at_large_text(self, qapp, tmp_path):
+        from src.app_settings import SEPARATION_MODELS
+        from src.ui.styles import get_stylesheet, get_text_scale, set_text_scale
+
+        prev_scale = get_text_scale()
+        set_text_scale(1.5)
+        dlg = _form_dialog(tmp_path)
+        try:
+            dlg.setStyleSheet(get_stylesheet("dark"))
+            dlg.show()
+            qapp.processEvents()
+            heights = set()
+            for key, _label in SEPARATION_MODELS:
+                dlg._model_combo.setCurrentIndex(dlg._model_combo.findData(key))
+                qapp.processEvents()
+                assert dlg._model_manager.download_size_mb(key) > 0
+                hint = dlg._model_hint
+                assert hint.heightForWidth(hint.width()) <= hint.height()
+                heights.add(dlg.height())
+            assert len(heights) == 1
+        finally:
+            dlg.close()
+            dlg.deleteLater()
+            set_text_scale(prev_scale)
