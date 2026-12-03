@@ -1175,9 +1175,11 @@ class PlayerControls(QWidget):
             self.save_current_loop(name)
 
     def saved_loop_is_playable(self, loop: SavedLoop) -> bool:
-        """False for a loop past what a separating song has so far."""
+        """False for a loop past what a separating song has so far, or
+        past the song's end (a hand-edited store could hold one)."""
         return (
             self._player.has_stems
+            and loop.b <= self._player.total_seconds
             and (
                 not self._player.is_progressive
                 or loop.b <= self._player.available_seconds
@@ -1196,17 +1198,20 @@ class PlayerControls(QWidget):
         """Loop the next (+1) or previous (-1) saved loop, wrapping round.
 
         From a saved loop, steps from it; otherwise from the playhead, so
-        "next" is the first saved loop that starts after it.
+        "next" is the first saved loop that starts after it. Loops that
+        cannot play yet (past what a separating song has) are stepped over,
+        so the step does not stick on one.
         """
         loops = self._saved_loops
         if not loops:
             return
+        step = 1 if delta > 0 else -1
         current = self.saved_index_of_current_loop()
         if current is not None:
-            index = (current + delta) % len(loops)
+            index = (current + step) % len(loops)
         else:
             position = self._player.current_seconds
-            if delta > 0:
+            if step > 0:
                 later = [i for i, loop in enumerate(loops) if loop.a > position]
                 index = later[0] if later else 0
             else:
@@ -1214,7 +1219,11 @@ class PlayerControls(QWidget):
                     i for i, loop in enumerate(loops) if loop.a < position
                 ]
                 index = earlier[-1] if earlier else len(loops) - 1
-        self.apply_saved_loop(index)
+        for _ in range(len(loops)):
+            if self.saved_loop_is_playable(loops[index]):
+                self.apply_saved_loop(index)
+                return
+            index = (index + step) % len(loops)
 
     def rename_saved_loop(self, index: int, name: str) -> None:
         """Rename saved loop *index*; a blank name changes nothing."""

@@ -2796,6 +2796,11 @@ class MainWindow(QMainWindow):
             self._restoring_practice = True
             try:
                 self._player_controls.restore_loop_state(None, None, False)
+                # The song's own saved loops (none for a new import), never
+                # the list of a song open before.
+                self._player_controls.set_saved_loops(
+                    self._practice_state(song_id).saved_loops
+                )
             finally:
                 self._restoring_practice = False
             self._player.set_recording_song_dir(song.stems_path)

@@ -180,6 +180,17 @@ class TestSavedLoopStorage:
         )
         assert state.saved_loops[0].a == 0.0
 
+    def test_repeated_names_or_regions_keep_the_first(self):
+        raw = json.dumps({"saved_loops": [
+            {"name": "Solo", "a": 1.0, "b": 2.0},
+            {"name": "solo", "a": 5.0, "b": 6.0},
+            {"name": "Other", "a": 1.0, "b": 2.0},
+            {"name": "Riff", "a": 3.0, "b": 4.0},
+        ]})
+        assert PracticeState.from_json(raw).saved_loops == (
+            SavedLoop("Solo", 1.0, 2.0), SavedLoop("Riff", 3.0, 4.0),
+        )
+
     def test_names_are_trimmed(self):
         raw = json.dumps({"saved_loops": [{"name": "  Solo \n", "a": 1, "b": 2}]})
         assert PracticeState.from_json(raw).saved_loops[0].name == "Solo"
@@ -590,6 +601,47 @@ class TestSavedLoopsInWindow:
             if a.isCheckable()
         ]
         assert [a.isEnabled() for a in loops] == [True, False]
+
+    def test_stepping_skips_loops_a_separating_song_lacks(self, window):
+        """Shift+N stuck on a loop not separated yet (#302 review)."""
+        controls, player = window._player_controls, window._player
+        player.start_progressive_stems(("vocals",), SAMPLE_RATE * 10, SAMPLE_RATE)
+        player.append_progressive_chunk(
+            0, SAMPLE_RATE * 5,
+            {"vocals": np.zeros((SAMPLE_RATE * 5, 2), dtype=np.float32)},
+        )
+        controls.set_saved_loops([
+            SavedLoop("Early", 1.0, 2.0),
+            SavedLoop("Late", 6.0, 7.0),
+            SavedLoop("Middle", 3.0, 4.0),
+        ])
+        controls.apply_saved_loop(0)  # Early
+        controls.step_saved_loop(1)
+        assert player.loop_a == 3.0  # Middle; Late is not there yet
+        controls.step_saved_loop(1)
+        assert player.loop_a == 1.0  # wraps past Late
+        controls.step_saved_loop(-1)
+        assert player.loop_a == 3.0
+
+    def test_nothing_playable_leaves_the_loop_alone(self, window):
+        controls, player = window._player_controls, window._player
+        player.start_progressive_stems(("vocals",), SAMPLE_RATE * 10, SAMPLE_RATE)
+        player.append_progressive_chunk(
+            0, SAMPLE_RATE,
+            {"vocals": np.zeros((SAMPLE_RATE, 2), dtype=np.float32)},
+        )
+        controls.set_saved_loops([SavedLoop("Late", 6.0, 7.0)])
+        controls.step_saved_loop(1)
+        assert player.loop_a is None
+
+    def test_a_loop_past_the_songs_end_is_not_playable(self, window):
+        controls = window._player_controls
+        _open(window, window._library.songs[0].id)  # ten seconds
+        beyond = SavedLoop("Beyond", 12.0, 14.0)
+        controls.set_saved_loops([beyond])
+        assert controls.saved_loop_is_playable(beyond) is False
+        controls.apply_saved_loop(0)
+        assert window._player.loop_a is None
 
     def test_shortcuts_are_registered_and_listed(self, window):
         keys = {

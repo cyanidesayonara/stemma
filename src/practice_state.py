@@ -69,10 +69,25 @@ def _saved_loop(item) -> SavedLoop | None:
 
 
 def _saved_loops(value) -> tuple[SavedLoop, ...]:
-    """Parse the stored list, keeping the usable loops, at most the cap."""
+    """Parse the stored list, keeping the usable loops, at most the cap.
+
+    A repeated name or region (only a hand-edited store has one) keeps its
+    first entry, as saving would have refused the rest.
+    """
     if not isinstance(value, list):
         return ()
-    loops = [loop for loop in map(_saved_loop, value) if loop is not None]
+    loops: list[SavedLoop] = []
+    names: set[str] = set()
+    regions: set[tuple[float, float]] = set()
+    for loop in map(_saved_loop, value):
+        if loop is None:
+            continue
+        name = loop.name.casefold()
+        if name in names or (loop.a, loop.b) in regions:
+            continue
+        names.add(name)
+        regions.add((loop.a, loop.b))
+        loops.append(loop)
     return tuple(loops[:MAX_SAVED_LOOPS])
 
 
