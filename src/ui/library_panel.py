@@ -1542,7 +1542,7 @@ class LibraryPanel(QWidget):
         self._play_setlist_btn.setEnabled(in_setlist and bool(songs))
         self._apply_filter(self._search_edit.text())
         if selected_item is not None and not selected_item.isHidden():
-            self._remove_btn.setEnabled(bool(self._library.writable))
+            self._remove_btn.setEnabled(self._removable(selected_item))
         self._sync_marks()
 
     # ------------------------------------------------------------------
@@ -1668,7 +1668,11 @@ class LibraryPanel(QWidget):
             bool(self._library.writable)
             and (
                 count > 0
-                or (current is not None and not current.isHidden())
+                or (
+                    current is not None
+                    and not current.isHidden()
+                    and self._removable(current)
+                )
             )
         )
 
@@ -1778,6 +1782,16 @@ class LibraryPanel(QWidget):
     def is_song_openable_while_separating(self, song_id: str) -> bool:
         """True for the separating song that can be opened already."""
         return song_id in self._openable_while_separating
+
+    def _removable(self, item: QListWidgetItem) -> bool:
+        """True when Remove may act on *item*'s song.
+
+        A separating song can be the current row now (#300), but its files
+        are being written: Remove stays off, as removing it would do nothing.
+        """
+        return bool(self._library.writable) and not self.is_song_separating(
+            item.data(Qt.ItemDataRole.UserRole)
+        )
 
     def _selectable(self, song_id: str) -> bool:
         """True when choosing the row should open its song."""
@@ -1963,7 +1977,7 @@ class LibraryPanel(QWidget):
         previous = self._item_for_song(pressed[0]) if pressed[0] else None
         self._list.set_current_silently(previous)
         self._remove_btn.setEnabled(
-            previous is not None and bool(self._library.writable)
+            previous is not None and self._removable(previous)
         )
 
     def _on_item_changed(
@@ -1985,10 +1999,7 @@ class LibraryPanel(QWidget):
             song_id = current.data(Qt.ItemDataRole.UserRole)
             if song_id and self._selectable(song_id):
                 self.song_selected.emit(song_id)
-                self._remove_btn.setEnabled(
-                    bool(self._library.writable)
-                    and not self.is_song_separating(song_id)
-                )
+                self._remove_btn.setEnabled(self._removable(current))
         else:
             self._remove_btn.setEnabled(
                 bool(self._marked) and bool(self._library.writable)

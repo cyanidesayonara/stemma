@@ -2770,6 +2770,10 @@ class MainWindow(QMainWindow):
         sample_rate: int,
     ) -> None:
         """A separation starts streaming: keep its stems from now on."""
+        # The previous job's last slices (HTDemucs' filtered resend) go in
+        # first: releasing its buffer would drop them, and leave a song open
+        # from it unfiltered and locked as separating (#303 review).
+        self._flush_progressive_backlog()
         self._release_separation_buffer()
         self._separation_buffer = SeparationBuffer(
             song_id, stem_names, total_frames, sample_rate,
@@ -2796,15 +2800,23 @@ class MainWindow(QMainWindow):
             )
             return
         self._write_separated_chunk(buffer, start_frame, end_frame, stems_chunk)
+        self._maybe_take_over(buffer)
+
+    def _maybe_take_over(self, buffer: SeparationBuffer) -> None:
+        """Open the separating song in the empty player that shows it.
+
+        As soon as there is something to play, once: after the user closes
+        it, it stays closed. Checked after every written chunk, queued ones
+        included, so a first chunk too large to write at once still opens it.
+        """
         if (
-            song_id == self._watched_separation
+            buffer.song_id == self._watched_separation
             and not buffer.opened
+            and buffer.available_frames > 0
             and self._current_song_id is None
             and self._loading_song_id is None
         ):
-            # The empty player shows this separation: open the song as soon
-            # as there is something to play, once.
-            self._open_separating_song(song_id)
+            self._open_separating_song(buffer.song_id, from_library=False)
 
     def _write_separated_chunk(
         self,
@@ -2821,12 +2833,15 @@ class MainWindow(QMainWindow):
             self._player.extend_progressive(available)
             self._player_controls.refresh_progressive_peaks()
 
-    def _open_separating_song(self, song_id: str) -> None:
+    def _open_separating_song(
+        self, song_id: str, *, from_library: bool = True,
+    ) -> None:
         """Open the song being separated and play what is there so far.
 
-        From the empty player (it shows the separation) or from the library
-        while another song is open (#300). The player takes the buffer's
-        arrays as they are; the separation keeps writing into them.
+        From the library, while another song may be open (#300), or by the
+        empty player that shows the separation (*from_library* False). The
+        player takes the buffer's arrays as they are; the separation keeps
+        writing into them.
         """
         buffer = self._separation_buffer
         song = self._library.get_song(song_id)
@@ -2839,6 +2854,18 @@ class MainWindow(QMainWindow):
             self._save_session()
         self._pending_autoplay_song_id = None
         self._session_restore_song_id = None
+        queue = self.__dict__.get("_play_queue")
+        if (
+            from_library
+            and queue is not None
+            and not self._navigating_from_queue
+        ):
+            # As opening any song from the library does: Previous goes back
+            # to the song left, and a setlist does not resume after this one.
+            queue.record_history(self._current_song_id)
+            if queue.is_setlist_active:
+                queue.clear_setlist()
+            self._refresh_queue_ui()
         self._suppress_recording_reload = True
         try:
             self._player.stop()
@@ -2847,6 +2874,11 @@ class MainWindow(QMainWindow):
         finally:
             self._suppress_recording_reload = False
         self._loading_song_id = None
+        # The song left behind is closed first, as a load closes it: its key,
+        # tempo, chords, and saved loops must not show on this one. With no
+        # current song, nothing clearing does is stored over its state.
+        self._current_song_id = None
+        self._player_controls.clear_song()
         self._player.adopt_progressive_stems(
             buffer.stems, buffer.sample_rate, buffer.available_frames,
         )
@@ -2900,23 +2932,44 @@ class MainWindow(QMainWindow):
         """Write one queued slice; complete the separation after the last."""
         if not self._progressive_backlog:
             return
+        self._write_queued_slice()
+        if self._progressive_backlog:
+            self._progressive_apply_timer.start()
+            return
+        self._complete_pending_finish()
+
+    def _write_queued_slice(self) -> None:
+        """Write the oldest queued slice to its song's buffer, if it has one."""
         song_id, start, end, chunk = self._progressive_backlog.popleft()
         buffer = self._separation_buffer
         if buffer is not None and buffer.song_id == song_id:
             self._write_separated_chunk(buffer, start, end, chunk)
-        if self._progressive_backlog:
-            self._progressive_apply_timer.start()
-            return
+            self._maybe_take_over(buffer)
+
+    def _complete_pending_finish(self) -> None:
         pending = self._progressive_finish_pending
         if pending is not None:
             self._progressive_finish_pending = None
             self._complete_separation_buffer(pending)
 
-    def _drop_progressive_backlog(self) -> None:
-        """Forget queued slices: their separation failed or was cancelled."""
+    def _flush_progressive_backlog(self) -> None:
+        """Write every queued slice now, and finish a job waiting on them."""
         self._progressive_apply_timer.stop()
-        self._progressive_backlog.clear()
-        self._progressive_finish_pending = None
+        while self._progressive_backlog:
+            self._write_queued_slice()
+        self._complete_pending_finish()
+
+    def _drop_progressive_backlog(self, song_id: str) -> None:
+        """Forget *song_id*'s queued slices: its separation failed or was
+        cancelled. Another song's slices, and its pending finish, stay."""
+        self._progressive_backlog = deque(
+            entry for entry in self._progressive_backlog
+            if entry[0] != song_id
+        )
+        if self._progressive_finish_pending == song_id:
+            self._progressive_finish_pending = None
+        if not self._progressive_backlog:
+            self._progressive_apply_timer.stop()
 
     def _release_separation_buffer(self) -> None:
         """Free the buffer; a song open from it keeps the arrays it has."""
@@ -2987,7 +3040,7 @@ class MainWindow(QMainWindow):
         self._library_panel.clear_song_separating(song_id)
         buffer = self._separation_buffer
         if buffer is not None and buffer.song_id == song_id:
-            self._drop_progressive_backlog()
+            self._drop_progressive_backlog(song_id)
             self._release_separation_buffer()
         if song_id == self._progressive_song_id:
             self._progressive_song_id = None

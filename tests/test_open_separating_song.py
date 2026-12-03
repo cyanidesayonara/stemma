@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, PropertyMock, patch
 
 import numpy as np
 import pytest
@@ -273,3 +273,107 @@ class TestOpenWhileSeparating:
         with patch.object(main_window_module, "StemLoadWorker") as load:
             window._on_song_selected(song.id)
         load.assert_called_once()
+
+
+class TestReviewFindings:
+    """Findings of the #303 review."""
+
+    def test_the_left_songs_key_and_tempo_do_not_show(self, window):
+        _open_finished_song(window)
+        controls = window._player_controls
+        controls._detected_key_raw = "A minor"
+        controls._key_label.setText("Key: A minor")
+        controls._beat_sync_btn.setEnabled(True)
+        song = _start_separation(window)
+        window._on_separation_progressive_chunk(song.id, 0, SR, _chunk(SR, 0.5))
+
+        window._on_song_selected(song.id)
+
+        assert controls._detected_key_raw == ""
+        assert "A minor" not in controls._key_label.text()
+        assert controls._beat_sync_btn.isEnabled() is False
+
+    def test_a_new_job_writes_the_last_ones_queued_slices_first(self, window):
+        slice_frames = main_window_module.PROGRESSIVE_SLICE_FRAMES
+        total = 2 * slice_frames
+        first = _start_separation(window, total=total)
+        window._on_separation_progressive_chunk(first.id, 0, SR, _chunk(SR, 0.1))
+        assert window._progressive_song_id == first.id  # empty player took it
+        window._on_separation_progressive_chunk(
+            first.id, 0, total, _chunk(total, 0.9),
+        )  # the filtered resend, queued
+        window._on_separation_finished(first.id, "htdemucs")
+        assert window._progressive_backlog
+
+        second = _start_separation(window)  # ready before the backlog drained
+
+        np.testing.assert_allclose(window._player.stems["vocals"], 0.9)
+        assert window._player.is_progressive is False
+        assert window._separation_buffer.song_id == second.id
+        assert not window._progressive_backlog
+
+    def test_a_failing_job_keeps_another_songs_pending_finish(self, window):
+        song = _start_separation(window)
+        # Starting it flushed any earlier backlog; queue another song's
+        # slices beside its own, as a race could leave them.
+        window._progressive_backlog.append(("other", 0, 10, {}))
+        window._progressive_finish_pending = "other"
+        window._progressive_backlog.append((song.id, 0, 10, {}))
+        box = main_window_module.QMessageBox
+        with (
+            patch.object(box, "warning"),
+            patch.object(box, "information"),
+            patch.object(box, "critical"),
+        ):
+            window._on_separation_failed(song.id, "Separation cancelled.")
+        assert [entry[0] for entry in window._progressive_backlog] == ["other"]
+        assert window._progressive_finish_pending == "other"
+
+    def test_remove_stays_off_for_the_separating_row(self, window):
+        panel = window._library_panel
+        song = _start_separation(window)
+        window._on_separation_progressive_chunk(song.id, 0, SR, _chunk(SR, 0.5))
+        window._on_song_selected(song.id)
+        panel.select_song(song.id)
+        panel.refresh()
+        assert panel._list.currentItem() is panel._item_for_song(song.id)
+        assert panel._remove_btn.isEnabled() is False
+
+    def test_a_first_chunk_too_large_to_write_at_once_still_opens_it(
+        self, window,
+    ):
+        big = main_window_module.PROGRESSIVE_SLICE_FRAMES + SR
+        song = _start_separation(window, total=big * 2)
+        window._on_separation_progressive_chunk(song.id, 0, big, _chunk(big, 0.5))
+        assert window._current_song_id is None  # queued, not yet written
+        while window._progressive_backlog:
+            window._apply_progressive_backlog()
+        assert window._progressive_song_id == song.id
+        assert window._player.available_frames == big
+
+    def test_opening_from_the_library_does_the_queue_bookkeeping(self, window):
+        practised = _open_finished_song(window)
+        song = _start_separation(window)
+        window._on_separation_progressive_chunk(song.id, 0, SR, _chunk(SR, 0.5))
+        queue = window._play_queue
+        with (
+            patch.object(
+                type(queue), "is_setlist_active",
+                new_callable=PropertyMock, return_value=True,
+            ),
+            patch.object(queue, "record_history") as record,
+            patch.object(queue, "clear_setlist") as clear,
+        ):
+            window._on_song_selected(song.id)
+        record.assert_called_once_with(practised.id)
+        clear.assert_called_once()
+
+    def test_the_empty_players_takeover_leaves_the_queue_alone(self, window):
+        song = _start_separation(window)
+        queue = window._play_queue
+        with patch.object(queue, "record_history") as record:
+            window._on_separation_progressive_chunk(
+                song.id, 0, SR, _chunk(SR, 0.5),
+            )
+        assert window._progressive_song_id == song.id
+        record.assert_not_called()
