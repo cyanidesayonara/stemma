@@ -34,6 +34,7 @@ from src.app_settings import (
     SEPARATION_MODELS,
     open_settings,
     read_default_import_model,
+    separation_model_hint,
 )
 from src.audio_io import audio_duration
 from src.crash_log import logger
@@ -235,6 +236,8 @@ class ImportDialog(QDialog):
         self._model_combo.setCurrentIndex(max(0, self._model_combo.findData(
             read_default_import_model(open_settings()),
         )))
+        # Index 0 being the default would not emit a change.
+        self._update_model_hint()
 
         if file_path or file_paths:
             self._select_files(file_paths or [file_path])
@@ -336,6 +339,15 @@ class ImportDialog(QDialog):
             self._model_combo.addItem(label, model_key)
         self._model_combo.setToolTip(SEPARATION_MODEL_TOOLTIP)
         form.addRow("&Model:", self._model_combo)
+        # What the chosen model gives and costs (#301).
+        self._model_hint = QLabel("")
+        self._model_hint.setObjectName("subtle-label")
+        self._model_hint.setWordWrap(True)
+        self._model_hint.setAlignment(
+            Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft
+        )
+        form.addRow("", self._model_hint)
+        self._model_combo.currentIndexChanged.connect(self._update_model_hint)
 
         # -- Progress --
         self._progress_bar = QProgressBar()
@@ -704,6 +716,30 @@ class ImportDialog(QDialog):
             return self._model_manager.roformer_model_path(model_key)
         return self._model_manager.model_path(
             is_6_stem=model_key == "htdemucs_6s"
+        )
+
+    def _update_model_hint(self, _index: int = 0) -> None:
+        """Say what the chosen model gives, how fast, and any download."""
+        model_key = self._model_combo.currentData()
+        if not model_key:
+            self._model_hint.setText("")
+            return
+        try:
+            download_mb = self._model_manager.download_size_mb(model_key)
+        except (OSError, KeyError, AttributeError, TypeError):
+            # A size that cannot be read must not keep the dialog from
+            # opening; the hint just leaves the download out.
+            download_mb = 0
+        if not isinstance(download_mb, int):
+            download_mb = 0
+        self._model_hint.setText(separation_model_hint(model_key, download_mb))
+        # Room for the longest hint at 1.5x text (three lines), kept for
+        # every model: a wrapped label in a form row was cut off, and the
+        # dialog changed height as the choice changed. Measured once the
+        # stylesheet's font is applied.
+        self._model_hint.ensurePolished()
+        self._model_hint.setMinimumHeight(
+            3 * self._model_hint.fontMetrics().lineSpacing() + 2
         )
 
     def _model_downloaded_for(self, model_key: str) -> bool:

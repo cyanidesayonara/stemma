@@ -302,8 +302,12 @@ class ModelDownloader(QThread):
 
 
 def _mb(num_bytes: int) -> int:
-    """Whole megabytes (MiB), rounded, for progress and consent text."""
-    return int(round(num_bytes / (1024 * 1024)))
+    """Whole megabytes, rounded, for progress, consent, and hint text.
+
+    Decimal (10^6 bytes), as the website and the Store listing give them:
+    RoFormer was "443 MB" here and "464 MB" there (#296 review, #301).
+    """
+    return int(round(num_bytes / 1_000_000))
 
 
 def _is_complete(path: str, expected_size: int) -> bool:

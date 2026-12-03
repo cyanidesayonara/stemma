@@ -199,7 +199,7 @@ def test_scnet_model_registration_and_queue_dispatch(tmp_path):
     )
     assert mgr.scnet_model_path("scnet_small") == expected_path
     assert mgr.is_scnet_model_downloaded("scnet_small") is False
-    assert mgr.download_size_mb("scnet_small") == 22
+    assert mgr.download_size_mb("scnet_small") == 23
 
     downloader = mgr.download_scnet_model("scnet_small")
     plan = downloader._plan()

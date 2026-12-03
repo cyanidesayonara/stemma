@@ -99,10 +99,10 @@ class TestModelManager:
 
     def test_download_size_counts_only_missing_files(self, tmp_dir):
         manager = ModelManager(data_dir=tmp_dir)
-        assert manager.download_size_mb("htdemucs") == 172
-        assert manager.download_size_mb("htdemucs_6s") == 114
-        assert manager.download_size_mb("mdx_inst_hq3") == 64
-        assert manager.download_size_mb("beat_this") == 79
+        assert manager.download_size_mb("htdemucs") == 180
+        assert manager.download_size_mb("htdemucs_6s") == 120
+        assert manager.download_size_mb("mdx_inst_hq3") == 67
+        assert manager.download_size_mb("beat_this") == 83
 
     def test_download_size_zero_when_cached(self, tmp_dir, tiny_sizes):
         manager = ModelManager(data_dir=tmp_dir)
