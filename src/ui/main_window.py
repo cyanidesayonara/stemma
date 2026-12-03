@@ -84,6 +84,7 @@ from src.player import (
     StemLoadWorker,
 )
 from src.practice_state import PracticeState
+from src.progressive_buffer import SeparationBuffer
 from src.qt_signal_utils import safe_disconnect
 from src.separation_state import is_interrupted_import
 from src.song_sections import parse_sections
@@ -233,12 +234,19 @@ class MainWindow(QMainWindow):
         self._current_song_id: str | None = None
         # The import whose separation the empty player is showing.
         self._watched_separation: str | None = None
+        # The song open while it separates (its player stems are the
+        # buffer's arrays), or None.
         self._progressive_song_id: str | None = None
-        self._progressive_meta: tuple[tuple[str, ...], int, int] | None = None
+        # The stems of the song being separated, filled from its first
+        # chunk whether or not it is open, so it can be opened at any point
+        # of its separation (#300).
+        self._separation_buffer: SeparationBuffer | None = None
         # Large progressive chunks (HTDemucs resends the whole filtered song
         # at the end) are applied in slices across event-loop turns, so the
         # window does not freeze for the second or more one copy would take.
-        self._progressive_backlog: deque[tuple[int, int, dict]] = deque()
+        self._progressive_backlog: deque[
+            tuple[str, int, int, dict]
+        ] = deque()
         # A finished separation whose backlog is still being applied.
         self._progressive_finish_pending: str | None = None
         self._progressive_apply_timer = QTimer(self)
@@ -1742,6 +1750,11 @@ class MainWindow(QMainWindow):
         song = self._library.get_song(song_id)
         if song is None:
             return
+        buffer = self._separation_buffer
+        if buffer is not None and buffer.song_id == song_id:
+            # Still separating: play what is there so far (#300).
+            self._open_separating_song(song_id)
+            return
 
         stem_names = ALL_STEM_NAMES
         stem_paths = {}
@@ -1791,9 +1804,9 @@ class MainWindow(QMainWindow):
             self._suppress_recording_reload = False
         self._current_song_id = None
         self._loading_song_id = song_id
-        self._drop_progressive_backlog()
+        # A separating song that was open keeps filling its buffer, so it
+        # can be opened again.
         self._progressive_song_id = None
-        self._progressive_meta = None
         # The load owns the empty player now; a separation that finishes
         # meanwhile stays in the library.
         self._watch_separation(None)
@@ -2614,9 +2627,9 @@ class MainWindow(QMainWindow):
             self._suppress_recording_reload = False
         self._player.set_recording_song_dir(None)
         self._player_controls.clear_song()
-        self._drop_progressive_backlog()
+        # The buffer keeps filling; the song can be opened again from the
+        # library, and the empty player does not take it over by itself.
         self._progressive_song_id = None
-        self._progressive_meta = None
         self._watch_separation(self._separation_queue.active_song_id)
         self._library_panel.set_playing_song(None)
         self._library_panel.clear_selection()
@@ -2756,8 +2769,12 @@ class MainWindow(QMainWindow):
         total_frames: int,
         sample_rate: int,
     ) -> None:
-        if song_id == self._watched_separation:
-            self._progressive_meta = (stem_names, total_frames, sample_rate)
+        """A separation starts streaming: keep its stems from now on."""
+        self._release_separation_buffer()
+        self._separation_buffer = SeparationBuffer(
+            song_id, stem_names, total_frames, sample_rate,
+        )
+        self._library_panel.set_song_openable(song_id, True)
 
     def _on_separation_progressive_chunk(
         self,
@@ -2766,101 +2783,160 @@ class MainWindow(QMainWindow):
         end_frame: int,
         stems_chunk: dict,
     ) -> None:
+        buffer = self._separation_buffer
+        if buffer is None or buffer.song_id != song_id:
+            return
+        if (
+            self._progressive_backlog
+            or end_frame - start_frame > PROGRESSIVE_SLICE_FRAMES
+        ):
+            # Behind a backlog too, so chunks are written in order.
+            self._queue_progressive_chunk(
+                song_id, start_frame, end_frame, stems_chunk,
+            )
+            return
+        self._write_separated_chunk(buffer, start_frame, end_frame, stems_chunk)
         if (
             song_id == self._watched_separation
-            and self._progressive_song_id != song_id
-            and self._progressive_meta is not None
+            and not buffer.opened
             and self._current_song_id is None
             and self._loading_song_id is None
         ):
-            song = self._library.get_song(song_id)
-            if song is None:
-                return
-            self._player.start_progressive_stems(*self._progressive_meta)
-            self._player.append_progressive_chunk(
-                start_frame, end_frame, stems_chunk,
-            )
-            self._progressive_song_id = song_id
-            self._current_song_id = song_id
-            self._watched_separation = None
-            self._player_controls.hide_separation()
-            self._library_panel.set_playing_song(song_id)
-            self._player_controls.set_stem_names(
-                list(self._progressive_meta[0]),
-            )
-            self._player_controls.sync_separation_state()
-            # The loop button and markers of the song closed before must not
-            # carry over. Reset rather than restore: loop points clamp to the
-            # separated part, so a stored loop would collapse onto its edge.
-            self._loop_held_off = False
-            self._restoring_practice = True
-            try:
-                self._player_controls.restore_loop_state(None, None, False)
-                # The song's own saved loops (none for a new import), never
-                # the list of a song open before.
-                self._player_controls.set_saved_loops(
-                    self._practice_state(song_id).saved_loops
-                )
-            finally:
-                self._restoring_practice = False
-            self._player.set_recording_song_dir(song.stems_path)
-            self.setWindowTitle(
-                f"{song.artist} \u2014 {song.title} (Separating...) \u2014 stemma",
-            )
-        elif song_id == self._progressive_song_id:
-            if (
-                self._progressive_backlog
-                or end_frame - start_frame > PROGRESSIVE_SLICE_FRAMES
-            ):
-                # Behind a backlog too, so chunks are applied in order.
-                self._queue_progressive_chunk(
-                    start_frame, end_frame, stems_chunk,
-                )
-                return
-            self._player.append_progressive_chunk(
-                start_frame, end_frame, stems_chunk,
-            )
+            # The empty player shows this separation: open the song as soon
+            # as there is something to play, once.
+            self._open_separating_song(song_id)
+
+    def _write_separated_chunk(
+        self,
+        buffer: SeparationBuffer,
+        start_frame: int,
+        end_frame: int,
+        stems_chunk: dict,
+    ) -> None:
+        """Write a chunk to the buffer, and to the player if it is open."""
+        available = buffer.write(start_frame, end_frame, stems_chunk)
+        if buffer.song_id == self._progressive_song_id:
+            # The player's stems are the buffer's arrays: only the
+            # separated edge moves.
+            self._player.extend_progressive(available)
             self._player_controls.refresh_progressive_peaks()
 
+    def _open_separating_song(self, song_id: str) -> None:
+        """Open the song being separated and play what is there so far.
+
+        From the empty player (it shows the separation) or from the library
+        while another song is open (#300). The player takes the buffer's
+        arrays as they are; the separation keeps writing into them.
+        """
+        buffer = self._separation_buffer
+        song = self._library.get_song(song_id)
+        if buffer is None or buffer.song_id != song_id or song is None:
+            return
+        if self._progressive_song_id == song_id:
+            return  # Already open.
+        if self._current_song_id is not None:
+            self._player_controls.flush_pending_changes()
+            self._save_session()
+        self._pending_autoplay_song_id = None
+        self._session_restore_song_id = None
+        self._suppress_recording_reload = True
+        try:
+            self._player.stop()
+            self._invalidate_stem_load()
+            self._player.unload()
+        finally:
+            self._suppress_recording_reload = False
+        self._loading_song_id = None
+        self._player.adopt_progressive_stems(
+            buffer.stems, buffer.sample_rate, buffer.available_frames,
+        )
+        buffer.opened = True
+        self._progressive_song_id = song_id
+        self._current_song_id = song_id
+        self._watched_separation = None
+        self._player_controls.hide_separation()
+        self._library_panel.set_playing_song(song_id)
+        self._player_controls.set_stem_names(list(buffer.stem_names))
+        self._player_controls.sync_separation_state()
+        # The loop button and markers of the song closed before must not
+        # carry over. Reset rather than restore: loop points clamp to the
+        # separated part, so a stored loop would collapse onto its edge.
+        self._loop_held_off = False
+        self._restoring_practice = True
+        try:
+            self._player_controls.restore_loop_state(None, None, False)
+            # The song's own saved loops (none for a new import), never the
+            # list of the song open before (#299).
+            self._player_controls.set_saved_loops(
+                self._practice_state(song_id).saved_loops
+            )
+        finally:
+            self._restoring_practice = False
+        self._player.set_recording_song_dir(song.stems_path)
+        self.setWindowTitle(
+            f"{song.artist} \u2014 {song.title} (Separating...) \u2014 stemma",
+        )
+
     def _queue_progressive_chunk(
-        self, start_frame: int, end_frame: int, stems_chunk: dict,
+        self,
+        song_id: str,
+        start_frame: int,
+        end_frame: int,
+        stems_chunk: dict,
     ) -> None:
-        """Split a chunk into slices applied one per event-loop turn."""
+        """Split a chunk into slices written one per event-loop turn."""
         step = PROGRESSIVE_SLICE_FRAMES
         for start in range(start_frame, end_frame, step):
             end = min(end_frame, start + step)
             lo, hi = start - start_frame, end - start_frame
-            self._progressive_backlog.append(
-                (start, end, {n: a[lo:hi] for n, a in stems_chunk.items()})
-            )
+            self._progressive_backlog.append((
+                song_id, start, end,
+                {n: a[lo:hi] for n, a in stems_chunk.items()},
+            ))
         if not self._progressive_apply_timer.isActive():
             self._progressive_apply_timer.start()
 
     def _apply_progressive_backlog(self) -> None:
-        """Apply one queued slice; finish the separation after the last."""
+        """Write one queued slice; complete the separation after the last."""
         if not self._progressive_backlog:
             return
-        start, end, chunk = self._progressive_backlog.popleft()
-        self._player.append_progressive_chunk(start, end, chunk)
+        song_id, start, end, chunk = self._progressive_backlog.popleft()
+        buffer = self._separation_buffer
+        if buffer is not None and buffer.song_id == song_id:
+            self._write_separated_chunk(buffer, start, end, chunk)
         if self._progressive_backlog:
             self._progressive_apply_timer.start()
             return
-        self._player_controls.refresh_progressive_peaks()
-        song_id = self._progressive_finish_pending
-        if song_id is not None:
+        pending = self._progressive_finish_pending
+        if pending is not None:
             self._progressive_finish_pending = None
-            self._finish_progressive_song(song_id)
+            self._complete_separation_buffer(pending)
 
     def _drop_progressive_backlog(self) -> None:
-        """Forget queued slices, when the separating song stops being shown."""
+        """Forget queued slices: their separation failed or was cancelled."""
         self._progressive_apply_timer.stop()
         self._progressive_backlog.clear()
         self._progressive_finish_pending = None
 
+    def _release_separation_buffer(self) -> None:
+        """Free the buffer; a song open from it keeps the arrays it has."""
+        buffer = self._separation_buffer
+        if buffer is None:
+            return
+        self._separation_buffer = None
+        self._library_panel.set_song_openable(buffer.song_id, False)
+
+    def _complete_separation_buffer(self, song_id: str) -> None:
+        """Every chunk of a finished separation is written: unlock it."""
+        if song_id == self._progressive_song_id:
+            self._finish_progressive_song(song_id)
+        buffer = self._separation_buffer
+        if buffer is not None and buffer.song_id == song_id:
+            self._release_separation_buffer()
+
     def _finish_progressive_song(self, song_id: str) -> None:
         """The separation of the song being played finished: unlock it."""
         self._progressive_song_id = None
-        self._progressive_meta = None
         self._player.finish_progressive_stems()
         self._player_controls.refresh_peaks()
         song = self._library.get_song(song_id)
@@ -2884,13 +2960,18 @@ class MainWindow(QMainWindow):
             pass  # Row removed while the job was finishing.
         self._library_panel.clear_song_separating(song_id)
         self._library_panel.refresh()
-        if song_id == self._progressive_song_id:
+        was_open = song_id == self._progressive_song_id
+        buffer = self._separation_buffer
+        if buffer is not None and buffer.song_id == song_id:
             if self._progressive_backlog:
-                # The filtered stems are still being applied; unlock the
+                # The filtered stems are still being written; unlock the
                 # song once they all are.
                 self._progressive_finish_pending = song_id
             else:
-                self._finish_progressive_song(song_id)
+                self._complete_separation_buffer(song_id)
+        elif was_open:
+            self._finish_progressive_song(song_id)
+        if was_open:
             return
         if song_id == self._watched_separation:
             self._watched_separation = None
@@ -2904,10 +2985,12 @@ class MainWindow(QMainWindow):
     def _on_separation_failed(self, song_id: str, message: str) -> None:
         """Job failed or was cancelled: roll the library row back."""
         self._library_panel.clear_song_separating(song_id)
-        if song_id == self._progressive_song_id:
+        buffer = self._separation_buffer
+        if buffer is not None and buffer.song_id == song_id:
             self._drop_progressive_backlog()
+            self._release_separation_buffer()
+        if song_id == self._progressive_song_id:
             self._progressive_song_id = None
-            self._progressive_meta = None
             self._player.stop()
             self._player.unload()
             self._current_song_id = None

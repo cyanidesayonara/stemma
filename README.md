@@ -39,9 +39,15 @@ Website, with a playable mixer demo: https://cyanidesayonara.github.io/stemma/
   CPU fallback and a clear report of which ran.
 - MDX-Net two-stem separation (vocals + other) on the GPU via
   DirectML, with automatic CPU fallback and a clear report of which ran.
+- SCNet Small, a fast four-stem model, and Mel-Band RoFormer, an optional
+  larger two-stem model for the cleanest vocals, on DirectML as well.
 - Imports run in the background, one after another, with progress in the
   library. Import from a file, by drag and drop, or from a YouTube URL;
   choose or drop several files to import them all at once.
+- Play a song while it is still separating: the empty player opens it as
+  soon as its first part is ready, and the song being separated can be
+  opened from the library at any time, even while another song plays.
+  The waveform shows how far separation has got.
 - Post-processing (Wiener filtering and soft gating) to reduce bleed
   between stems.
 - ONNX Runtime inference, no PyTorch. Models download on first use and are

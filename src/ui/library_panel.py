@@ -755,6 +755,8 @@ class LibraryPanel(QWidget):
         # background. Rows in this state are unselectable (their stems
         # are half-written) and offer only "Cancel separation".
         self._separating: dict[str, str] = {}
+        # The separating song that can be opened already (#300).
+        self._openable_while_separating: set[str] = set()
 
         self._setup_ui()
         self.refresh()
@@ -1749,6 +1751,7 @@ class LibraryPanel(QWidget):
     def clear_song_separating(self, song_id: str) -> None:
         """Return *song_id*'s row to the normal, selectable state."""
         self._separating.pop(song_id, None)
+        self._openable_while_separating.discard(song_id)
         item = self._item_for_song(song_id)
         if item is not None:
             self._apply_separating_state(item, song_id)
@@ -1756,6 +1759,32 @@ class LibraryPanel(QWidget):
     def is_song_separating(self, song_id: str) -> bool:
         """True while *song_id* is separating in the background."""
         return song_id in self._separating
+
+    def set_song_openable(self, song_id: str, openable: bool) -> None:
+        """Let the song being separated be opened before it finishes (#300).
+
+        Only the song whose separation is running has anything to play;
+        songs still queued stay locked. It still cannot be marked or
+        removed: its files are being written.
+        """
+        if openable:
+            self._openable_while_separating.add(song_id)
+        else:
+            self._openable_while_separating.discard(song_id)
+        item = self._item_for_song(song_id)
+        if item is not None:
+            self._apply_separating_state(item, song_id)
+
+    def is_song_openable_while_separating(self, song_id: str) -> bool:
+        """True for the separating song that can be opened already."""
+        return song_id in self._openable_while_separating
+
+    def _selectable(self, song_id: str) -> bool:
+        """True when choosing the row should open its song."""
+        return (
+            not self.is_song_separating(song_id)
+            or self.is_song_openable_while_separating(song_id)
+        )
 
     # ------------------------------------------------------------------
     # Practice state
@@ -1817,15 +1846,17 @@ class LibraryPanel(QWidget):
 
         Separating rows are made unselectable at the Qt level: their
         stems are half-written, so loading (or removing) them must be
-        impossible until the job ends.
+        impossible until the job ends. The one whose separation is running
+        is the exception for opening (#300): the main window plays it from
+        the stems separated so far, not from its files.
         """
         text = self._separating.get(song_id)
         item.setData(_PROGRESS_ROLE, text or None)
         flags = item.flags()
-        if text:
-            item.setFlags(flags & ~Qt.ItemFlag.ItemIsSelectable)
-        else:
+        if self._selectable(song_id):
             item.setFlags(flags | Qt.ItemFlag.ItemIsSelectable)
+        else:
+            item.setFlags(flags & ~Qt.ItemFlag.ItemIsSelectable)
 
     def song_count(self) -> int:
         """Return the number of songs in the library."""
@@ -1952,9 +1983,12 @@ class LibraryPanel(QWidget):
             )
         if current is not None:
             song_id = current.data(Qt.ItemDataRole.UserRole)
-            if song_id and not self.is_song_separating(song_id):
+            if song_id and self._selectable(song_id):
                 self.song_selected.emit(song_id)
-                self._remove_btn.setEnabled(bool(self._library.writable))
+                self._remove_btn.setEnabled(
+                    bool(self._library.writable)
+                    and not self.is_song_separating(song_id)
+                )
         else:
             self._remove_btn.setEnabled(
                 bool(self._marked) and bool(self._library.writable)
@@ -1967,9 +2001,13 @@ class LibraryPanel(QWidget):
             return
         song_id = item.data(Qt.ItemDataRole.UserRole)
         if song_id and self.is_song_separating(song_id):
-            # The only sensible action on a half-separated song is to
-            # abort the job (the main window rolls the row back).
+            # Open it if its separation is running (#300), or abort the job
+            # (the main window rolls the row back).
             menu = QMenu(self)
+            if self.is_song_openable_while_separating(song_id):
+                menu.addAction("Open").triggered.connect(
+                    lambda: self.song_selected.emit(song_id)
+                )
             menu.addAction("Cancel separation").triggered.connect(
                 lambda: self.cancel_separation_requested.emit(song_id)
             )
