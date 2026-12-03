@@ -1,4 +1,5 @@
-"""Per-song practice state: the loop region, speed, and pitch last used.
+"""Per-song practice state: the loop region, speed, and pitch last used,
+and the loops saved for the song.
 
 Kept in the settings store next to the per-song detection results rather
 than in ``library.json``: it changes on every loop or speed adjustment, and
@@ -12,6 +13,14 @@ import json
 import math
 
 from src.player import PITCH_MAX_SEMITONES, PITCH_MIN_SEMITONES, SPEED_PRESETS
+
+# A song keeps at most this many saved loops (#299): enough for every hard
+# spot in a long song, few enough for one menu.
+MAX_SAVED_LOOPS = 20
+MAX_LOOP_NAME_LENGTH = 40
+# A loop within this of a section's bounds is that section: loop points come
+# back from the player in whole frames.
+_SECTION_TOLERANCE_S = 0.01
 
 
 def _loop_point(value) -> float | None:
@@ -32,6 +41,87 @@ def _clock(seconds: float) -> str:
 
 
 @dataclass(frozen=True)
+class SavedLoop:
+    """A named A-B region the player wants to come back to."""
+
+    name: str
+    a: float
+    b: float
+
+    def label(self) -> str:
+        """Menu text: the name and its times, "Solo (1:40-2:12)"."""
+        return f"{self.name} ({_clock(self.a)}-{_clock(self.b)})"
+
+
+def _saved_loop(item) -> SavedLoop | None:
+    """Parse one stored loop, or None when it cannot be used."""
+    if not isinstance(item, dict):
+        return None
+    name = item.get("name")
+    if not isinstance(name, str):
+        return None
+    name = name.strip()[:MAX_LOOP_NAME_LENGTH].strip()
+    a = _loop_point(item.get("a"))
+    b = _loop_point(item.get("b"))
+    if not name or a is None or b is None or b <= a:
+        return None
+    return SavedLoop(name, a, b)
+
+
+def _saved_loops(value) -> tuple[SavedLoop, ...]:
+    """Parse the stored list, keeping the usable loops, at most the cap.
+
+    A repeated name or region (only a hand-edited store has one) keeps its
+    first entry, as saving would have refused the rest.
+    """
+    if not isinstance(value, list):
+        return ()
+    loops: list[SavedLoop] = []
+    names: set[str] = set()
+    regions: set[tuple[float, float]] = set()
+    for loop in map(_saved_loop, value):
+        if loop is None:
+            continue
+        name = loop.name.casefold()
+        if name in names or (loop.a, loop.b) in regions:
+            continue
+        names.add(name)
+        regions.add((loop.a, loop.b))
+        loops.append(loop)
+    return tuple(loops[:MAX_SAVED_LOOPS])
+
+
+def unique_loop_name(name: str, taken) -> str:
+    """*name*, numbered ("Solo 2") if a saved loop already has it.
+
+    Names compare without case or surrounding spaces, as a reader would.
+    """
+    base = name.strip()[:MAX_LOOP_NAME_LENGTH].strip()
+    used = {loop.name.strip().casefold() for loop in taken}
+    if base.casefold() not in used:
+        return base
+    number = 2
+    while f"{base} {number}".casefold() in used:
+        number += 1
+    return f"{base} {number}"
+
+
+def default_loop_name(a: float, b: float, sections, taken) -> str:
+    """The name a new loop is offered: its section, else its times.
+
+    A loop over exactly one detected section is "Section B"; any other is
+    "1:40-3:00". Either is numbered if a saved loop already has it.
+    """
+    for start, end, letter in sections or ():
+        if (
+            abs(start - a) <= _SECTION_TOLERANCE_S
+            and abs(end - b) <= _SECTION_TOLERANCE_S
+        ):
+            return unique_loop_name(f"Section {letter}", taken)
+    return unique_loop_name(f"{_clock(a)}-{_clock(b)}", taken)
+
+
+@dataclass(frozen=True)
 class PracticeState:
     """The practice settings a song was last left with."""
 
@@ -40,6 +130,7 @@ class PracticeState:
     looping: bool = False
     speed: float = 1.0
     pitch: int = 0
+    saved_loops: tuple[SavedLoop, ...] = ()
 
     @property
     def is_default(self) -> bool:
@@ -80,6 +171,7 @@ class PracticeState:
             looping=data.get("looping") is True,
             speed=float(speed),
             pitch=max(PITCH_MIN_SEMITONES, min(PITCH_MAX_SEMITONES, pitch)),
+            saved_loops=_saved_loops(data.get("saved_loops")),
         )
 
     def badge_text(self) -> str:
@@ -103,4 +195,7 @@ class PracticeState:
         if self.pitch:
             unit = "semitone" if abs(self.pitch) == 1 else "semitones"
             lines.append(f"Pitch {self.pitch:+d} {unit}")
+        if self.saved_loops:
+            count = len(self.saved_loops)
+            lines.append(f"{count} saved loop{'' if count == 1 else 's'}")
         return lines

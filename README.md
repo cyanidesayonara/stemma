@@ -55,6 +55,9 @@ Website, with a playable mixer demo: https://cyanidesayonara.github.io/stemma/
   and chord readouts follow the transposition.
 - Loop Trainer: with a loop set, speed steps up one preset on each repeat,
   from a chosen start speed up to 1.0x.
+- Saved loops: keep up to 20 named loops per song (the bookmark button in
+  the Loop card, or Shift+S), and go back to one from the same menu or
+  step through them with Shift+N and Shift+P.
 - Automatic tempo, key, beat, and live chord detection.
 - A chord lane under the stem waveforms: the whole song's chords on the
   waveform's timeline, plus the next few bars large enough to read ahead
@@ -140,6 +143,8 @@ python -m pytest -m "not slow and not hardware"
 | A / B | Set loop point A / B |
 | L | Toggle A-B loop |
 | Shift+L | Loop the song section playing (experimental) |
+| Shift+S | Save the loop |
+| Shift+N / Shift+P | Next / previous saved loop |
 | Ctrl+O | Import a song |
 | Ctrl+, | Preferences |
 | Ctrl+Q | Quit |
