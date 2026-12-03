@@ -365,8 +365,13 @@ def test_main_window_close_song_clears_progressive_state(qapp, tmp_path):
 
         win._on_close_song()
         assert win._progressive_song_id is None
-        assert win._progressive_meta is None
+        # The separation goes on filling its buffer, to be opened again.
+        assert win._separation_buffer is not None
         assert win.windowTitle() == "stemma"
+        # Closing is not undone by the next chunk.
+        win._on_separation_progressive_chunk(song.id, 22050, 44100, chunk)
+        assert win._current_song_id is None
+        assert win._separation_buffer.available_frames == 44100
 
         win._on_separation_finished(song.id, "htdemucs")
         assert win.windowTitle() == "stemma"
@@ -790,8 +795,9 @@ def test_closing_or_failing_drops_the_progressive_backlog(qapp, tmp_path):
 
 
 @pytest.mark.parametrize("leave", ["close", "load_other"])
-def test_leaving_the_song_drops_the_progressive_backlog(qapp, tmp_path, leave):
-    """Closing the song, or opening another, leaves no slice behind."""
+def test_leaving_the_song_keeps_writing_its_buffer(qapp, tmp_path, leave):
+    """Closing the song, or opening another, does not stop its separation
+    being kept (#300); the slices land in the buffer, not the player."""
     slice_frames = main_window_module.PROGRESSIVE_SLICE_FRAMES
     total = 2 * slice_frames
     win, player, song = _progressive_window(tmp_path, total)
@@ -815,9 +821,14 @@ def test_leaving_the_song_drops_the_progressive_backlog(qapp, tmp_path, leave):
             )
             with patch.object(main_window_module, "StemLoadWorker"):
                 win._on_song_selected(other.id)
-        assert not win._progressive_backlog
-        assert win._progressive_finish_pending is None
-        assert not win._progressive_apply_timer.isActive()
         assert win._progressive_song_id is None
+        assert win._progressive_backlog
+        while win._progressive_backlog:
+            win._apply_progressive_backlog()
+        # Every slice written, then the buffer freed; nothing reopened.
+        assert win._separation_buffer is None
+        assert win._progressive_finish_pending is None
+        assert player.is_progressive is False
+        assert win._current_song_id is None
     finally:
         win.close()

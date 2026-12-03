@@ -25,6 +25,7 @@ from PySide6.QtCore import QObject, QThread, Signal, QTimer
 from src.click_utils import generate_click
 from src.import_messages import describe_error
 from src.metronome import local_beat_tempi
+from src.progressive_buffer import write_stem_chunk
 from src.stretch import StreamingStretcher
 
 logger = logging.getLogger("stemma")
@@ -979,21 +980,47 @@ class MultiTrackPlayer(QObject):
         """Write a finalized stem chunk and advance ``available_frames``."""
         if not self._is_progressive:
             return
-        start = max(0, min(int(start_frame), self._total_frames))
-        end = max(start, min(int(end_frame), self._total_frames))
-        length = end - start
-        if length <= 0:
+        end = write_stem_chunk(
+            self._stems, self._total_frames, start_frame, end_frame,
+            stems_chunk,
+        )
+        self.extend_progressive(end)
+
+    def adopt_progressive_stems(
+        self,
+        stems: dict[str, np.ndarray],
+        sample_rate: int,
+        available_frames: int,
+    ) -> None:
+        """Play a separating song from arrays that are still being filled.
+
+        *stems* are used as they are, not copied: the separation keeps
+        writing into them (``SeparationBuffer``, #300) and moves the
+        separated edge on with ``extend_progressive``.
+        """
+        self._reset_song_state()
+        self._stems = dict(stems)
+        self._sample_rate = int(sample_rate)
+        self._total_frames = max(
+            (data.shape[0] for data in stems.values()), default=0,
+        )
+        self._available_frames = max(
+            0, min(int(available_frames), self._total_frames),
+        )
+        self._is_progressive = True
+        self._current_frame = 0
+        self._click_buf = self._generate_click(self._sample_rate)
+        self._metronome_phase = 0
+        self.position_changed.emit(0.0)
+        self.progressive_availability_changed.emit(
+            self._available_frames, self._total_frames,
+        )
+
+    def extend_progressive(self, available_frames: int) -> None:
+        """Move the separated edge on to *available_frames* (never back)."""
+        if not self._is_progressive:
             return
-        for name, buf in self._stems.items():
-            chunk = stems_chunk.get(name)
-            if chunk is None:
-                continue
-            arr = np.asarray(chunk, dtype=np.float32)
-            if arr.ndim == 1:
-                arr = np.repeat(arr[:, np.newaxis], 2, axis=1)
-            copy_len = min(length, arr.shape[0])
-            if copy_len > 0:
-                buf[start : start + copy_len] = arr[:copy_len, :2]
+        end = min(int(available_frames), self._total_frames)
         if end > self._available_frames:
             self._available_frames = end
             self.progressive_availability_changed.emit(

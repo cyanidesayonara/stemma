@@ -137,11 +137,18 @@ stemma/
 - Every engine emits `progressive_ready(stems, frames, rate)` once and
   `progressive_chunk(start, end, stems)` for each range no later chunk can
   change; `SeparationQueue` forwards them with the song id
-- When the player is empty, `MainWindow` opens the separating song on its
-  first chunk (`start_progressive_stems`), appends chunks as they arrive,
-  and `finish_progressive_stems` unlocks the whole song when the job ends.
-  Playback, seeks, and loop points are clamped to the separated part, and
-  the audio callback outputs silence at that edge until the next chunk
+- `MainWindow` writes every chunk of the running job into a
+  `SeparationBuffer` (`src/progressive_buffer.py`) from its first chunk,
+  open or not (#300). Opening the song (the empty player does it by itself
+  on the first chunk, once; otherwise from its library row, the only
+  separating row that can be selected) hands the buffer's arrays to the
+  player without a copy (`adopt_progressive_stems`); later chunks only move
+  its edge on (`extend_progressive`). Closing it or opening another song
+  leaves the buffer filling, so it can be reopened; the buffer is freed
+  when the job finishes or fails, and `finish_progressive_stems` unlocks a
+  song that is open. Playback, seeks, and loop points are clamped to the
+  separated part, and the audio callback outputs silence at that edge
+  until the next chunk
 - HTDemucs resends its Wiener-filtered stems over the whole song before
   saving; large chunks are applied in 10 s slices across event-loop turns
 - The waveform veils the part not separated yet; recording, export, chords,
