@@ -11,7 +11,7 @@ mute/solo any stem, and play along with your instrument.
 
 Local-only. No cloud, no subscriptions, no command line needed by the end user.
 
-Latest stable release: **v3.4.0**. See "Current Status" below.
+Latest stable release: **v3.5.0**. See "Current Status" below.
 
 Canonical documents:
 
@@ -95,11 +95,11 @@ rationale and subsystem boundaries.
 
 ## Current Status
 
-Set with the v3.4.0 release prep on 2026-12-02:
+Set with the v3.5.0 release prep on 2026-12-04:
 
-- Latest stable: **v3.4.0** (SCNet Small fast 4-stem and Mel-Band RoFormer HQ 2-stem tiers, [#28](https://github.com/cyanidesayonara/stemma/issues/28); progressive playback while separating, [#13](https://github.com/cyanidesayonara/stemma/issues/13); Spanish and Catalan website)
+- Latest stable: **v3.5.0** (named loops per song, [#299](https://github.com/cyanidesayonara/stemma/issues/299); open the song being separated at any time, [#300](https://github.com/cyanidesayonara/stemma/issues/300); choose a separation model by what you want, [#301](https://github.com/cyanidesayonara/stemma/issues/301)). v3.4.0 is live on the Microsoft Store.
 - The Spanish and Catalan Store listing text in `store/listing.yaml` is not live: the Partner Center product has only an English listing, and `merge_submission_listing_metadata` skips languages the draft lacks. Add those languages in Partner Center, then restage with `update_metadata`.
-- Release checklist and the human acceptance pass: [#295](https://github.com/cyanidesayonara/stemma/issues/295)
+- Release checklist and the human acceptance pass: [#305](https://github.com/cyanidesayonara/stemma/issues/305)
 - Next: not decided; see `docs/ROADMAP.md`
 
 Use `docs/ROADMAP.md` for future scope and `CHANGELOG.md` for shipped
