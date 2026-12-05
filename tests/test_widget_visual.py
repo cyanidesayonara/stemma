@@ -1,5 +1,7 @@
 """Smoke tests for offscreen widget snapshot helpers."""
 
+import sys
+
 import pytest
 from PySide6.QtWidgets import QApplication, QLabel
 
@@ -12,6 +14,10 @@ def app():
     return instance
 
 
+@pytest.mark.skipif(
+    sys.platform != "win32",
+    reason="widget snapshot goldens are rendered on Windows",
+)
 def test_label_widget_snapshot(app):
     """A simple QLabel renders deterministically offscreen."""
     from tests.widget_visual import assert_widget_snapshot

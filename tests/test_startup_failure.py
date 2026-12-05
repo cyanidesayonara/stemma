@@ -30,6 +30,7 @@ def qapp():
 def fresh_log(monkeypatch, tmp_path):
     """Install the crash log into a private folder; undo it afterwards."""
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "appdata"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "appdata"))
     monkeypatch.setattr(crash_log, "_installed_path", None)
     monkeypatch.setattr(sys, "excepthook", sys.excepthook)
     monkeypatch.setattr(threading, "excepthook", threading.excepthook)
