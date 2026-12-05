@@ -48,11 +48,6 @@ jobs:
       - name: Run Ruff
         run: python -m ruff check .
 
-      - name: Start headless PulseAudio
-        run: |
-          pulseaudio --start --exit-idle-time=-1
-          pactl load-module module-null-sink sink_name=dummy || true
-
       - name: Run fast tests
         # The offscreen QPA platform keeps Qt away from the runner's
         # display driver entirely: real window show() on the hosted

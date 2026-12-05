@@ -51,6 +51,8 @@ def fetch_js_runtime(
     """Ensure *output* exists and matches *expected_sha256*."""
     expected = expected_sha256.lower()
     if output.is_file() and sha256_file(output) == expected:
+        if sys.platform != "win32":
+            os.chmod(output, 0o755)
         return output
 
     output.parent.mkdir(parents=True, exist_ok=True)

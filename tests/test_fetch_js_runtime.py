@@ -2,6 +2,7 @@
 
 import hashlib
 import io
+import sys
 
 import scripts.fetch_js_runtime as fetch_script
 
@@ -81,8 +82,6 @@ def test_fetch_linux_platform_uses_linux_url_and_sha256(tmp_path, monkeypatch):
 
 
 def test_bundled_js_runtime_picks_platform_binary_name(tmp_path, monkeypatch):
-    import sys
-
     import src.downloader as downloader
 
     monkeypatch.setattr(downloader, "app_root", lambda: str(tmp_path))
