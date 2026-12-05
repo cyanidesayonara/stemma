@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.9.0.schema.json
+
+PackageIdentifier: cyanidesayonara.stemma
+PackageVersion: 3.5.0
+InstallerLocale: en-US
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+  - RelativeFilePath: stemma.exe
+    PortableCommandAlias: stemma
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/cyanidesayonara/stemma/releases/download/v3.5.0/stemma.zip
+    InstallerSha256: E06302601AC53441CB7C74CCE61042FFFC85EDDF7775DE271D2B9D7741377EC0
+ManifestType: installer
+ManifestVersion: 1.9.0

@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.9.0.schema.json
+
+PackageIdentifier: cyanidesayonara.stemma
+PackageVersion: 3.5.0
+PackageLocale: en-US
+Publisher: Santtu Nykänen
+PublisherUrl: https://github.com/cyanidesayonara
+PublisherSupportUrl: https://github.com/cyanidesayonara/stemma/issues
+PackageName: stemma
+PackageUrl: https://github.com/cyanidesayonara/stemma
+License: MIT
+LicenseUrl: https://github.com/cyanidesayonara/stemma/blob/main/LICENSE
+ShortDescription: Desktop music player with AI stem separation for instrument practice.
+Description: >-
+  stemma splits any song into vocals, drums, bass, guitar, piano, and other on
+  your own PC using ONNX Runtime DirectML (with CPU fallback). Mute or solo any
+  stem, slow down or transpose without changing pitch, save named A-B loops,
+  and play along with a beat-synced metronome and scrolling chord lane.
+Moniker: stemma
+Tags:
+  - audio
+  - music
+  - practice
+  - stem-separation
+ReleaseNotesUrl: https://github.com/cyanidesayonara/stemma/releases/tag/v3.5.0
+ManifestType: defaultLocale
+ManifestVersion: 1.9.0
