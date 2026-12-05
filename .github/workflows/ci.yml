@@ -48,6 +48,11 @@ jobs:
       - name: Run Ruff
         run: python -m ruff check .
 
+      - name: Start headless PulseAudio
+        run: |
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=dummy || true
+
       - name: Run fast tests
         # The offscreen QPA platform keeps Qt away from the runner's
         # display driver entirely: real window show() on the hosted
@@ -69,7 +74,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            libportaudio2 libsndfile1 libegl1 libgl1 libxkbcommon0 \
+            libportaudio2 libsndfile1 pulseaudio libegl1 libgl1 libxkbcommon0 \
             libdbus-1-3 libxcb-cursor0 libfontconfig1
 
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
@@ -87,6 +92,11 @@ jobs:
 
       - name: Run Ruff
         run: python -m ruff check .
+
+      - name: Start headless PulseAudio
+        run: |
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=dummy || true
 
       - name: Run fast tests
         env:

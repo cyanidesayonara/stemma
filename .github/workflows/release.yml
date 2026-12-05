@@ -187,7 +187,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            libportaudio2 libsndfile1 libegl1 libgl1 libxkbcommon0 \
+            libportaudio2 libsndfile1 pulseaudio libegl1 libgl1 libxkbcommon0 \
             libdbus-1-3 libxcb-cursor0 libfontconfig1 file
 
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
@@ -215,6 +215,8 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=dummy || true
           ./dist/stemma/stemma --diagnostics-file dist/frozen-diagnostics-linux.txt
           cat dist/frozen-diagnostics-linux.txt
           grep -qE 'stemma version: [0-9]+\.[0-9]+\.[0-9]+' dist/frozen-diagnostics-linux.txt
