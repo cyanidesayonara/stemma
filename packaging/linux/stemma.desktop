@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=stemma
+Comment=Desktop music player with AI stem separation for instrument practice
+Exec=stemma
+Icon=stemma
+Categories=AudioVideo;Audio;Music;
+Terminal=false
+StartupWMClass=stemma
