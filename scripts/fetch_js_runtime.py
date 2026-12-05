@@ -1,4 +1,4 @@
-"""Fetch and verify the QuickJS-ng Windows executable bundled by PyInstaller."""
+"""Fetch and verify the QuickJS-ng executable bundled by PyInstaller."""
 
 from __future__ import annotations
 
@@ -21,6 +21,16 @@ QUICKJS_SHA256 = (
 DEFAULT_OUTPUT = (
     Path(__file__).resolve().parents[1] / "build" / "js-runtime" / "qjs.exe"
 )
+QUICKJS_LINUX_URL = (
+    "https://github.com/quickjs-ng/quickjs/releases/download/"
+    "v0.18.0/qjs-linux-x86_64"
+)
+QUICKJS_LINUX_SHA256 = (
+    "85ded23b9fabe8c1644fc40a8d2bbdd71157affcbd807359c618cc717ee24d7d"
+)
+DEFAULT_LINUX_OUTPUT = (
+    Path(__file__).resolve().parents[1] / "build" / "js-runtime" / "qjs"
+)
 
 
 def sha256_file(path: Path) -> str:
@@ -41,6 +51,8 @@ def fetch_js_runtime(
     """Ensure *output* exists and matches *expected_sha256*."""
     expected = expected_sha256.lower()
     if output.is_file() and sha256_file(output) == expected:
+        if sys.platform != "win32":
+            os.chmod(output, 0o755)
         return output
 
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -59,6 +71,8 @@ def fetch_js_runtime(
                 f"SHA-256 mismatch for {url}: expected {expected}, got {actual}"
             )
         os.replace(part_path, output)
+        if sys.platform != "win32":
+            os.chmod(output, 0o755)
     except Exception:
         part_path.unlink(missing_ok=True)
         raise
@@ -67,21 +81,36 @@ def fetch_js_runtime(
 
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point for fetching QuickJS-ng."""
+    default_platform = "windows" if sys.platform == "win32" else "linux"
     parser = argparse.ArgumentParser(
-        description="Download and SHA-256 verify QuickJS-ng for Windows.",
+        description="Download and SHA-256 verify QuickJS-ng.",
+    )
+    parser.add_argument(
+        "--platform",
+        choices=("windows", "linux"),
+        default=default_platform,
+        help="Target OS binary to download.",
     )
     parser.add_argument(
         "--output",
         type=Path,
-        default=DEFAULT_OUTPUT,
-        help="Destination path for qjs.exe",
+        default=None,
+        help="Destination path for qjs binary",
     )
     args = parser.parse_args(argv)
+    if args.platform == "linux":
+        url = QUICKJS_LINUX_URL
+        expected_sha256 = QUICKJS_LINUX_SHA256
+        output = args.output or DEFAULT_LINUX_OUTPUT
+    else:
+        url = QUICKJS_URL
+        expected_sha256 = QUICKJS_SHA256
+        output = args.output or DEFAULT_OUTPUT
     try:
         path = fetch_js_runtime(
-            args.output,
-            url=QUICKJS_URL,
-            expected_sha256=QUICKJS_SHA256,
+            output,
+            url=url,
+            expected_sha256=expected_sha256,
         )
     except (OSError, ValueError, urllib.error.URLError) as exc:
         print(f"Failed to fetch QuickJS-ng: {exc}", file=sys.stderr)

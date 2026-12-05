@@ -1,12 +1,13 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller spec for stemma -- one-folder Windows build.
+"""PyInstaller spec for stemma -- one-folder desktop build.
 
 One-folder mode eliminates the 3-5 second extraction delay that one-file
-mode incurs on every launch.  The output folder is zipped for distribution
-and will be bundled into an MSIX package for v2.0.
+mode incurs on every launch.  The output folder is zipped/MSIX-packaged on
+Windows and bundled into an AppImage on Linux.
 """
 
 import os
+import sys
 
 from PyInstaller.utils.hooks import collect_all
 
@@ -16,7 +17,10 @@ block_cipher = None
 
 ort_datas, ort_binaries, ort_hiddenimports = collect_all("onnxruntime")
 sd_datas, sd_binaries, sd_hiddenimports = collect_all("sounddevice")
-sd2_datas, sd2_binaries, sd2_hiddenimports = collect_all("_sounddevice_data")
+if sys.platform == "win32":
+    sd2_datas, sd2_binaries, sd2_hiddenimports = collect_all("_sounddevice_data")
+else:
+    sd2_datas, sd2_binaries, sd2_hiddenimports = [], [], []
 ffmpeg_datas, ffmpeg_binaries, ffmpeg_hiddenimports = collect_all(
     "imageio_ffmpeg"
 )
@@ -27,7 +31,8 @@ svg_datas, svg_binaries, svg_hiddenimports = collect_all("PySide6.QtSvg")
 mm_datas, mm_binaries, mm_hiddenimports = collect_all(
     "PySide6.QtMultimedia"
 )
-_qjs_exe = os.path.join("build", "js-runtime", "qjs.exe")
+_qjs_name = "qjs.exe" if sys.platform == "win32" else "qjs"
+_qjs_exe = os.path.join("build", "js-runtime", _qjs_name)
 if not os.path.isfile(_qjs_exe):
     raise FileNotFoundError(
         f"Bundled JS runtime not found at {_qjs_exe}. "
@@ -65,7 +70,7 @@ a = Analysis(
         "onnxruntime",
         "lameenc",
         "sounddevice",
-        "_sounddevice_data",
+        *(["_sounddevice_data"] if sys.platform == "win32" else []),
         "imageio_ffmpeg",
         "yt_dlp_ejs",
         "PySide6.QtSvg",
@@ -116,7 +121,7 @@ exe = EXE(
     strip=False,
     upx=False,
     console=False,
-    icon="assets/icons/stemma.ico",
+    icon="assets/icons/stemma.ico" if sys.platform == "win32" else "assets/icons/icon_256.png",
 )
 
 coll = COLLECT(

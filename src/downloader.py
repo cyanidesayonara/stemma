@@ -95,9 +95,10 @@ class _YtDlpLogger:
 def bundled_js_runtime() -> str | None:
     """Return the path to the bundled QuickJS-ng executable, or None."""
     root = app_root()
+    binary = "qjs.exe" if sys.platform == "win32" else "qjs"
     candidates = (
-        os.path.join(root, "js_runtime", "qjs.exe"),
-        os.path.join(root, "build", "js-runtime", "qjs.exe"),
+        os.path.join(root, "js_runtime", binary),
+        os.path.join(root, "build", "js-runtime", binary),
     )
     for path in candidates:
         if os.path.isfile(path):

@@ -1,6 +1,7 @@
 """Tests for stem mixer rows and their wiring into the waveform."""
 
 import gc
+import sys
 
 import numpy as np
 import pytest
@@ -217,6 +218,10 @@ class TestStemRowLayout:
         host.close()
         host.deleteLater()
 
+    @pytest.mark.skipif(
+        sys.platform != "win32",
+        reason="widget snapshot goldens are rendered on Windows",
+    )
     def test_stem_row_snapshot(self, app):
         from tests.widget_visual import (
             assert_widget_snapshot,

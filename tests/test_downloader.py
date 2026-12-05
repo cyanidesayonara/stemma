@@ -2,6 +2,7 @@
 
 import logging
 import os
+import sys
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -667,10 +668,11 @@ class TestJsRuntimeAndLogging:
     def test_bundled_js_runtime_prefers_meipass_js_runtime_dir(
         self, tmp_path, monkeypatch,
     ):
-        frozen_qjs = tmp_path / "js_runtime" / "qjs.exe"
+        binary = "qjs.exe" if sys.platform == "win32" else "qjs"
+        frozen_qjs = tmp_path / "js_runtime" / binary
         frozen_qjs.parent.mkdir(parents=True)
         frozen_qjs.write_bytes(b"qjs-frozen")
-        dev_qjs = tmp_path / "build" / "js-runtime" / "qjs.exe"
+        dev_qjs = tmp_path / "build" / "js-runtime" / binary
         dev_qjs.parent.mkdir(parents=True)
         dev_qjs.write_bytes(b"qjs-dev")
         monkeypatch.setattr(downloader, "app_root", lambda: str(tmp_path))
@@ -683,7 +685,8 @@ class TestJsRuntimeAndLogging:
     def test_bundled_js_runtime_finds_dev_build_qjs(
         self, tmp_path, monkeypatch,
     ):
-        dev_qjs = tmp_path / "build" / "js-runtime" / "qjs.exe"
+        binary = "qjs.exe" if sys.platform == "win32" else "qjs"
+        dev_qjs = tmp_path / "build" / "js-runtime" / binary
         dev_qjs.parent.mkdir(parents=True)
         dev_qjs.write_bytes(b"qjs-dev")
         monkeypatch.setattr(downloader, "app_root", lambda: str(tmp_path))
