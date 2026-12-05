@@ -1,6 +1,9 @@
 """Tests for the animated splash screen."""
 
-import winsound
+try:
+    import winsound
+except ImportError:
+    winsound = None
 from unittest.mock import MagicMock, mock_open, patch
 
 import pytest
@@ -277,6 +280,7 @@ class TestSoundSync:
         assert splash._sound_started is True
         splash.close()
 
+    @pytest.mark.skipif(winsound is None, reason="winsound is Windows-only")
     @patch("src.ui.splash_screen.os.path.isfile", return_value=True)
     @patch("src.ui.splash_screen.winsound.PlaySound")
     def test_sound_deferred_when_frame2_is_late(self, mock_play, _isfile, app):
@@ -292,6 +296,7 @@ class TestSoundSync:
         assert splash._sound_played_on_frame2 is False
         splash.close()
 
+    @pytest.mark.skipif(winsound is None, reason="winsound is Windows-only")
     @patch("src.ui.splash_screen.os.path.isfile", return_value=True)
     @patch("builtins.open", mock_open(read_data=b"RIFF...."))
     @patch("src.ui.splash_screen.winsound.PlaySound")
@@ -493,6 +498,7 @@ class TestSplashSkip:
         splash.skip()
         main_win.close()
 
+    @pytest.mark.skipif(winsound is None, reason="winsound is Windows-only")
     @patch("src.ui.splash_screen._HAS_WINSOUND", True)
     @patch("src.ui.splash_screen.winsound.PlaySound")
     def test_skip_purges_winsound_when_sound_started(self, mock_play, app):
@@ -503,6 +509,7 @@ class TestSplashSkip:
         splash.skip()
         mock_play.assert_called_once_with(None, winsound.SND_PURGE)
 
+    @pytest.mark.skipif(winsound is None, reason="winsound is Windows-only")
     @patch("src.ui.splash_screen.winsound.PlaySound")
     def test_skip_does_not_purge_when_sound_disabled(self, mock_play, app):
         splash = SplashScreen(theme="dark", play_sound=False)
