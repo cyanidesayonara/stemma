@@ -138,3 +138,39 @@ jobs:
           repository: cyanidesayonara/portfolio-site
           event-type: project-updated
           client-payload: '{"project": "stemma", "tag": "${{ github.ref_name }}"}'
+
+      - name: Publish to itch.io
+        if: success() && !contains(github.ref_name, '-')
+        continue-on-error: true
+        shell: pwsh
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCH_TARGET: ${{ vars.ITCH_TARGET }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:BUTLER_API_KEY) -or [string]::IsNullOrWhiteSpace($env:ITCH_TARGET)) {
+            Write-Output "Skipping itch.io publish: BUTLER_API_KEY or ITCH_TARGET is not configured."
+            exit 0
+          }
+          $version = "${{ github.ref_name }}".TrimStart('v')
+          $butlerZip = Join-Path $env:RUNNER_TEMP "butler.zip"
+          $butlerDir = Join-Path $env:RUNNER_TEMP "butler"
+          Invoke-WebRequest -Uri "https://broth.itch.zone/butler/windows-amd64/LATEST/archive/default" -OutFile $butlerZip
+          Expand-Archive -Path $butlerZip -DestinationPath $butlerDir -Force
+          & (Join-Path $butlerDir "butler.exe") push "dist/stemma.zip" "$($env:ITCH_TARGET):windows" --userversion $version
+
+      - name: Publish to Winget
+        if: success() && !contains(github.ref_name, '-')
+        continue-on-error: true
+        shell: pwsh
+        env:
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:WINGET_TOKEN)) {
+            Write-Output "Skipping Winget publish: WINGET_TOKEN is not configured."
+            exit 0
+          }
+          $version = "${{ github.ref_name }}".TrimStart('v')
+          $url = "https://github.com/cyanidesayonara/stemma/releases/download/$($env:GITHUB_REF_NAME)/stemma.zip"
+          $wingetCreate = Join-Path $env:RUNNER_TEMP "wingetcreate.exe"
+          Invoke-WebRequest -Uri "https://aka.ms/wingetcreate/latest" -OutFile $wingetCreate
+          & $wingetCreate update "cyanidesayonara.stemma" --version $version --urls $url --submit --token $env:WINGET_TOKEN

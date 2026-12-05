@@ -103,6 +103,15 @@ scope or date. Each upcoming version has a GitHub milestone.
   everywhere ([#304](https://github.com/cyanidesayonara/stemma/pull/304)).
 - [#305: acceptance pass and release checklist](https://github.com/cyanidesayonara/stemma/issues/305).
 
+## Upcoming
+
+- [#307: publish Windows releases to Winget and itch.io](https://github.com/cyanidesayonara/stemma/issues/307)
+- [#308: Linux desktop release (AppImage)](https://github.com/cyanidesayonara/stemma/issues/308)
+- [#309: editable song sections (rename and adjust boundaries)](https://github.com/cyanidesayonara/stemma/issues/309)
+- [#310: per-stem pan and simple EQ](https://github.com/cyanidesayonara/stemma/issues/310)
+
 ## Research and cross-release tracks
 
-No open research tracks. New ones get an issue first.
+- [#311: standalone Android app (on-device separation)](https://github.com/cyanidesayonara/stemma/issues/311)
+  — separate repository (`stemma-android`) using Kotlin, Jetpack Compose,
+  Oboe, and ONNX Runtime Mobile with SCNet Small and MDX-Net.
