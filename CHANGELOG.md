@@ -9,6 +9,24 @@ Release publication on GitHub is authoritative. Source code present on
 `main` or a feature branch is not considered shipped until a release is
 published.
 
+## [v3.5.0](https://github.com/cyanidesayonara/stemma/releases/tag/v3.5.0) - 2026-12-04
+
+- Named loops per song (#299, #302). Save the current A-B loop with Shift+S
+  or the bookmark button on the loop card, pick one from the menu, and step
+  through them with Shift+N and Shift+P. Each song keeps up to 20, with
+  rename and delete, and the library row says how many are saved.
+- Open the song being separated at any time (#300, #303). It can now be
+  opened from the library while it separates, even while another song plays;
+  it plays the part that is ready and the rest follows. Leaving it does not
+  stop its separation, and it can be opened again.
+- Choose a separation model by what you want (#301, #304). The import and
+  Preferences lists are grouped by stems and ordered quickest first
+  ("2 stems: vocals + other, fast", "best vocals", "4 stems, fast",
+  "4 stems", "6 stems, adds guitar and piano"), and a hint under the list
+  gives the stems, speed relative to 4 stems, the model, and the download
+  size. Download sizes are decimal MB everywhere (RoFormer is 464 MB, not
+  443), and the download prompt and progress text use the same wording.
+
 ## [v3.4.0](https://github.com/cyanidesayonara/stemma/releases/tag/v3.4.0) - 2026-12-02
 
 - Two new separation models in the import dialog, both on the GPU through

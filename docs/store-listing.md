@@ -4,7 +4,7 @@ Generated from `store/listing.yaml`. Edit the YAML, then run
 `python scripts/build_store_listing.py` to regenerate this file.
 Do not edit this markdown by hand.
 
-This copy reflects listing content for version **3.4.0**.
+This copy reflects listing content for version **3.5.0**.
 
 Public Store listing: https://apps.microsoft.com/detail/9p2w12l8f381 (product id `9P2W12L8F381`).
 
@@ -35,9 +35,9 @@ Practice any song with the band. stemma splits a track into vocals, drums, bass,
 
 stemma turns any song into a practice tool.
 
-Import a track and stemma separates it into individual stems -- vocals, drums, bass, guitar, piano, and everything else -- so you can mute the part you play and perform it yourself. Silence the guitar and it is your guitar in the mix. Solo the drums to lock in with them. Pull the vocal down and sing the line yourself. Choose two stems (vocals and the backing track), four stems, or all six; every model is GPU-accelerated when your PC supports it. A fast 4-stem model and a high-quality 2-stem model are there too, and when no other song is open you can start playing a song before it has finished separating.
+Import a track and stemma separates it into individual stems -- vocals, drums, bass, guitar, piano, and everything else -- so you can mute the part you play and perform it yourself. Silence the guitar and it is your guitar in the mix. Solo the drums to lock in with them. Pull the vocal down and sing the line yourself. Choose two stems (vocals and the backing track), four stems, or all six; every model is GPU-accelerated when your PC supports it. A fast 4-stem model and a high-quality 2-stem model are there too, and you can open a song and start playing it before it has finished separating.
 
-Everything else is built around learning a part properly. Set an A-B loop over the two bars that keep tripping you up and drill them. Slow the passage down without the pitch dropping, or turn on the Loop Trainer and let stemma step the speed up a notch on every repeat until you are at full tempo. Transpose the whole song into a key that suits your voice or instrument, up to seven semitones either way, and the key and chord readouts follow. Count yourself in, play along to the metronome, and record your take against the backing to hear how it really sat.
+Everything else is built around learning a part properly. Set an A-B loop over the two bars that keep tripping you up and drill them, and save it by name so every hard spot in the song is one click away. Slow the passage down without the pitch dropping, or turn on the Loop Trainer and let stemma step the speed up a notch on every repeat until you are at full tempo. Transpose the whole song into a key that suits your voice or instrument, up to seven semitones either way, and the key and chord readouts follow. Count yourself in, play along to the metronome, and record your take against the backing to hear how it really sat.
 
 stemma reads the song as you work: tempo, musical key, and a chord lane under the waveform with the chords coming up in the next bars, so you can read ahead as you play. Every stem gets its own colored lane in the waveform, so you can see where each part plays and click anywhere to jump there. There are per-stem volume faders, and a library that remembers where you left off, and each song's own loop, speed, and pitch, so practice picks up where it stopped. Tag songs and mark how well you know them, order them into setlists for a lesson or a gig, and line up what plays next in a queue.
 
@@ -49,15 +49,13 @@ Built for Windows, with keyboard shortcuts for the whole practice loop that work
 
 ## What's new in this version
 
-What's new in version 3.4.0
+What's new in version 3.5.0
 
-Two new separation models: a fast 4-stem model (SCNet), and an optional high-quality 2-stem model (Mel-Band RoFormer) for cleaner vocals and backing. Both use your graphics card when it can run them.
+Saved loops: name the loops you practise and keep them with the song. Press Shift+S, or use the bookmark button on the loop card, to save the current loop. Pick one from the menu, or step through them with Shift+N and Shift+P.
 
-Play a song while it is still separating: with no other song open, it opens as soon as the first part is ready, and the waveform shows how far separation has got.
+Open a song while it is still separating, at any time, even while another song plays. It plays the part that is ready, and the rest follows as separation goes on.
 
-The website is now in Spanish and Catalan too.
-
-Fixes: a setlist or queue that reaches the song already open no longer stays on its loop, and the low-memory warning before an import is more accurate.
+Choosing a separation model is clearer: the list says what you get (2, 4, or 6 stems, fast or best vocals), and a hint under it gives the speed, the model, and the download size.
 
 ---
 
@@ -68,7 +66,7 @@ Mute your part and play along with the rest of the band
 Per-stem mute, solo, and volume
 GPU-accelerated separation on every model, with CPU fallback
 Slow down or speed up from 0.5x to 2x without changing pitch
-A-B loop to drill a difficult passage
+A-B loops to drill a difficult passage, saved by name for each song
 Loop Trainer: speed steps up on every repeat until you reach full tempo
 Transpose up or down seven semitones, tempo unchanged
 Automatic key and tempo detection, with a chord lane that shows the chords ahead
@@ -102,9 +100,9 @@ Practica qualsevol cançó amb la banda. stemma separa una pista en veus, bateri
 
 stemma converteix qualsevol cançó en una eina de pràctica.
 
-Importa una pista i stemma la separa en stems individuals -- veus, bateria, baix, guitarra, piano i la resta -- perquè puguis silenciar la part que toques i interpretar-la tu. Silencia la guitarra i serà la teva guitarra la que soni a la mescla. Fes solo de bateria per clavar el ritme. Baixa la veu i canta la línia tu. Tria dos stems (veus i acompanyament), quatre stems o tots sis; cada model fa servir la targeta gràfica quan el teu PC ho permet. També tens un model ràpid de 4 stems i un model de 2 stems d'alta qualitat, i si no tens cap altra cançó oberta pots començar a tocar-ne una abans que acabi de separar-se.
+Importa una pista i stemma la separa en stems individuals -- veus, bateria, baix, guitarra, piano i la resta -- perquè puguis silenciar la part que toques i interpretar-la tu. Silencia la guitarra i serà la teva guitarra la que soni a la mescla. Fes solo de bateria per clavar el ritme. Baixa la veu i canta la línia tu. Tria dos stems (veus i acompanyament), quatre stems o tots sis; cada model fa servir la targeta gràfica quan el teu PC ho permet. També tens un model ràpid de 4 stems i un model de 2 stems d'alta qualitat, i pots obrir una cançó i començar a tocar-la abans que acabi de separar-se.
 
-La resta està pensada per aprendre cada part com cal. Marca un loop A-B sobre els dos compassos que se't resisteixen i repeteix-los. Alenteix el passatge sense que baixi el pitch, o activa el Loop Trainer i deixa que stemma pugi la velocitat un graó a cada repetició fins que arribis al tempo real. Transposa tota la cançó a un to que s'adapti a la teva veu o instrument, fins a set semitons amunt o avall, i les lectures de to i acords s'ajusten al moment. Fes un compte enrere, toca amb el metrònom i grava la teva presa sobre l'acompanyament per escoltar com queda.
+La resta està pensada per aprendre cada part com cal. Marca un loop A-B sobre els dos compassos que se't resisteixen i repeteix-los, i desa'l amb nom per tenir cada punt difícil a mà. Alenteix el passatge sense que baixi el pitch, o activa el Loop Trainer i deixa que stemma pugi la velocitat un graó a cada repetició fins que arribis al tempo real. Transposa tota la cançó a un to que s'adapti a la teva veu o instrument, fins a set semitons amunt o avall, i les lectures de to i acords s'ajusten al moment. Fes un compte enrere, toca amb el metrònom i grava la teva presa sobre l'acompanyament per escoltar com queda.
 
 stemma llegeix la cançó mentre treballes: tempo, tonalitat i una pista d'acords sota la forma d'ona amb els acords dels propers compassos, perquè puguis llegir per endavant mentre toques. Cada stem té el seu carril de color a la forma d'ona, així veus on entra cada instrument i pots clicar on vulguis per saltar-hi. Tens faders de volum per a cada stem i una biblioteca que recorda on ho vas deixar, amb el loop, la velocitat i el pitch de cada cançó. Etiqueta temes, marca com els portes, ordena'ls en setlists per a una classe o un bolo i posa en cua què sona després.
 
@@ -114,15 +112,13 @@ Fet per a Windows, amb dreceres de teclat per a tot el flux de pràctica que fun
 
 ### What's new in this version (ca-ES)
 
-Novetats a la versió 3.4.0
+Novetats a la versió 3.5.0
 
-Dos models de separació nous: un model ràpid de 4 stems (SCNet) i un model opcional de 2 stems d'alta qualitat (Mel-Band RoFormer) per a unes veus i un acompanyament més nets. Tots dos fan servir la targeta gràfica quan aquesta els pot executar.
+Loops desats: posa nom als loops que practiques i guarda'ls amb la cançó. Prem Shift+S, o el botó del marcador a la targeta del loop, per desar el loop actual. Tria'n un del menú o recorre'ls amb Shift+N i Shift+P.
 
-Toca una cançó mentre encara s'està separant: si no tens cap altra cançó oberta, s'obre tan bon punt la primera part és a punt, i la forma d'ona mostra fins on ha arribat la separació.
+Obre una cançó en qualsevol moment mentre encara s'està separant, fins i tot mentre en sona una altra. Sona la part que ja és a punt i la resta hi arriba a mesura que avança la separació.
 
-El web ara també és en castellà i en català.
-
-Correccions: un setlist o la cua que arriben a la cançó que ja tens oberta ja no es queden en el seu loop, i l'avís de poca memòria abans d'importar és més precís.
+Triar un model de separació és més clar: la llista diu què obtens (2, 4 o 6 stems, ràpid o les millors veus) i una pista a sota indica la velocitat, el model i la mida de la descàrrega.
 
 ### Product features (ca-ES)
 
@@ -131,7 +127,7 @@ Silencia la teva part i toca amb la resta de la banda
 Mute, solo i volum per a cada stem
 Separació accelerada per GPU a tots els models, amb retorn a CPU
 Alenteix o accelera de 0.5x a 2x sense canviar el pitch
-Loop A-B per practicar un passatge difícil
+Loops A-B per practicar un passatge difícil, desats amb nom per cada cançó
 Loop Trainer: la velocitat puja a cada repetició fins al tempo real
 Transposa fins a set semitons amunt o avall sense canviar el tempo
 Detecció automàtica de tonalitat i tempo, amb pista d'acords
@@ -163,9 +159,9 @@ Practica cualquier canción con la banda. stemma separa una pista en voces, bate
 
 stemma convierte cualquier canción en una herramienta de práctica.
 
-Importa una pista y stemma la separa en stems individuales -- voces, batería, bajo, guitarra, piano y todo lo demás -- para que puedas silenciar la parte que tocas e interpretarla tú. Silencia la guitarra y será tu guitarra la que suene en la mezcla. Haz solo con la batería para clavar el ritmo. Baja la voz y canta la línea tú. Elige dos stems (voces y acompañamiento), cuatro stems o los seis; cada modelo usa la tarjeta gráfica cuando tu PC lo permite. También hay un modelo rápido de 4 stems y un modelo de 2 stems de alta calidad, y si no tienes otra canción abierta puedes empezar a tocar una antes de que termine de separarse.
+Importa una pista y stemma la separa en stems individuales -- voces, batería, bajo, guitarra, piano y todo lo demás -- para que puedas silenciar la parte que tocas e interpretarla tú. Silencia la guitarra y será tu guitarra la que suene en la mezcla. Haz solo con la batería para clavar el ritmo. Baja la voz y canta la línea tú. Elige dos stems (voces y acompañamiento), cuatro stems o los seis; cada modelo usa la tarjeta gráfica cuando tu PC lo permite. También hay un modelo rápido de 4 stems y un modelo de 2 stems de alta calidad, y puedes abrir una canción y empezar a tocarla antes de que termine de separarse.
 
-Todo lo demás está pensado para aprender una parte como toca. Marca un loop A-B sobre los dos compases que se te resisten y repítelos. Ralentiza el pasaje sin que baje el pitch, o activa el Loop Trainer y deja que stemma suba la velocidad un punto en cada repetición hasta que llegues al tempo real. Transporta toda la canción a un tono que encaje con tu voz o instrumento, hasta siete semitonos arriba o abajo, y las lecturas de tono y acordes te siguen. Haz una cuenta atrás, toca con el metrónomo y graba tu toma sobre el acompañamiento para escuchar cómo quedó de verdad.
+Todo lo demás está pensado para aprender una parte como toca. Marca un loop A-B sobre los dos compases que se te resisten y repítelos, y guárdalo con nombre para tener cada punto difícil a mano. Ralentiza el pasaje sin que baje el pitch, o activa el Loop Trainer y deja que stemma suba la velocidad un punto en cada repetición hasta que llegues al tempo real. Transporta toda la canción a un tono que encaje con tu voz o instrumento, hasta siete semitonos arriba o abajo, y las lecturas de tono y acordes te siguen. Haz una cuenta atrás, toca con el metrónomo y graba tu toma sobre el acompañamiento para escuchar cómo quedó de verdad.
 
 stemma lee la canción mientras trabajas: tempo, tonalidad y una pista de acordes bajo la forma de onda con los acordes de los próximos compases, para que puedas leer por delante mientras tocas. Cada stem tiene su carril de color en la forma de onda, así ves dónde entra cada parte y puedes hacer clic donde quieras para saltar ahí. Hay faders de volumen por stem y una biblioteca que recuerda dónde lo dejaste, con el loop, la velocidad y el pitch de cada canción. Etiqueta temas, marca qué tal los llevas, ordénalos en setlists para una clase o un bolo y pon en cola qué suena después.
 
@@ -175,15 +171,13 @@ Hecho para Windows, con atajos de teclado para todo el flujo de práctica que fu
 
 ### What's new in this version (es-ES)
 
-Novedades en la versión 3.4.0
+Novedades en la versión 3.5.0
 
-Dos modelos de separación nuevos: un modelo rápido de 4 stems (SCNet) y un modelo opcional de 2 stems de alta calidad (Mel-Band RoFormer) para unas voces y un acompañamiento más limpios. Los dos usan tu tarjeta gráfica cuando pueden ejecutarse en ella.
+Loops guardados: ponle nombre a los loops que practicas y guárdalos con la canción. Pulsa Shift+S, o el botón del marcador en la tarjeta del loop, para guardar el loop actual. Elige uno del menú o recórrelos con Shift+N y Shift+P.
 
-Toca una canción mientras aún se está separando: si no tienes otra canción abierta, se abre en cuanto la primera parte está lista, y la forma de onda muestra hasta dónde ha llegado la separación.
+Abre una canción en cualquier momento mientras aún se está separando, incluso mientras suena otra. Suena la parte que ya está lista y el resto llega a medida que avanza la separación.
 
-La web ahora también está en español y en catalán.
-
-Correcciones: un setlist o la cola que llegan a la canción que ya tienes abierta ya no se quedan en su loop, y el aviso de poca memoria antes de importar es más preciso.
+Elegir un modelo de separación es más claro: la lista dice qué obtienes (2, 4 o 6 stems, rápido o las mejores voces) y una pista debajo indica la velocidad, el modelo y el tamaño de la descarga.
 
 ### Product features (es-ES)
 
@@ -192,7 +186,7 @@ Silencia tu parte y toca con el resto de la banda
 Mute, solo y volumen por cada stem
 Separación acelerada por GPU en todos los modelos, con retorno a CPU
 Ralentiza o acelera de 0.5x a 2x sin cambiar el pitch
-Loop A-B para machacar un pasaje difícil
+Loops A-B para machacar un pasaje difícil, guardados con nombre en cada canción
 Loop Trainer: la velocidad sube en cada repetición hasta el tempo real
 Transporta hasta siete semitonos arriba o abajo sin cambiar el tempo
 Detección automática de tonalidad y tempo, con pista de acordes

@@ -56,17 +56,17 @@
     {
       "id": "loop",
       "title": "Loop the hard bars",
-      "body": "Set A and B around the passage that trips you up and drill it. Loop Trainer starts it slow and steps the speed up on every repeat until you play it at full tempo.",
+      "body": "Set A and B around the passage that trips you up and drill it. Loop Trainer starts it slow and steps the speed up on every repeat until you play it at full tempo. Save the loops you keep coming back to by name, and jump between them.",
       "ca": {
         "title": "Fes un loop dels compassos difícils",
-        "body": "Marca A i B al passatge que se't resisteix i repeteix-lo. El Loop Trainer comença a poc a poc i apuja la velocitat a cada repetició fins que el toques al tempo real."
+        "body": "Marca A i B al passatge que se't resisteix i repeteix-lo. El Loop Trainer comença a poc a poc i apuja la velocitat a cada repetició fins que el toques al tempo real. Desa amb nom els loops als quals tornes i salta de l'un a l'altre."
       },
       "es": {
         "title": "Haz un loop de los compases difíciles",
-        "body": "Marca A y B en el pasaje que se te resiste y machácalo. Loop Trainer empieza despacio y sube la velocidad en cada repetición hasta que lo tocas al tempo real."
+        "body": "Marca A y B en el pasaje que se te resiste y machácalo. Loop Trainer empieza despacio y sube la velocidad en cada repetición hasta que lo tocas al tempo real. Guarda con nombre los loops a los que vuelves y salta de uno a otro."
       },
       "covers": [
-        "A-B loop to drill a difficult passage",
+        "A-B loops to drill a difficult passage, saved by name for each song",
         "Loop Trainer: speed steps up on every repeat until you reach full tempo"
       ]
     },

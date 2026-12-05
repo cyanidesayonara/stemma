@@ -1,6 +1,6 @@
 # Roadmap
 
-Latest stable release: **v3.4.0**.
+Latest stable release: **v3.5.0**.
 
 This document is intentionally short. GitHub issues hold acceptance criteria,
 discussion, and live status; `../CHANGELOG.md` records only shipped releases.
@@ -86,6 +86,22 @@ scope or date. Each upcoming version has a GitHub milestone.
   until those languages are added to the product in Partner Center; the app
   itself stays English for now.
 - [#295: acceptance pass and release checklist](https://github.com/cyanidesayonara/stemma/issues/295).
+
+## v3.5 -- practice and model choice (shipped)
+
+- [#299: named loops per song](https://github.com/cyanidesayonara/stemma/issues/299)
+  — released in v3.5.0: a bookmark menu on the loop card, Shift+S to save,
+  Shift+N / Shift+P to step between saved loops
+  ([#302](https://github.com/cyanidesayonara/stemma/pull/302)).
+- [#300: open the song being separated at any time](https://github.com/cyanidesayonara/stemma/issues/300)
+  — released in v3.5.0: the running separation fills a buffer from its first
+  chunk, so it can be opened from the library even while another song plays
+  ([#303](https://github.com/cyanidesayonara/stemma/pull/303)).
+- [#301: choose a separation model by what you want](https://github.com/cyanidesayonara/stemma/issues/301)
+  — released in v3.5.0: models listed by stems and speed, with a hint that
+  gives the speed, the model, and the download size, and decimal-MB sizes
+  everywhere ([#304](https://github.com/cyanidesayonara/stemma/pull/304)).
+- [#305: acceptance pass and release checklist](https://github.com/cyanidesayonara/stemma/issues/305).
 
 ## Research and cross-release tracks
 
