@@ -263,7 +263,7 @@ def _app_order(name, module):
             if v.strip()]
 
 
-APP_STEMS = _app_order("ALL_STEM_NAMES", "src/ui/main_window.py")
+APP_STEMS = _app_order("ALL_STEM_NAMES", "src/song_files.py")
 
 
 def test_demo_songs_have_their_stems_and_overview():

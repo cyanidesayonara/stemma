@@ -312,6 +312,37 @@ a particular session selected `DirectML GPU` or `CPU fallback`.
 Diagnostics resolve HTDemucs models through their cached `.dml.onnx`
 DirectML sidecar and skip listing `*.dml.onnx` as duplicate entries.
 
+## Terminal UI and command line
+
+Two source-run entry points work without the Qt window (#315). Both take
+the GUI's single-instance lock, so neither runs while stemma is open.
+
+```powershell
+python main.py separate song.mp3 --model scnet_small --title "Song"
+python main.py --tui
+```
+
+- `separate FILE` adds the file to the library and separates it with
+  `--model` (`htdemucs` by default; `--help` lists the five), printing
+  progress. A missing model downloads after a yes/no prompt, or straight
+  away with `--yes`; without a terminal and without `--yes` it stops.
+  Ctrl+C cancels, and a failed or cancelled separation rolls the library
+  row back, as the GUI does.
+- `--tui` is a [Textual](https://textual.textualize.io/) front end over the
+  same library, player, and separation queue (`src/tui/`). A Textual timer
+  pumps a headless `QCoreApplication`, so the Qt threads' signals arrive as
+  they do in the GUI. Keys: Enter opens the highlighted song, Space plays,
+  `s` stops, Left and Right seek 5 s, Shift+Up and Shift+Down step the
+  speed presets, Shift+Left and Shift+Right change the pitch, `a`, `b`,
+  and `l` set and toggle the loop, `1`-`6` mute stems (terminals cannot
+  send the GUI's Ctrl+1-6), `[` and `]` pick a stem, `o` solos it, `-` and
+  `+` change its volume, `,` and `.` the master volume, `n` and `p` open the
+  next and previous song, `/` searches, `i` imports, Delete cancels the
+  highlighted song's separation, and `q` quits.
+- `textual` is optional and only in `requirements-dev.txt`. The frozen
+  Windows build is a windowed executable with no terminal, so it does not
+  bundle the TUI; `--tui` without `textual` says how to install it.
+
 ## Packaging
 
 Fetch the SHA-256 verified QuickJS-ng executable and build the one-folder
