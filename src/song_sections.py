@@ -515,3 +515,128 @@ def parse_sections(raw) -> list[tuple[float, float, str]]:
         if not sections or section[0] >= sections[-1][1]:
             sections.append(section)
     return sections
+
+
+# -- Editing (#309) ----------------------------------------------------------
+
+# An edited section is at least this long, so it stays a block you can see
+# and click.
+MIN_EDITED_SECTION_S = 1.0
+MAX_SECTION_NAME_LENGTH = 40  # as a saved loop name
+
+
+def _is_detected_label(label: str) -> bool:
+    """True for a letter detection gave (``A``, ``B``, ... ``S27``)."""
+    if len(label) == 1:
+        return "A" <= label <= "Z"
+    return label[:1] == "S" and label[1:].isascii() and label[1:].isdigit()
+
+
+def section_name(label: str) -> str:
+    """How a section is named to the user: "Section B", or its own name.
+
+    Detection labels sections with letters; a section the user renamed
+    ("Chorus") is called by that name. A name that is itself one capital
+    letter (or ``S`` and a number) reads as a section letter, which is
+    what such a name says anyway.
+    """
+    return f"Section {label}" if _is_detected_label(label) else label
+
+
+def clean_section_name(name: str) -> str:
+    """*name* trimmed and cut to ``MAX_SECTION_NAME_LENGTH``."""
+    return " ".join(str(name).split())[:MAX_SECTION_NAME_LENGTH].strip()
+
+
+def snap_to_bar(
+    seconds: float, bar_lines, low: float, high: float,
+) -> float | None:
+    """The bar line nearest *seconds* within ``[low, high]``.
+
+    Without bar lines, *seconds* itself, kept within the range. With bar
+    lines but none in range, None: the edit has nowhere to land.
+    """
+    if high < low:
+        return None
+    lines = [float(t) for t in bar_lines or () if low <= t <= high]
+    if bar_lines:
+        if not lines:
+            return None
+        return min(lines, key=lambda t: abs(t - seconds))
+    return min(max(float(seconds), low), high)
+
+
+def rename_section(sections, index: int, name: str):
+    """Sections with section *index* renamed, or None if it cannot be.
+
+    A blank name, or the one it already has (its label, or "Section B"
+    for detected B), changes nothing.
+    """
+    name = clean_section_name(name)
+    if not name or not 0 <= index < len(sections):
+        return None
+    start, end, label = sections[index]
+    if name in (label, section_name(label)):
+        return None
+    edited = list(sections)
+    edited[index] = (start, end, name)
+    return edited
+
+
+def move_boundary(sections, index: int, seconds: float, bar_lines=()):
+    """Sections with section *index*'s start moved to near *seconds*.
+
+    The previous section's end moves with it. Both keep at least
+    ``MIN_EDITED_SECTION_S``, and the line lands on the nearest bar line
+    when there are bar lines. Returns None when it cannot move.
+    """
+    if not 1 <= index < len(sections):
+        return None
+    prev_start, _, prev_label = sections[index - 1]
+    _, end, label = sections[index]
+    at = snap_to_bar(
+        seconds, bar_lines,
+        prev_start + MIN_EDITED_SECTION_S, end - MIN_EDITED_SECTION_S,
+    )
+    if at is None:
+        return None
+    edited = list(sections)
+    edited[index - 1] = (prev_start, at, prev_label)
+    edited[index] = (at, end, label)
+    return edited
+
+
+def split_section(sections, seconds: float, bar_lines=()):
+    """Sections with the one at *seconds* cut in two there.
+
+    Both halves keep its name and at least ``MIN_EDITED_SECTION_S``; the
+    cut lands on the nearest bar line when there are bar lines. Returns
+    None when there is no section there or no room to cut.
+    """
+    index = section_index_at(sections, seconds)
+    if index is None:
+        return None
+    start, end, label = sections[index]
+    at = snap_to_bar(
+        seconds, bar_lines,
+        start + MIN_EDITED_SECTION_S, end - MIN_EDITED_SECTION_S,
+    )
+    if at is None:
+        return None
+    edited = list(sections)
+    edited[index:index + 1] = [(start, at, label), (at, end, label)]
+    return edited
+
+
+def merge_with_next(sections, index: int):
+    """Sections with section *index* joined to the next, keeping its name.
+
+    Returns None when there is no next section.
+    """
+    if not 0 <= index < len(sections) - 1:
+        return None
+    start, _, label = sections[index]
+    _, end, _ = sections[index + 1]
+    edited = list(sections)
+    edited[index:index + 2] = [(start, end, label)]
+    return edited

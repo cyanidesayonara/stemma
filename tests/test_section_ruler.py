@@ -60,6 +60,17 @@ def _double_click(widget, x: float) -> None:
     _mouse(widget, QEvent.Type.MouseButtonRelease, x)
 
 
+def _press_move_release(widget, start_x: float, end_x: float) -> None:
+    _mouse(widget, QEvent.Type.MouseButtonPress, start_x)
+    _mouse(widget, QEvent.Type.MouseMove, end_x)
+    _mouse(widget, QEvent.Type.MouseButtonRelease, end_x)
+
+
+def _menu_action(menu, prefix: str):
+    action, = [a for a in menu.actions() if a.text().startswith(prefix)]
+    return action
+
+
 def _middle(ruler, index: int) -> float:
     left, right, _ = ruler.blocks()[index]
     return (left + right) / 2
@@ -572,3 +583,198 @@ def test_new_song_starts_the_ruler_from_the_player(controls):
     controls._player.total_seconds = 100.0
     controls.set_stem_names([])
     assert controls._section_ruler.sections() == SECTIONS
+
+
+# -- Editing (#309) -------------------------------------------------------------
+
+
+def test_dragging_a_section_line_moves_it_to_a_bar_line(ruler):
+    ruler.set_bar_lines([float(t) for t in range(2, 92, 2)])
+    moved = []
+    ruler.boundary_moved.connect(lambda i, t: moved.append((i, t)))
+    seeks = []
+    ruler.seek_requested.connect(seeks.append)
+
+    _press_move_release(ruler, ruler.x_for(18.0), ruler.x_for(23.3))
+
+    assert moved == [(1, 24.0)]
+    assert seeks == []
+    # The ruler only asks: the controls change the sections.
+    assert ruler.sections() == SECTIONS
+
+
+def test_new_sections_mid_drag_end_the_drag(ruler):
+    moved = []
+    ruler.boundary_moved.connect(lambda i, t: moved.append((i, t)))
+    _mouse(ruler, QEvent.Type.MouseButtonPress, ruler.x_for(66.0))
+    _mouse(ruler, QEvent.Type.MouseMove, ruler.x_for(70.0))
+    ruler.set_sections(SECTIONS[:2])  # a re-detection lands
+    _mouse(ruler, QEvent.Type.MouseButtonRelease, ruler.x_for(70.0))
+    assert moved == []
+    assert ruler.blocks() == [
+        (ruler.x_for(s), ruler.x_for(e), label) for s, e, label in SECTIONS[:2]
+    ]
+
+
+def test_the_rename_dialog_offers_the_label_and_ok_alone_changes_nothing(
+    controls, monkeypatch,
+):
+    from src.ui import player_controls as module
+
+    controls.restore_sections(SECTIONS)
+    offered = []
+
+    def get_text(_parent, _title, _label, text=""):
+        offered.append(text)
+        return text, True
+
+    monkeypatch.setattr(module.QInputDialog, "getText", get_text)
+    assert not _apply_edit(controls, lambda: controls.request_rename_section(1))
+    assert offered == ["B"]
+    assert controls.section_edits is None
+
+
+def test_a_drag_back_to_where_it_was_asks_nothing(ruler):
+    moved = []
+    ruler.boundary_moved.connect(lambda i, t: moved.append((i, t)))
+    _press_move_release(ruler, ruler.x_for(18.0), ruler.x_for(18.0))
+    assert moved == []
+
+
+def test_only_lines_between_touching_sections_can_be_grabbed(ruler):
+    assert ruler.boundary_at(ruler.x_for(18.0) + 3) == 1
+    assert ruler.boundary_at(ruler.x_for(66.0)) == 4
+    assert ruler.boundary_at(ruler.x_for(2.0)) is None
+    assert ruler.boundary_at(ruler.x_for(90.0)) is None
+    assert ruler.boundary_at(_middle(ruler, 1)) is None
+
+
+def test_a_section_line_shows_the_resize_cursor(ruler):
+    _mouse(ruler, QEvent.Type.MouseMove, ruler.x_for(34.0))
+    assert ruler.cursor().shape() == Qt.CursorShape.SplitHCursor
+    assert "drag" in ruler.toolTip().lower()
+
+
+def test_menu_items_ask_for_each_edit(ruler):
+    asked = []
+    ruler.rename_requested.connect(lambda i: asked.append(("rename", i)))
+    ruler.split_requested.connect(lambda t: asked.append(("split", round(t))))
+    ruler.merge_requested.connect(lambda i: asked.append(("merge", i)))
+    ruler.reset_requested.connect(lambda: asked.append(("reset",)))
+    menu = ruler.section_menu(ruler.x_for(26.0))
+
+    _menu_action(menu, "Rename Section B").trigger()
+    _menu_action(menu, "Split Here").trigger()
+    _menu_action(menu, "Merge with Previous").trigger()
+    _menu_action(menu, "Merge with Next").trigger()
+
+    assert asked == [("rename", 1), ("split", 26), ("merge", 0), ("merge", 1)]
+    reset = _menu_action(menu, "Reset to Detected")
+    assert not reset.isEnabled()
+    ruler.set_edited(True)
+    menu = ruler.section_menu(ruler.x_for(26.0))
+    _menu_action(menu, "Reset to Detected").trigger()
+    assert asked[-1] == ("reset",)
+
+
+def test_menu_disables_what_cannot_be_done(ruler):
+    first = ruler.section_menu(ruler.x_for(10.0))
+    assert not _menu_action(first, "Merge with Previous").isEnabled()
+    last = ruler.section_menu(ruler.x_for(80.0))
+    assert not _menu_action(last, "Merge with Next").isEnabled()
+    ruler.set_bar_lines([66.0, 90.0])  # no bar line inside the last section
+    last = ruler.section_menu(ruler.x_for(80.0))
+    assert not _menu_action(last, "Split Here").isEnabled()
+    ruler.clear()
+    assert ruler.section_menu(100.0) is None
+
+
+def test_renamed_sections_are_named_in_tooltip_and_description(ruler):
+    ruler.set_sections([(2.0, 18.0, "Intro"), (18.0, 90.0, "B")])
+    ruler.set_position(5.0)
+    assert ruler.accessibleDescription() == "Intro"
+    _mouse(ruler, QEvent.Type.MouseMove, _middle(ruler, 0))
+    assert ruler.toolTip().startswith("Intro, ")
+    ruler.set_position(20.0)
+    assert ruler.accessibleDescription() == "Section B"
+
+
+def test_long_names_are_cut_to_fit_their_block(ruler):
+    assert ruler.fitted_label("A", 40) == "A"
+    cut = ruler.fitted_label("Guitar solo and outro", 40)
+    assert cut.endswith("\u2026") and len(cut) > 1
+    assert ruler.fitted_label("Guitar solo and outro", 6) == ""
+
+
+def _apply_edit(controls, edit):
+    edited = []
+    controls.sections_edited.connect(lambda: edited.append(True))
+    edit()
+    return bool(edited)
+
+
+def test_controls_apply_and_announce_edits(controls):
+    controls.restore_sections(SECTIONS)
+    ruler = controls.waveform_panel.section_ruler
+    assert controls.section_edits is None and not ruler.is_edited()
+
+    assert _apply_edit(controls, lambda: controls.rename_section(0, "Intro"))
+    assert controls.sections[0] == (2.0, 18.0, "Intro")
+    assert ruler.sections() == controls.sections and ruler.is_edited()
+    # Detection's own sections stay as found.
+    assert controls._player.sections == SECTIONS
+
+    controls.merge_section_with_next(0)
+    assert controls.sections[0] == (2.0, 34.0, "Intro")
+    controls.split_section_at(20.0)
+    assert controls.sections[:2] == [(2.0, 20.0, "Intro"), (20.0, 34.0, "Intro")]
+    controls.move_section_boundary(1, 25.0)
+    assert controls.sections[1] == (25.0, 34.0, "Intro")
+
+    assert _apply_edit(controls, controls.reset_sections)
+    assert controls.sections == SECTIONS and not ruler.is_edited()
+
+
+def test_an_edit_that_cannot_happen_changes_and_announces_nothing(controls):
+    controls.restore_sections(SECTIONS)
+    assert not _apply_edit(controls, lambda: controls.rename_section(0, " "))
+    assert not _apply_edit(controls, lambda: controls.merge_section_with_next(4))
+    assert not _apply_edit(controls, controls.reset_sections)
+    assert controls.section_edits is None
+
+
+def test_edits_land_on_the_ruler_bar_lines(controls):
+    controls.restore_sections(SECTIONS)
+    controls.restore_beat_times([], [float(t) for t in range(2, 92, 4)])
+    controls.split_section_at(25.0)
+    assert controls.sections[1] == (18.0, 26.0, "B")
+
+
+def test_edits_outlast_a_new_detection_and_a_failed_one(controls):
+    controls.set_section_edits([(2.0, 90.0, "Song")])
+    _complete(controls, DetectionResult(sections=SECTIONS))
+    ruler = controls.waveform_panel.section_ruler
+    assert ruler.sections() == [(2.0, 90.0, "Song")]
+    assert controls._player.sections == SECTIONS
+
+    worker = MagicMock()
+    worker.region = None
+    controls.sender = lambda: worker
+    controls._on_detect_error("boom")
+    assert ruler.sections() == [(2.0, 90.0, "Song")]
+    assert ruler.placeholder_text() == ""
+
+
+def test_section_loops_use_the_edited_sections(controls):
+    controls.restore_sections(SECTIONS)
+    controls.move_section_boundary(1, 20.0)
+    controls._player.current_seconds = 19.0
+    controls.loop_current_section()
+    player = controls._player
+    assert (player.loop_a, player.loop_b) == (2.0, 20.0)
+
+
+def test_closing_the_song_forgets_its_edits(controls):
+    controls.set_section_edits([(2.0, 90.0, "Song")])
+    controls.clear_song()
+    assert controls.section_edits is None
