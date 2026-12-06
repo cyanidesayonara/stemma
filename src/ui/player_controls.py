@@ -62,7 +62,14 @@ from src.ui.styles import (
     recording_color,
 )
 from src.ui.transport_bar import TransportBar
-from src.song_sections import section_index_at
+from src.song_sections import (
+    merge_with_next,
+    move_boundary,
+    rename_section,
+    section_index_at,
+    section_name,
+    split_section,
+)
 from src.ui.chord_lane import splice_chords
 from src.ui.waveform_panel import WaveformPanel
 from src.waveform import compute_stem_peaks
@@ -132,6 +139,9 @@ class PlayerControls(QWidget):
     loop_changed = Signal()
     # A loop was saved, renamed, or deleted (#299).
     saved_loops_changed = Signal()
+    # A section was renamed, moved, split, or merged, or the edits reset
+    # (#309).
+    sections_edited = Signal()
 
     def __init__(self, player: MultiTrackPlayer,
                  parent: QWidget | None = None) -> None:
@@ -181,6 +191,9 @@ class PlayerControls(QWidget):
         self._closing = False
         # The open song's saved loops, kept in start-time order (#299).
         self._saved_loops: tuple[SavedLoop, ...] = ()
+        # The open song's sections as the user edited them, or None to show
+        # the detected ones (#309).
+        self._section_edits: list[tuple[float, float, str]] | None = None
         self._key_conf: str = ""
         self._bpm_conf: str = ""
         self._detected_key_raw: str = ""
@@ -438,6 +451,12 @@ class PlayerControls(QWidget):
         )
         self._waveform_panel.seek_requested.connect(self._on_waveform_seek)
         self._section_ruler.loop_requested.connect(self.loop_section)
+        ruler = self._section_ruler
+        ruler.rename_requested.connect(self.request_rename_section)
+        ruler.boundary_moved.connect(self.move_section_boundary)
+        ruler.split_requested.connect(self.split_section_at)
+        ruler.merge_requested.connect(self.merge_section_with_next)
+        ruler.reset_requested.connect(self.reset_sections)
 
         practice = self._practice_rack
         practice.loop_a_requested.connect(self.set_loop_a)
@@ -698,6 +717,7 @@ class PlayerControls(QWidget):
         """Return to the empty logo state."""
         self._detach_detection_worker()
         self.set_saved_loops(())
+        self._section_edits = None
         self.set_stem_names([])
         self._hint_label.setText("Drop an audio file or use File > Import")
         self._cached_stem_peaks = None
@@ -1087,7 +1107,7 @@ class PlayerControls(QWidget):
 
     def loop_section_at(self, seconds: float) -> None:
         """Loop the section playing at *seconds*, if there is one."""
-        sections = self._player.sections or []
+        sections = self.sections
         index = section_index_at(sections, seconds)
         if index is not None:
             start, end, _ = sections[index]
@@ -1147,7 +1167,7 @@ class PlayerControls(QWidget):
         if region is None:
             return ""
         return default_loop_name(
-            region[0], region[1], self._player.sections, self._saved_loops,
+            region[0], region[1], self.sections, self._saved_loops,
         )
 
     def save_current_loop(self, name: str | None = None) -> SavedLoop | None:
@@ -1309,7 +1329,80 @@ class PlayerControls(QWidget):
     ) -> None:
         """Restore previously detected sections from QSettings."""
         self._player.set_sections(sections)
-        self._section_ruler.set_sections(self._player.sections)
+        self._show_sections()
+
+    # -- Editing sections (#309) ---------------------------------------------
+
+    @property
+    def sections(self) -> list[tuple[float, float, str]]:
+        """The sections shown: the user's edits, else the detected ones."""
+        if self._section_edits is not None:
+            return list(self._section_edits)
+        return list(self._player.sections or [])
+
+    @property
+    def section_edits(self) -> tuple[tuple[float, float, str], ...] | None:
+        """The open song's edited sections, or None when unedited."""
+        if self._section_edits is None:
+            return None
+        return tuple(self._section_edits)
+
+    def set_section_edits(self, sections) -> None:
+        """Show the edits of the song just opened (stores nothing)."""
+        self._section_edits = (
+            None if sections is None
+            else [(float(s), float(e), str(label)) for s, e, label in sections]
+        )
+        self._show_sections()
+
+    def _show_sections(self) -> None:
+        self._section_ruler.set_sections(self.sections)
+        self._section_ruler.set_edited(self._section_edits is not None)
+
+    def _change_sections(self, sections) -> None:
+        if sections is None:
+            return
+        self.set_section_edits(sections)
+        self.sections_edited.emit()
+
+    def rename_section(self, index: int, name: str) -> None:
+        """Rename section *index*; a blank name changes nothing."""
+        self._change_sections(rename_section(self.sections, index, name))
+
+    def request_rename_section(self, index: int) -> None:
+        """Ask for a new name for section *index*."""
+        sections = self.sections
+        if not 0 <= index < len(sections):
+            return
+        name, ok = QInputDialog.getText(
+            self, "Rename Section", "Name:",
+            text=section_name(sections[index][2]),
+        )
+        if ok:
+            self.rename_section(index, name)
+
+    def move_section_boundary(self, index: int, seconds: float) -> None:
+        """Move section *index*'s start (and the previous one's end)."""
+        self._change_sections(move_boundary(
+            self.sections, index, seconds, self._section_ruler.bar_lines(),
+        ))
+
+    def split_section_at(self, seconds: float) -> None:
+        """Cut the section at *seconds* in two, on the nearest bar line."""
+        self._change_sections(split_section(
+            self.sections, seconds, self._section_ruler.bar_lines(),
+        ))
+
+    def merge_section_with_next(self, index: int) -> None:
+        """Join section *index* and the one after it."""
+        self._change_sections(merge_with_next(self.sections, index))
+
+    def reset_sections(self) -> None:
+        """Forget the edits and show the detected sections again."""
+        if self._section_edits is None:
+            return
+        self.set_section_edits(None)
+        self.sections_edited.emit()
 
     def set_section_ruler_visible(self, visible: bool) -> None:
         """Show or hide the section ruler above the stem lanes (View menu)."""
@@ -1924,6 +2017,7 @@ class PlayerControls(QWidget):
         """Restore beat times from a saved session and update UI."""
         self._player.set_beat_times(beat_times, downbeat_times)
         self._chord_lane.set_downbeats(downbeat_times)
+        self._section_ruler.set_bar_lines(downbeat_times)
         self._update_sync_btn_state(len(beat_times) >= 2)
 
     def _on_detect_completed(self, result: DetectionResult) -> None:
@@ -1982,10 +2076,11 @@ class PlayerControls(QWidget):
         if region is None:
             # Bar lines keep the whole song's downbeats.
             self._chord_lane.set_downbeats(result.downbeat_times)
+            self._section_ruler.set_bar_lines(result.downbeat_times)
             # Sections describe the whole song: a loop re-detection, which
             # finds none, leaves them as they are.
             self._player.set_sections(result.sections)
-            self._section_ruler.set_sections(self._player.sections)
+            self._show_sections()
         self._chord_lane.set_detecting(False)
         self._section_ruler.set_detecting(False)
         if region is None:
@@ -2008,7 +2103,10 @@ class PlayerControls(QWidget):
             self._player.set_chord_sequence([])
             self._chord_lane.set_detection_failed()
             self._player.set_sections([])
-            self._section_ruler.set_detection_failed()
+            if self._section_edits is None:
+                self._section_ruler.set_detection_failed()
+            else:
+                self._section_ruler.set_detecting(False)
         else:
             # A failed loop re-detection leaves the song's chords as they
             # were, in the player, the badge, and the lane alike.
@@ -2111,6 +2209,7 @@ class PlayerControls(QWidget):
             return
         self._player.set_beat_times(result.beat_times, result.downbeat_times)
         self._chord_lane.set_downbeats(result.downbeat_times)
+        self._section_ruler.set_bar_lines(result.downbeat_times)
         self._update_sync_btn_state(len(result.beat_times) >= 2)
         if result.bpm > 0:
             self._bpm_conf = result.bpm_confidence
@@ -2372,7 +2471,8 @@ class PlayerControls(QWidget):
         ruler = self._section_ruler
         ruler.clear()
         ruler.set_total_seconds(self._player.total_seconds)
-        ruler.set_sections(self._player.sections)
+        ruler.set_bar_lines(self._player.downbeat_times)
+        self._show_sections()
         ruler.set_loop(self._player.loop_a, self._player.loop_b)
 
     def _sync_waveform_lane_capacity(self) -> None:

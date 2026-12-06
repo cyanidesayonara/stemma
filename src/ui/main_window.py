@@ -1672,6 +1672,9 @@ class MainWindow(QMainWindow):
         self._player_controls.saved_loops_changed.connect(
             self._store_practice_state
         )
+        self._player_controls.sections_edited.connect(
+            self._store_practice_state
+        )
         self._player.speed_changed.connect(
             lambda _speed: self._store_practice_state()
         )
@@ -1873,10 +1876,11 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(f"{song.artist} \u2014 {song.title} \u2014 stemma")
         self._load_existing_recordings(song.stems_path)
         # Before either restore below: both end in a store of the practice
-        # state, which would otherwise write the song's saved loops away.
-        self._player_controls.set_saved_loops(
-            self._practice_state(song_id).saved_loops
-        )
+        # state, which would otherwise write the song's saved loops and
+        # section edits away.
+        practice = self._practice_state(song_id)
+        self._player_controls.set_saved_loops(practice.saved_loops)
+        self._player_controls.set_section_edits(practice.sections)
 
         if self._session_restore_song_id == song_id:
             self._session_restore_song_id = None
@@ -1914,7 +1918,8 @@ class MainWindow(QMainWindow):
         self._store_practice_state()
 
     def _store_practice_state(self) -> None:
-        """Remember the open song's loop, speed, and pitch."""
+        """Remember the open song's loop, speed, pitch, saved loops, and
+        section edits."""
         song_id = self._current_song_id
         if song_id is None or self._restoring_practice:
             return
@@ -1925,6 +1930,7 @@ class MainWindow(QMainWindow):
             speed=self._player.speed,
             pitch=self._player.pitch_semitones,
             saved_loops=self._player_controls.saved_loops,
+            sections=self._player_controls.section_edits,
         )
         # Defaults are stored too: a reset song must not look like one whose
         # values are still in an old session.
@@ -2899,9 +2905,9 @@ class MainWindow(QMainWindow):
             self._player_controls.restore_loop_state(None, None, False)
             # The song's own saved loops (none for a new import), never the
             # list of the song open before (#299).
-            self._player_controls.set_saved_loops(
-                self._practice_state(song_id).saved_loops
-            )
+            practice = self._practice_state(song_id)
+            self._player_controls.set_saved_loops(practice.saved_loops)
+            self._player_controls.set_section_edits(practice.sections)
         finally:
             self._restoring_practice = False
         self._player.set_recording_song_dir(song.stems_path)

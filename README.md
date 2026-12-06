@@ -71,8 +71,10 @@ Website, with a playable mixer demo: https://cyanidesayonara.github.io/stemma/
 - Song sections (experimental): a ruler above the stem waveforms splits
   the song into sections on its bar lines, with the same letter for
   sections that sound alike. Click a section to jump to it; double-click
-  it, or press Shift+L, to loop it bar-accurately. View > Song Sections
-  hides it.
+  it, or press Shift+L, to loop it bar-accurately. Right-click a section
+  to rename, split, or merge it, and drag the line between two sections to
+  move it; edits are kept per song and can be reset to what was detected.
+  View > Song Sections hides it.
 - Metronome with tap tempo, beat sync to the track, and a nudge offset;
   optional count-in before playback and before each loop repeat.
 

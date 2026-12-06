@@ -4,18 +4,27 @@ import numpy as np
 import pytest
 
 from src.song_sections import (
+    MAX_SECTION_NAME_LENGTH,
+    MIN_EDITED_SECTION_S,
     MIN_SECTION_BARS,
     bar_grid,
+    clean_section_name,
     confirm_boundaries,
     detect_sections,
     label_segments,
     merge_repeats,
+    merge_with_next,
+    move_boundary,
     novelty,
     parse_sections,
     pick_boundaries,
+    rename_section,
     section_index_at,
+    section_name,
     section_scale,
     self_similarity,
+    snap_to_bar,
+    split_section,
 )
 
 SR = 22050
@@ -362,3 +371,75 @@ class TestQueries:
         assert parse_sections(raw) == [
             (0.0, 1.0, "A"), (1.0, 2.0, "B"), (2.0, 4.0, "C"),
         ]
+
+
+# -- Editing (#309) -------------------------------------------------------------
+
+EDIT_SECTIONS = [(2.0, 18.0, "A"), (18.0, 34.0, "B"), (34.0, 50.0, "A")]
+BARS = [2.0 + 2.0 * i for i in range(25)]  # every 2 s from 2 to 50
+
+
+@pytest.mark.parametrize("label, expected", [
+    ("A", "Section A"), ("Z", "Section Z"), ("S27", "Section S27"),
+    ("Chorus", "Chorus"), ("a", "a"), ("S", "Section S"), ("S1x", "S1x"), ("S\u00b2", "S\u00b2"),
+])
+def test_section_name(label, expected):
+    assert section_name(label) == expected
+
+
+def test_clean_section_name_trims_and_caps():
+    assert clean_section_name("  Big   chorus ") == "Big chorus"
+    assert len(clean_section_name("x" * 100)) == MAX_SECTION_NAME_LENGTH
+    assert clean_section_name("   ") == ""
+
+
+def test_snap_to_bar():
+    assert snap_to_bar(9.1, BARS, 0.0, 50.0) == 10.0
+    # The nearest bar line in range, not the nearest overall.
+    assert snap_to_bar(9.1, BARS, 11.0, 50.0) == 12.0
+    assert snap_to_bar(9.1, BARS, 10.5, 11.5) is None
+    # No bar lines: the time itself, kept in range.
+    assert snap_to_bar(9.1, [], 0.0, 50.0) == 9.1
+    assert snap_to_bar(60.0, [], 0.0, 50.0) == 50.0
+    assert snap_to_bar(5.0, [], 6.0, 5.0) is None
+
+
+def test_rename_section():
+    edited = rename_section(EDIT_SECTIONS, 1, "  Chorus ")
+    assert edited == [(2.0, 18.0, "A"), (18.0, 34.0, "Chorus"), (34.0, 50.0, "A")]
+    assert EDIT_SECTIONS[1][2] == "B"  # the input is left alone
+    assert rename_section(EDIT_SECTIONS, 1, "  ") is None
+    assert rename_section(EDIT_SECTIONS, 3, "Solo") is None
+
+
+def test_move_boundary_lands_on_a_bar_line():
+    edited = move_boundary(EDIT_SECTIONS, 1, 21.3, BARS)
+    assert edited == [(2.0, 22.0, "A"), (22.0, 34.0, "B"), (34.0, 50.0, "A")]
+
+
+def test_move_boundary_keeps_both_sides_long_enough():
+    edited = move_boundary(EDIT_SECTIONS, 1, 100.0)
+    assert edited[1] == (34.0 - MIN_EDITED_SECTION_S, 34.0, "B")
+    edited = move_boundary(EDIT_SECTIONS, 1, -5.0)
+    assert edited[0] == (2.0, 2.0 + MIN_EDITED_SECTION_S, "A")
+    # The first section's start is not a line between two sections.
+    assert move_boundary(EDIT_SECTIONS, 0, 5.0) is None
+    assert move_boundary(EDIT_SECTIONS, 3, 5.0) is None
+
+
+def test_split_section_cuts_on_a_bar_line_and_keeps_the_name():
+    edited = split_section(EDIT_SECTIONS, 25.1, BARS)
+    assert edited == [
+        (2.0, 18.0, "A"), (18.0, 26.0, "B"), (26.0, 34.0, "B"),
+        (34.0, 50.0, "A"),
+    ]
+    assert split_section(EDIT_SECTIONS, 70.0, BARS) is None
+    # No room: a section of one bar cannot be cut on a bar line.
+    assert split_section([(2.0, 4.0, "A")], 3.0, BARS) is None
+
+
+def test_merge_with_next_keeps_the_first_name():
+    edited = merge_with_next(EDIT_SECTIONS, 0)
+    assert edited == [(2.0, 34.0, "A"), (34.0, 50.0, "A")]
+    assert merge_with_next(EDIT_SECTIONS, 2) is None
+    assert merge_with_next(EDIT_SECTIONS, -1) is None

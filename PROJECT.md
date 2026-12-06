@@ -301,6 +301,14 @@ stemma/
     Loop re-detections leave the sections alone. The blocks are cached;
     a frame repaints only when the current section or playhead pixel
     changes. View > Song Sections (Experimental) hides it.
+    Sections are editable (#309): dragging the line between two sections
+    moves it to the nearest bar line, and the right-click menu renames,
+    splits, merges, or resets them. The ruler only emits requests;
+    `PlayerControls` applies the pure edits in `song_sections.py` and
+    stores the result in the song's `PracticeState.sections` (None shows
+    the detected sections). The player's `sections` stay the detected
+    ones, which is what the detection cache saves; section loops and loop
+    names use the edited ones.
   - **`song_info_bar.py`** — Key, live chord, and tempo readout strip.
   - **`practice_rack.py`** — Loop and Trainer, Speed and Pitch, and
     Metronome and Count-in cards, which wrap to two rows in narrow windows.

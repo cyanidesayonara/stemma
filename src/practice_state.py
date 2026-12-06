@@ -1,5 +1,6 @@
 """Per-song practice state: the loop region, speed, and pitch last used,
-and the loops saved for the song.
+the loops saved for the song, and the song's sections as the user edited
+them.
 
 Kept in the settings store next to the per-song detection results rather
 than in ``library.json``: it changes on every loop or speed adjustment, and
@@ -13,6 +14,7 @@ import json
 import math
 
 from src.player import PITCH_MAX_SEMITONES, PITCH_MIN_SEMITONES, SPEED_PRESETS
+from src.song_sections import clean_section_name, parse_sections, section_name
 
 # A song keeps at most this many saved loops (#299): enough for every hard
 # spot in a long song, few enough for one menu.
@@ -109,16 +111,28 @@ def unique_loop_name(name: str, taken) -> str:
 def default_loop_name(a: float, b: float, sections, taken) -> str:
     """The name a new loop is offered: its section, else its times.
 
-    A loop over exactly one detected section is "Section B"; any other is
-    "1:40-3:00". Either is numbered if a saved loop already has it.
+    A loop over exactly one section is named for it ("Section B", or
+    "Chorus" once renamed); any other is "1:40-3:00". Either is numbered if
+    a saved loop already has it.
     """
-    for start, end, letter in sections or ():
+    for start, end, label in sections or ():
         if (
             abs(start - a) <= _SECTION_TOLERANCE_S
             and abs(end - b) <= _SECTION_TOLERANCE_S
         ):
-            return unique_loop_name(f"Section {letter}", taken)
+            return unique_loop_name(section_name(label), taken)
     return unique_loop_name(f"{_clock(a)}-{_clock(b)}", taken)
+
+
+def _edited_sections(value) -> tuple[tuple[float, float, str], ...] | None:
+    """Parse the stored section edits; None (use detection) when unusable."""
+    if not isinstance(value, list):
+        return None
+    sections = tuple(
+        (start, end, clean_section_name(label) or "A")
+        for start, end, label in parse_sections(value)
+    )
+    return sections or None
 
 
 @dataclass(frozen=True)
@@ -131,6 +145,9 @@ class PracticeState:
     speed: float = 1.0
     pitch: int = 0
     saved_loops: tuple[SavedLoop, ...] = ()
+    # The song's sections as the user edited them (#309), or None to show
+    # what detection found.
+    sections: tuple[tuple[float, float, str], ...] | None = None
 
     @property
     def is_default(self) -> bool:
@@ -172,6 +189,7 @@ class PracticeState:
             speed=float(speed),
             pitch=max(PITCH_MIN_SEMITONES, min(PITCH_MAX_SEMITONES, pitch)),
             saved_loops=_saved_loops(data.get("saved_loops")),
+            sections=_edited_sections(data.get("sections")),
         )
 
     def badge_text(self) -> str:

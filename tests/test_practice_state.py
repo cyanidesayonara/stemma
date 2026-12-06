@@ -232,6 +232,35 @@ class TestSavedLoopNames:
         assert unique_loop_name(" solo ", taken) == "solo 2"
 
 
+class TestSectionEdits:
+    EDITS = ((2.0, 18.0, "Intro"), (18.0, 34.0, "B"))
+
+    def test_round_trip(self):
+        state = PracticeState(sections=self.EDITS)
+        assert PracticeState.from_json(state.to_json()) == state
+        assert not state.is_default
+
+    def test_unedited_is_none(self):
+        assert PracticeState.from_json("{}").sections is None
+        assert PracticeState().is_default
+
+    @pytest.mark.parametrize("value", [None, "x", 3, {}, [], [[1, 0, "A"]]])
+    def test_unusable_edits_show_detection(self, value):
+        raw = json.dumps({"sections": value})
+        assert PracticeState.from_json(raw).sections is None
+
+    def test_names_are_cleaned(self):
+        raw = json.dumps({"sections": [[0, 5, "  Big   intro "], [5, 9, " "]]})
+        assert PracticeState.from_json(raw).sections == (
+            (0.0, 5.0, "Big intro"), (5.0, 9.0, "A"),
+        )
+
+    def test_a_loop_over_a_renamed_section_takes_its_name(self):
+        sections = [(0.0, 20.0, "Verse"), (20.0, 40.0, "B")]
+        assert default_loop_name(0.0, 20.0, sections, ()) == "Verse"
+        assert default_loop_name(20.0, 40.0, sections, ()) == "Section B"
+
+
 class TestWindow:
     def test_each_song_keeps_its_own_state(self, window):
         first, second = [s.id for s in window._library.songs]
@@ -667,3 +696,50 @@ class TestSavedLoopsInWindow:
         )
         window._library_panel.refresh()
         assert "2 saved loops" in _row(window, song_id).toolTip()
+
+
+class TestSectionEditsInWindow:
+    SECTIONS = [(0.0, 4.0, "A"), (4.0, 7.0, "B"), (7.0, 10.0, "A")]
+
+    def test_edits_are_kept_per_song_and_come_back(self, window):
+        first, second = [s.id for s in window._library.songs]
+        controls = window._player_controls
+        _open(window, first)
+        controls.restore_sections(self.SECTIONS)
+        controls.rename_section(1, "Chorus")
+        edited = window._practice_state(first).sections
+        assert edited == ((0.0, 4.0, "A"), (4.0, 7.0, "Chorus"), (7.0, 10.0, "A"))
+
+        _open(window, second)
+        assert controls.section_edits is None
+
+        _open(window, first)
+        assert controls.section_edits == edited
+        assert controls.waveform_panel.section_ruler.sections() == list(edited)
+
+    def test_a_restored_session_keeps_the_edits(self, window):
+        song_id = window._library.songs[0].id
+        stored = PracticeState(sections=((0.0, 10.0, "Whole song"),))
+        window._settings.setValue(f"practice/{song_id}", stored.to_json())
+        _relaunch(window, song_id)
+        assert window._player_controls.section_edits == stored.sections
+        assert window._practice_state(song_id).sections == stored.sections
+
+    def test_reset_forgets_the_edits(self, window):
+        song_id = window._library.songs[0].id
+        controls = window._player_controls
+        _open(window, song_id)
+        controls.restore_sections(self.SECTIONS)
+        controls.merge_section_with_next(0)
+        assert window._practice_state(song_id).sections is not None
+        controls.reset_sections()
+        assert window._practice_state(song_id).sections is None
+        assert controls.waveform_panel.section_ruler.sections() == self.SECTIONS
+
+    def test_saving_a_loop_over_a_renamed_section_uses_its_name(self, window):
+        controls = window._player_controls
+        _open(window, window._library.songs[0].id)
+        controls.restore_sections(self.SECTIONS)
+        controls.rename_section(1, "Solo")
+        controls.loop_section_at(5.0)
+        assert controls.save_current_loop().name == "Solo"

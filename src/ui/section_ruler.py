@@ -5,6 +5,11 @@ axis, labelled with letters that repeat for sections that sound alike.
 Click a section to jump to its start; double-click it to loop it. Its
 bounds are bar lines, so the loop keeps the song's time.
 
+Sections can be edited (#309): drag the line between two sections to move
+it (it lands on a bar line), or right-click a section to rename, split, or
+merge it, or to go back to the detected sections. The ruler only asks; the
+player controls make the change and store it.
+
 The blocks and letters are cached in a pixmap; each frame adds only the
 current section's highlight, the looped section's outline, and the
 playhead, and frames come from the existing 20 Hz position updates.
@@ -15,6 +20,7 @@ from __future__ import annotations
 from PySide6.QtCore import QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QColor,
+    QContextMenuEvent,
     QFont,
     QFontMetrics,
     QMouseEvent,
@@ -23,9 +29,14 @@ from PySide6.QtGui import (
     QPen,
     QPixmap,
 )
-from PySide6.QtWidgets import QApplication, QSizePolicy, QWidget
+from PySide6.QtWidgets import QApplication, QMenu, QSizePolicy, QWidget
 
-from src.song_sections import section_index_at
+from src.song_sections import (
+    move_boundary,
+    section_index_at,
+    section_name,
+    split_section,
+)
 from src.ui.styles import DARK_COLORS
 from src.ui.waveform_stack_widget import (
     _LABEL_PADDING,
@@ -40,6 +51,8 @@ _PLACEHOLDER_INSET = 6
 # Loop points come back from the player in whole frames: a loop within
 # this of a section's bounds is that section.
 _LOOP_TOLERANCE_S = 0.01
+# How near the line between two sections, in pixels, a press grabs it.
+_EDGE_GRAB_PX = 4.0
 
 PLACEHOLDER_DETECTING = "Finding sections..."
 PLACEHOLDER_NONE = "No clear sections found"
@@ -52,6 +65,7 @@ _HELP = (
     "Song sections (experimental): guessed from the harmony, sound, and "
     "loudness of each bar. Sections with the same letter sound alike."
 )
+_EDGE_TIP = "Drag to move this section line (it lands on a bar line)."
 
 
 def _font(px: int, bold: bool = False) -> QFont:
@@ -66,6 +80,11 @@ class SectionRulerWidget(QWidget):
 
     seek_requested = Signal(float)  # Emits seconds
     loop_requested = Signal(float, float)  # Emits (start_s, end_s)
+    rename_requested = Signal(int)  # Emits the section index
+    boundary_moved = Signal(int, float)  # Emits (section index, new start_s)
+    split_requested = Signal(float)  # Emits seconds
+    merge_requested = Signal(int)  # Emits the first of two sections
+    reset_requested = Signal()  # Back to the detected sections
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -76,6 +95,13 @@ class SectionRulerWidget(QWidget):
         self._detecting = False
         self._failed = False
         self._awaiting_separation = False
+        self._edited = False
+        self._bar_lines: list[float] = []
+        # While a section line is dragged: its section index, where it
+        # would land, and the sections as they would be if let go there.
+        self._drag_index: int | None = None
+        self._drag_seconds: float | None = None
+        self._preview: list[tuple[float, float, str]] | None = None
         self._frame_key: tuple | None = None
         self._blocks_cache: QPixmap | None = None
         self._blocks_cache_key: tuple | None = None
@@ -129,6 +155,20 @@ class SectionRulerWidget(QWidget):
     def sections(self) -> list[tuple[float, float, str]]:
         return list(self._sections)
 
+    def set_edited(self, edited: bool) -> None:
+        """Whether the sections shown are the user's edits (#309)."""
+        self._edited = bool(edited)
+
+    def is_edited(self) -> bool:
+        return self._edited
+
+    def set_bar_lines(self, bar_lines) -> None:
+        """The song's bar lines (downbeats), where edited lines land."""
+        self._bar_lines = sorted(float(t) for t in bar_lines or ())
+
+    def bar_lines(self) -> list[float]:
+        return list(self._bar_lines)
+
     def set_total_seconds(self, total: float) -> None:
         self._total = max(0.0, float(total))
         self._invalidate()
@@ -174,6 +214,9 @@ class SectionRulerWidget(QWidget):
         self._detecting = False
         self._failed = False
         self._awaiting_separation = False
+        self._edited = False
+        self._bar_lines = []
+        self._end_drag()
         self._update_accessible_description()
         self._invalidate()
 
@@ -203,7 +246,7 @@ class SectionRulerWidget(QWidget):
 
     def _update_accessible_description(self) -> None:
         index = self.current_index()
-        text = "" if index is None else f"Section {self._sections[index][2]}"
+        text = "" if index is None else section_name(self._sections[index][2])
         if self.accessibleDescription() != text:
             self.setAccessibleDescription(text)
 
@@ -249,11 +292,15 @@ class SectionRulerWidget(QWidget):
             return float(_LABEL_WIDTH)
         return _LABEL_WIDTH + seconds / self._total * self._span()
 
+    def _shown_sections(self) -> list[tuple[float, float, str]]:
+        """The sections drawn: a dragged line's preview, else the real ones."""
+        return self._preview if self._preview is not None else self._sections
+
     def blocks(self) -> list[tuple[float, float, str]]:
         """(left, right, label) of each section."""
         return [
             (self.x_for(s), self.x_for(e), label)
-            for s, e, label in self._sections
+            for s, e, label in self._shown_sections()
         ]
 
     def _block_rect(self, left: float, right: float) -> QRectF:
@@ -264,14 +311,36 @@ class SectionRulerWidget(QWidget):
         # One pixel short so neighbouring sections read as separate.
         return rect.adjusted(0, 0, -1, 0) if rect.width() > 2 else rect
 
+    def seconds_at(self, x: float) -> float:
+        """The song time at *x* on the stem lanes' axis."""
+        return max(0.0, (x - _LABEL_WIDTH) / self._span() * self._total)
+
     def _index_at(self, x: float) -> int | None:
         if (
             x < _LABEL_WIDTH or self._total <= 0 or not self._sections
             or self.placeholder_text()
         ):
             return None
-        seconds = (x - _LABEL_WIDTH) / self._span() * self._total
-        return section_index_at(self._sections, seconds)
+        return section_index_at(self._sections, self.seconds_at(x))
+
+    def boundary_at(self, x: float) -> int | None:
+        """The section whose start line is under *x*, if it can be dragged.
+
+        Only a line between two touching sections moves; the first
+        section's start and the last one's end stay where detection put
+        them.
+        """
+        if x < _LABEL_WIDTH or self._total <= 0 or self.placeholder_text():
+            return None
+        best, best_distance = None, _EDGE_GRAB_PX
+        for i in range(1, len(self._sections)):
+            start = self._sections[i][0]
+            if abs(self._sections[i - 1][1] - start) > _LOOP_TOLERANCE_S:
+                continue
+            distance = abs(self.x_for(start) - x)
+            if distance <= best_distance:
+                best, best_distance = i, distance
+        return best
 
     def _shade(self, label: str) -> QColor:
         """Alternate two shades by letter, so A and B read apart."""
@@ -352,17 +421,33 @@ class SectionRulerWidget(QWidget):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(fill)
         painter.drawRoundedRect(rect, 3.0, 3.0)
-        width = self._label_metrics.horizontalAdvance(label)
-        if width + _LABEL_SLACK <= rect.width():
-            painter.setFont(_font(10, bold=True))
+        painter.setFont(_font(10, bold=True))
+        # Measured with the painter's own metrics: on some targets (the
+        # offscreen render) they differ from a standalone QFontMetrics.
+        text = self.fitted_label(label, rect.width(), painter.fontMetrics())
+        if text:
             painter.setPen(ink)
-            painter.drawText(rect, int(Qt.AlignmentFlag.AlignCenter), label)
+            painter.drawText(rect, int(Qt.AlignmentFlag.AlignCenter), text)
+
+    def fitted_label(
+        self, label: str, width: float, metrics: QFontMetrics | None = None,
+    ) -> str:
+        """*label* as it fits in a block *width* wide: whole, cut short with
+        an ellipsis (a renamed section), or "" when not even that fits."""
+        room = int(width - _LABEL_SLACK)
+        if room <= 0:
+            return ""
+        text = (metrics or self._label_metrics).elidedText(
+            label, Qt.TextElideMode.ElideRight, room,
+        )
+        # An ellipsis alone says nothing.
+        return text if text == label or len(text) > 1 else ""
 
     def _blocks_pixmap(self) -> QPixmap:
         """Every section's block and letter, rebuilt only on change."""
         dpr = self.devicePixelRatioF()
         key = (
-            self.width(), dpr, self._total, tuple(self._sections),
+            self.width(), dpr, self._total, tuple(self._shown_sections()),
             self._colors_key,
         )
         if self._blocks_cache is not None and key == self._blocks_cache_key:
@@ -419,25 +504,72 @@ class SectionRulerWidget(QWidget):
     def _section_tooltip(self, index: int) -> str:
         start, end, label = self._sections[index]
         return (
-            f"Section {label}, {format_loop_time(start)}"
+            f"{section_name(label)}, {format_loop_time(start)}"
             f"–{format_loop_time(end)}\n"
             "Click to jump to it, double-click to loop it (Shift+L loops "
             "the section playing).\n"
+            "Right-click to rename, split, or merge it; drag the line "
+            "between two sections to move it.\n"
             "Experimental: sections with the same letter sound alike."
         )
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
-        index = self._index_at(event.position().x())
-        shape = (
-            Qt.CursorShape.PointingHandCursor if index is not None
-            else Qt.CursorShape.ArrowCursor
-        )
+        x = event.position().x()
+        if self._drag_index is not None:
+            self._drag_to(x)
+            super().mouseMoveEvent(event)
+            return
+        edge = self.boundary_at(x)
+        index = self._index_at(x)
+        if edge is not None:
+            shape = Qt.CursorShape.SplitHCursor
+            tip = _EDGE_TIP
+        elif index is not None:
+            shape = Qt.CursorShape.PointingHandCursor
+            tip = self._section_tooltip(index)
+        else:
+            shape = Qt.CursorShape.ArrowCursor
+            tip = _HELP
         if self.cursor().shape() != shape:
             self.setCursor(shape)
-        tip = _HELP if index is None else self._section_tooltip(index)
         if self.toolTip() != tip:
             self.setToolTip(tip)
         super().mouseMoveEvent(event)
+
+    # -- Dragging a section line --
+
+    def _drag_to(self, x: float) -> None:
+        """Preview the dragged line at the bar line nearest *x*."""
+        index = self._drag_index
+        moved = move_boundary(
+            self._sections, index, self.seconds_at(x), self._bar_lines,
+        )
+        if moved is None:
+            return
+        seconds = moved[index][0]
+        if seconds != self._drag_seconds:
+            self._drag_seconds = seconds
+            self._preview = moved
+            self.setToolTip(format_loop_time(seconds))
+            self._invalidate()
+
+    def _end_drag(self) -> None:
+        self._drag_index = None
+        self._drag_seconds = None
+        self._preview = None
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if (
+            event.button() == Qt.MouseButton.LeftButton
+            and self._drag_index is not None
+        ):
+            index, seconds = self._drag_index, self._drag_seconds
+            self._end_drag()
+            self._invalidate()
+            if seconds is not None and seconds != self._sections[index][0]:
+                self.boundary_moved.emit(index, seconds)
+            return
+        super().mouseReleaseEvent(event)
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         """Jump to the clicked section's start.
@@ -447,6 +579,13 @@ class SectionRulerWidget(QWidget):
         section), playback must carry on where it is rather than restart.
         """
         if event.button() != Qt.MouseButton.LeftButton:
+            return
+        edge = self.boundary_at(event.position().x())
+        if edge is not None:
+            self._pending_seek_timer.stop()
+            self._pending_seek = None
+            self._drag_index = edge
+            self._drag_seconds = self._sections[edge][0]
             return
         index = self._index_at(event.position().x())
         if index is None:
@@ -470,7 +609,66 @@ class SectionRulerWidget(QWidget):
             return
         self._pending_seek_timer.stop()
         self._pending_seek = None
+        if self.boundary_at(event.position().x()) is not None:
+            return
         index = self._index_at(event.position().x())
         if index is not None:
             start, end, _ = self._sections[index]
             self.loop_requested.emit(start, end)
+
+    # -- Editing menu --
+
+    def section_menu(self, x: float) -> QMenu | None:
+        """The right-click menu for the section at *x*, or None.
+
+        Rename, split here, merge with a neighbour, and go back to the
+        detected sections. Each item only emits a request.
+        """
+        if not self._sections or self._total <= 0 or self.placeholder_text():
+            return None
+        menu = QMenu(self)
+        index = self._index_at(x)
+        if index is not None:
+            seconds = self.seconds_at(x)
+            name = section_name(self._sections[index][2]).replace("&", "&&")
+            menu.addAction(f"Rename {name}...").triggered.connect(
+                lambda _checked=False, i=index: self.rename_requested.emit(i)
+            )
+            split = menu.addAction("Split Here")
+            split.setEnabled(
+                split_section(self._sections, seconds, self._bar_lines)
+                is not None
+            )
+            split.triggered.connect(
+                lambda _checked=False, t=seconds: self.split_requested.emit(t)
+            )
+            merge_prev = menu.addAction("Merge with Previous Section")
+            merge_prev.setEnabled(index > 0)
+            merge_prev.triggered.connect(
+                lambda _checked=False, i=index: self.merge_requested.emit(i - 1)
+            )
+            merge_next = menu.addAction("Merge with Next Section")
+            merge_next.setEnabled(index < len(self._sections) - 1)
+            merge_next.triggered.connect(
+                lambda _checked=False, i=index: self.merge_requested.emit(i)
+            )
+            menu.addSeparator()
+        reset = menu.addAction("Reset to Detected Sections")
+        reset.setEnabled(self._edited)
+        reset.triggered.connect(self.reset_requested.emit)
+        return menu
+
+    def contextMenuEvent(self, event: QContextMenuEvent) -> None:
+        if self._drag_index is not None:
+            return
+        if event.reason() == QContextMenuEvent.Reason.Mouse:
+            x = float(event.pos().x())
+        else:
+            x = self.x_for(self._position)
+        menu = self.section_menu(x)
+        if menu is None:
+            return
+        try:
+            menu.exec(event.globalPos())
+        finally:
+            menu.deleteLater()
