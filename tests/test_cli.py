@@ -367,6 +367,9 @@ def test_tui_without_portaudio_explains(monkeypatch, capsys):
             raise OSError("PortAudio library not found")
         return real_import(name, *args, **kwargs)
 
+    # Windows release builds do not install textual; stub it so this test
+    # reaches the PortAudio import path in any environment.
+    monkeypatch.setitem(sys.modules, "textual", object())
     monkeypatch.setattr(builtins, "__import__", fake_import)
     assert cli.tui_main(["main.py", "--tui"]) == 1
     err = capsys.readouterr().err
