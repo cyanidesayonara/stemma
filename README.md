@@ -1,10 +1,10 @@
 # stemma
 
-A Windows desktop music player with AI stem separation.
+A Windows and Linux desktop music player with AI stem separation.
 
 Import a song, separate it into stems (vocals, drums, bass, guitar, piano, other), mute/solo any stem, adjust volumes, and play along with your instrument.
 
-Latest stable release: **v3.5.0**.
+Latest stable release: **v3.6.0**.
 
 ## Download
 
@@ -12,13 +12,15 @@ Website, with a playable mixer demo: https://cyanidesayonara.github.io/stemma/
 
 **Microsoft Store (recommended):** [stemma on the Microsoft Store](https://apps.microsoft.com/detail/9p2w12l8f381)
 
-**Portable zip:** Download **stemma.zip** from the [latest GitHub Release](https://github.com/cyanidesayonara/stemma/releases/latest), extract anywhere, and run `stemma.exe`. No installation required. ONNX models download automatically on first import.
+**Portable zip (Windows):** Download **stemma.zip** from the [latest GitHub Release](https://github.com/cyanidesayonara/stemma/releases/latest) (or [itch.io](https://cyanidesayonara.itch.io/stemma)), extract anywhere, and run `stemma.exe`. No installation required. ONNX models download automatically on first import.
+
+**Linux AppImage:** Download **stemma-x86_64.AppImage** from the [latest GitHub Release](https://github.com/cyanidesayonara/stemma/releases/latest) (or [itch.io](https://cyanidesayonara.itch.io/stemma)), mark it executable (`chmod +x stemma-x86_64.AppImage`), and run it for the desktop app or with `--tui` for the terminal UI.
 
 > Windows SmartScreen may show a warning for unsigned executables. Click **More info** then **Run anyway**.
 
 ### Requirements
 
-- Windows 10/11
+- Windows 10/11 or Linux (x86_64)
 
 ## Features
 
