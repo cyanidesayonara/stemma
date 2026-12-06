@@ -34,10 +34,10 @@ from src.ui.control_primitives import (
     draw_repeat,
     fit_combo_width,
     fit_spinbox_width,
+    hide_menu,
     make_display_combo,
     make_icon,
     make_toggle_icon,
-    hide_menu,
     show_preset_value,
 )
 from src.ui.song_info_bar import SongInfoBar
@@ -131,9 +131,9 @@ class PracticeRack(QWidget):
     count_in_repeats_toggled = Signal(bool)
     # A card's right-click Hide: the key from CARD_TITLES.
     card_hide_requested = Signal(str)
-    # The cards wrapped to two rows for want of width (see
-    # side_by_side_shortfall); the window may make room.
-    cards_wrapped = Signal()
+    # The cards were laid out again (see side_by_side_shortfall): the window
+    # may make room for one row, or give back room no longer needed.
+    cards_reflowed = Signal()
 
     def __init__(
         self,
@@ -554,10 +554,13 @@ class PracticeRack(QWidget):
         return sum(c.minimumSizeHint().width() for c in cards) + spacing
 
     def _wrapped_card_width(self) -> int:
-        """Width needed with the third shown card wrapped to its own row."""
+        """Width needed with the cards wrapped: the third shown card under
+        the first two, or two shown cards one above the other."""
         cards = [self._cards[key] for key in self._visible_cards()]
         if len(cards) < 3:
-            return self._required_card_width()
+            return max(
+                (card.minimumSizeHint().width() for card in cards), default=0,
+            )
         spacing = self._cards_grid.horizontalSpacing()
         top = (
             cards[0].minimumSizeHint().width()
@@ -581,8 +584,7 @@ class PracticeRack(QWidget):
 
         shown = self._visible_cards()
         wide = self.width() >= self._required_card_width()
-        if not wide:
-            self.cards_wrapped.emit()
+        self.cards_reflowed.emit()
         if (wide, shown) == self._card_layout:
             return
         self._card_layout = (wide, shown)
@@ -594,18 +596,27 @@ class PracticeRack(QWidget):
         for column in range(3):
             grid.setColumnStretch(column, 0)
 
-        # Side by side, or the third shown card wrapped under the first two.
+        # Side by side; or wrapped: the third shown card under the first
+        # two, and two shown cards one above the other (side by side they
+        # could be wider than a narrow window, which would clip the player).
         for index, key in enumerate(shown):
-            if wide or index < 2:
+            if wide:
                 grid.addWidget(self._cards[key], 0, index)
                 grid.setColumnStretch(index, _CARD_STRETCH[key])
-            else:
+            elif len(shown) == 3 and index < 2:
+                grid.addWidget(self._cards[key], 0, index)
+                grid.setColumnStretch(index, _CARD_STRETCH[key])
+            elif len(shown) == 3:
                 grid.addWidget(self._cards[key], 1, 0, 1, 2)
+            else:
+                grid.addWidget(self._cards[key], index, 0)
+                grid.setColumnStretch(0, 1)
 
     @property
     def side_by_side_shortfall(self) -> int:
-        """Pixels more width the shown cards need to stand in one row."""
-        return max(0, self._required_card_width() - self.width())
+        """Pixels more width the shown cards need to stand in one row;
+        negative when they have that much to spare."""
+        return self._required_card_width() - self.width()
 
     @property
     def cards_side_by_side(self) -> bool:

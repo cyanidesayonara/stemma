@@ -149,8 +149,8 @@ class PlayerControls(QWidget):
     stem_tone_changed = Signal()
     # A panel's right-click Hide: a key from PANEL_TITLES.
     panel_hide_requested = Signal(str)
-    # The practice cards wrapped for want of width; see cards_shortfall.
-    cards_wrapped = Signal()
+    # The practice cards were laid out again; see cards_shortfall.
+    cards_reflowed = Signal()
 
     def __init__(self, player: MultiTrackPlayer,
                  parent: QWidget | None = None) -> None:
@@ -466,7 +466,7 @@ class PlayerControls(QWidget):
         self._practice_rack.card_hide_requested.connect(
             self.panel_hide_requested
         )
-        self._practice_rack.cards_wrapped.connect(self.cards_wrapped)
+        self._practice_rack.cards_reflowed.connect(self.cards_reflowed)
         self._section_ruler.loop_requested.connect(self.loop_section)
         ruler = self._section_ruler
         ruler.rename_requested.connect(self.request_rename_section)
@@ -2488,7 +2488,8 @@ class PlayerControls(QWidget):
 
     @property
     def cards_shortfall(self) -> int:
-        """Pixels more width the practice cards need to share one row."""
+        """Pixels more width the practice cards need to share one row
+        (negative: to spare); 0 while no song is shown."""
         if not self._controls_scroll.isVisible():
             return 0
         return self._practice_rack.side_by_side_shortfall

@@ -432,6 +432,8 @@ class PitchSpinBox(QSpinBox):
 def hide_menu(parent: QWidget, title: str, hide) -> QMenu:
     """A one-item menu that hides the panel called *title* (View shows it)."""
     menu = QMenu(parent)
+    # Built per right-click; gone once closed.
+    menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
     action = menu.addAction(f"Hide {title}")
     action.triggered.connect(hide)
     return menu

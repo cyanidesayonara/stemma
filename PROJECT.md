@@ -333,11 +333,12 @@ stemma/
     Metronome and Count-in cards, which wrap to two rows in narrow windows.
     The strip and each card can be hidden from View (stored as
     `view/panel_<key>`) or from a right-click on its title; the cards still
-    shown reflow as one row or wrap. When the cards wrap for want of a few
-    pixels, `MainWindow._make_room_for_cards` narrows the library to make
-    room (never below a fifth of the window, and not once the user has
-    dragged the divider): wrapped cards cost about 100 px of height, which
-    made a 1366 x 768 window scroll.
+    shown reflow as one row or wrap (two shown cards stack, so a narrow
+    window never clips them). When the cards wrap for want of a few pixels,
+    `MainWindow._make_room_for_cards` lends them up to 40 px of library
+    width and takes it back once they fit without it, or would wrap anyway;
+    a divider the user has dragged is left alone. Wrapped cards cost about
+    100 px of height, which made a 1366 x 768 window scroll.
   - **`stem_mixer.py`** — Stem and recording-take rows (mute, solo, volume,
     take nudge and delete), each with a Pan/EQ button that opens
     `stem_tone_popup.py` and is lit while pan or EQ is in use.

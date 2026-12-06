@@ -4,7 +4,6 @@ from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QMenu, QWidget
 
 from src.ui.control_primitives import hide_menu
-
 from src.ui.styles import DARK_COLORS, LIGHT_COLORS, badge_html
 
 # The strip's name in the View menu and in its right-click Hide.

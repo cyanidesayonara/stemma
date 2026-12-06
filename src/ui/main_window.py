@@ -121,10 +121,10 @@ _FIRST_RUN_SIZE = QSize(1360, 820)
 # keeps clear of the title bar and taskbar.
 _FIRST_RUN_SIDE_MARGIN = 16
 _FIRST_RUN_HEIGHT_SHARE = 0.92
-# The library may narrow to this share of the window to put the practice
-# cards on one row (about 100 px of height on a 768 px screen), unless the
-# user has dragged the divider.
-_LIBRARY_MIN_SHARE = 0.2
+# The library may give up to this much width to put the practice cards on
+# one row (about 100 px of height on a 768 px screen), unless the user has
+# dragged the divider. It gets it back when the cards no longer need it.
+_LIBRARY_ROOM_CAP = 40
 # The smallest window the layout is designed for, and the room a minimum
 # leaves for the title bar on a screen shorter than that (#188).
 _MINIMUM_SIZE = QSize(900, 600)
@@ -442,12 +442,14 @@ class MainWindow(QMainWindow):
         self._splitter = splitter
         # splitterMoved fires only for the user's own drags.
         self._splitter_dragged = False
+        # Width the library has lent the player for the cards.
+        self._room_lent = 0
         splitter.splitterMoved.connect(self._on_splitter_dragged)
         self._room_timer = QTimer(self)
         self._room_timer.setSingleShot(True)
         self._room_timer.setInterval(0)
         self._room_timer.timeout.connect(self._make_room_for_cards)
-        self._player_controls.cards_wrapped.connect(self._room_timer.start)
+        self._player_controls.cards_reflowed.connect(self._room_timer.start)
 
         self.setCentralWidget(splitter)
         self.setStatusBar(None)  # No global status bar
@@ -574,31 +576,34 @@ class MainWindow(QMainWindow):
         self._settings.setValue(_SECTION_RULER_SETTING, checked)
 
     def _on_splitter_dragged(self, _pos: int, _index: int) -> None:
+        # The user's divider is theirs: nothing more is lent or taken back.
         self._splitter_dragged = True
 
     def _make_room_for_cards(self) -> None:
-        """Narrow the library a little when that puts the cards on one row.
+        """Lend the player a little library width to put the cards on one row.
 
         Wrapped, the cards take about 100 px more height, which is what
         made a 1366 x 768 window scroll; at 1360 px wide they missed one row
-        by a few pixels. The library never goes below _LIBRARY_MIN_SHARE of
-        the window or its own minimum, and a divider the user has dragged is
-        left alone.
+        by a few pixels. The loan is measured from the library's own width
+        (its current width plus what it has lent), so it is at most
+        _LIBRARY_ROOM_CAP, never takes the library below its minimum, and
+        is repaid as soon as the cards fit without it, or would wrap anyway.
         """
         if self._splitter_dragged:
             return
-        shortfall = self._player_controls.cards_shortfall
-        if shortfall <= 0:
+        lent = self._room_lent
+        library = self._library_panel.width() + lent
+        player = self._player_controls.width() - lent
+        if library <= 0 or player <= 0:
             return
-        library = self._library_panel.width()
-        player = self._player_controls.width()
-        floor = max(
-            self._library_panel.minimumSizeHint().width(),
-            int((library + player) * _LIBRARY_MIN_SHARE),
-        )
-        if library - shortfall < floor:
+        wanted = max(0, lent + self._player_controls.cards_shortfall)
+        floor = self._library_panel.minimumSizeHint().width()
+        if wanted > _LIBRARY_ROOM_CAP or library - wanted < floor:
+            wanted = 0
+        if wanted == lent:
             return
-        self._splitter.setSizes([library - shortfall, player + shortfall])
+        self._room_lent = wanted
+        self._splitter.setSizes([library - wanted, player + wanted])
 
     def _on_panel_toggled(self, key: str, checked: bool) -> None:
         """Show or hide a View menu panel and remember the choice."""
