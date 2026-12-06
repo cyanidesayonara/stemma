@@ -225,6 +225,13 @@ QPushButton {{
     min-height: 24px;
 }}
 
+/* A stem row's Pan/EQ button: as tall as the volume combo beside it
+   (#310), so the global minimum height and padding must not apply. */
+QPushButton#stem-tone-btn {{
+    padding: 1px 8px;
+    min-height: 0px;
+}}
+
 QPushButton:hover {{
     background-color: {c["surface1"]};
 }}

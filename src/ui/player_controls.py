@@ -141,6 +141,8 @@ class PlayerControls(QWidget):
     # A section was renamed, moved, split, or merged, or the edits reset
     # (#309).
     sections_edited = Signal()
+    # A stem's pan or EQ changed (#310).
+    stem_tone_changed = Signal()
 
     def __init__(self, player: MultiTrackPlayer,
                  parent: QWidget | None = None) -> None:
@@ -498,6 +500,7 @@ class PlayerControls(QWidget):
             self._request_bpm_redetection
         )
         self._stem_mixer.mix_changed.connect(self._on_mixer_mix_changed)
+        self._stem_mixer.tone_changed.connect(self.stem_tone_changed.emit)
         self._stem_mixer.rows_changed.connect(self._sync_tab_order)
 
     def _sync_tab_order(self) -> None:
@@ -759,6 +762,10 @@ class PlayerControls(QWidget):
         this also updates the player state.
         """
         self._stem_mixer.restore_stem_state(muted, soloed, volumes)
+
+    def restore_stem_tone(self, pans: dict, eqs: dict) -> None:
+        """Apply the open song's stored pans and EQs (stores nothing)."""
+        self._stem_mixer.restore_tone(pans, eqs)
         self._do_recompute_peaks()
 
     def restore_loop_state(

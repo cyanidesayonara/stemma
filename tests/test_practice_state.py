@@ -743,3 +743,66 @@ class TestSectionEditsInWindow:
         controls.rename_section(1, "Solo")
         controls.loop_section_at(5.0)
         assert controls.save_current_loop().name == "Solo"
+
+
+class TestStemTone:
+    """Each stem's pan and EQ, stored per song (#310)."""
+
+    def test_round_trip(self):
+        state = PracticeState(
+            stem_pans={"bass": -0.5}, stem_eqs={"vocals": (3.0, 0.0, -2.0)},
+        )
+        assert PracticeState.from_json(state.to_json()) == state
+        assert state.stem_eq("vocals").as_list() == [3.0, 0.0, -2.0]
+        assert state.stem_eq("drums").is_flat
+
+    def test_unusable_or_neutral_values_are_dropped(self):
+        raw = json.dumps({
+            "stem_pans": {"a": 0, "b": True, "c": "x", "d": 9, "e": -0.25},
+            "stem_eqs": {
+                "a": [0, 0, 0], "b": [1, 2], "c": [True, 0, 0],
+                "d": "loud", "e": [30, -30, 1],
+            },
+        })
+        state = PracticeState.from_json(raw)
+        assert state.stem_pans == {"d": 1.0, "e": -0.25}
+        assert state.stem_eqs == {"e": (12.0, -12.0, 1.0)}
+
+    @pytest.mark.parametrize("value", [None, [], "x", 3])
+    def test_not_a_dict_is_neutral(self, value):
+        raw = json.dumps({"stem_pans": value, "stem_eqs": value})
+        state = PracticeState.from_json(raw)
+        assert state.stem_pans == {} and state.stem_eqs == {}
+
+
+class TestStemToneInWindow:
+    def test_tone_is_kept_per_song_and_comes_back(self, window):
+        from src.stem_tone import StemEq
+
+        first, second = [s.id for s in window._library.songs]
+        _open(window, first)
+        row = window._player_controls._stem_mixer.stem_rows["vocals"]
+        row.tone_popup()._pan.setValue(-60)
+        row.tone_popup()._bands[1].setValue(4)
+        stored = window._practice_state(first)
+        assert stored.stem_pans == {"vocals": -0.6}
+        assert stored.stem_eqs == {"vocals": (0.0, 4.0, 0.0)}
+
+        _open(window, second)
+        assert window._player.get_pan("vocals") == 0.0
+        assert window._player.get_eq("vocals").is_flat
+
+        _open(window, first)
+        assert window._player.get_pan("vocals") == -0.6
+        assert window._player.get_eq("vocals") == StemEq(mid=4.0)
+        assert window._player_controls._stem_mixer.stem_rows[
+            "vocals"
+        ]._tone_btn.isChecked()
+
+    def test_a_restored_session_keeps_the_tone(self, window):
+        song_id = window._library.songs[0].id
+        stored = PracticeState(stem_pans={"vocals": 0.4})
+        window._settings.setValue(f"practice/{song_id}", stored.to_json())
+        _relaunch(window, song_id)
+        assert window._player.get_pan("vocals") == 0.4
+        assert window._practice_state(song_id).stem_pans == {"vocals": 0.4}

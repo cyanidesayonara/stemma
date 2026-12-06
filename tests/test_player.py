@@ -1509,3 +1509,71 @@ class TestOutputDeviceLoss:
         assert failed == []
 
 
+
+
+class TestPanAndEq:
+    """Per-stem pan and EQ in the live mix (#310)."""
+
+    def _callback(self, player, frames=100):
+        outdata = np.zeros((frames, 2), dtype=np.float32)
+        player._audio_callback(outdata, frames, {}, sd.CallbackFlags())
+        return outdata
+
+    def test_pan_is_a_balance_in_the_callback(self, mock_stems):
+        player = MultiTrackPlayer()
+        player.load_stems(mock_stems)
+        player._is_playing = True
+        player.set_solo("bass", True)  # 0.3 on both channels
+        player.set_pan("bass", -0.5)
+        out = self._callback(player)
+        # The first block ramps from centre; the next is settled.
+        out = self._callback(player)
+        assert np.allclose(out[:, 0], 0.3, atol=1e-4)
+        assert np.allclose(out[:, 1], 0.15, atol=1e-4)
+
+    def test_a_pan_change_ramps(self, mock_stems):
+        player = MultiTrackPlayer()
+        player.load_stems(mock_stems)
+        player._is_playing = True
+        player.set_solo("bass", True)
+        self._callback(player)
+        player.set_pan("bass", 1.0)
+        out = self._callback(player, 441)
+        assert out[0, 0] == pytest.approx(0.3, abs=1e-3)
+        assert out[-1, 0] == pytest.approx(0.0, abs=1e-3)
+        assert np.all(np.diff(out[:, 0]) <= 1e-6)
+
+    def test_pan_is_clamped_and_centre_is_forgotten(self, mock_stems):
+        player = MultiTrackPlayer()
+        player.load_stems(mock_stems)
+        player.set_pan("vocals", 5.0)
+        assert player.get_pan("vocals") == 1.0
+        player.set_pan("vocals", 0.0)
+        assert player.pans == {}
+
+    def test_eq_filters_the_stem_and_flat_removes_it(self, mock_stems):
+        from src.stem_tone import StemEq
+
+        player = MultiTrackPlayer()
+        player.load_stems(mock_stems)
+        player._is_playing = True
+        player.set_solo("bass", True)
+        # A DC signal through a low shelf at -12 dB settles at a quarter.
+        player.set_eq("bass", StemEq(low=-12.0))
+        out = np.concatenate([self._callback(player, 4096) for _ in range(4)])
+        assert out[-1, 0] == pytest.approx(0.3 * 10 ** (-12 / 20), rel=0.02)
+        assert player.eqs == {"bass": StemEq(low=-12.0)}
+        player.set_eq("bass", StemEq())
+        assert player.eqs == {} and player._eq_filters == {}
+        assert np.allclose(self._callback(player), 0.3, atol=1e-4)
+
+    def test_load_stems_resets_pan_and_eq(self, mock_stems):
+        from src.stem_tone import StemEq
+
+        player = MultiTrackPlayer()
+        player.load_stems(mock_stems)
+        player.set_pan("vocals", 0.5)
+        player.set_eq("vocals", StemEq(high=3.0))
+        player.load_stems(mock_stems)
+        assert player.pans == {} and player.eqs == {}
+        assert player._eq_filters == {}

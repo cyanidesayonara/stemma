@@ -1,6 +1,6 @@
 """Per-song practice state: the loop region, speed, and pitch last used,
-the loops saved for the song, and the song's sections as the user edited
-them.
+the loops saved for the song, the song's sections as the user edited
+them, and each stem's pan and EQ.
 
 Kept in the settings store next to the per-song detection results rather
 than in ``library.json``: it changes on every loop or speed adjustment, and
@@ -9,12 +9,13 @@ must not be blocked by (or add writes to) the durable library index.
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 import json
 import math
 
 from src.player import PITCH_MAX_SEMITONES, PITCH_MIN_SEMITONES, SPEED_PRESETS
 from src.song_sections import clean_section_name, parse_sections, section_name
+from src.stem_tone import StemEq, clamp_db, clamp_pan
 
 # A song keeps at most this many saved loops (#299): enough for every hard
 # spot in a long song, few enough for one menu.
@@ -135,6 +136,35 @@ def _edited_sections(value) -> tuple[tuple[float, float, str], ...] | None:
     return sections or None
 
 
+def _stem_pans(value) -> dict[str, float]:
+    """Parse stored pans, keeping the stems that are off centre."""
+    if not isinstance(value, dict):
+        return {}
+    pans = {}
+    for name, pan in value.items():
+        if isinstance(name, str) and not isinstance(pan, bool):
+            pan = clamp_pan(pan)
+            if pan:
+                pans[name] = pan
+    return pans
+
+
+def _stem_eqs(value) -> dict[str, tuple[float, float, float]]:
+    """Parse stored EQs as ``name: (low, mid, high)``, dropping flat ones."""
+    if not isinstance(value, dict):
+        return {}
+    eqs = {}
+    for name, bands in value.items():
+        if not isinstance(name, str) or not isinstance(bands, list):
+            continue
+        if len(bands) != 3 or any(isinstance(b, bool) for b in bands):
+            continue
+        eq = tuple(clamp_db(b) for b in bands)
+        if any(eq):
+            eqs[name] = eq
+    return eqs
+
+
 @dataclass(frozen=True)
 class PracticeState:
     """The practice settings a song was last left with."""
@@ -148,6 +178,16 @@ class PracticeState:
     # The song's sections as the user edited them (#309), or None to show
     # what detection found.
     sections: tuple[tuple[float, float, str], ...] | None = None
+    # Each stem's pan (-1 left to 1 right) and EQ (low, mid, high in dB),
+    # for the stems that are not centred or flat (#310).
+    stem_pans: dict[str, float] = field(default_factory=dict)
+    stem_eqs: dict[str, tuple[float, float, float]] = field(
+        default_factory=dict,
+    )
+
+    def stem_eq(self, name: str) -> StemEq:
+        """The stored EQ for stem *name* (flat when none)."""
+        return StemEq(*self.stem_eqs.get(name, (0.0, 0.0, 0.0)))
 
     @property
     def is_default(self) -> bool:
@@ -190,6 +230,8 @@ class PracticeState:
             pitch=max(PITCH_MIN_SEMITONES, min(PITCH_MAX_SEMITONES, pitch)),
             saved_loops=_saved_loops(data.get("saved_loops")),
             sections=_edited_sections(data.get("sections")),
+            stem_pans=_stem_pans(data.get("stem_pans")),
+            stem_eqs=_stem_eqs(data.get("stem_eqs")),
         )
 
     def badge_text(self) -> str:

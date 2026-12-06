@@ -64,8 +64,9 @@ Canonical documents:
 - `src/library.py` and `src/data_paths.py`: persistent song metadata and
   per-user storage
 - `src/play_queue.py`: play queue and setlist playback order
-- `src/practice_state.py`: loop, speed, and pitch remembered per song, in
-  settings
+- `src/practice_state.py`: loop, speed, pitch, saved loops, section edits,
+  and stem pan and EQ remembered per song, in settings
+- `src/stem_tone.py`: per-stem pan and three-band EQ, live and in export
 - `src/exporter.py` and `src/batch_export.py`: stem and mix export, for
   one song or several
 - `src/beat_detector.py`: tempo, beat/downbeat, key, and chord analysis

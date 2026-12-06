@@ -283,6 +283,17 @@ class TestExportWorkerForwardsState:
         assert "master_volume" not in kwargs
         assert kwargs["nudge_offsets"] == {"recording_take1": 20.0}
 
+    def test_worker_passes_pan_and_eq(self):
+        exporter = MagicMock()
+        worker = ExportWorker(
+            exporter=exporter, output_path="out.wav", muted_stems=set(),
+            volumes={}, pans={"a": 0.5}, eqs={"a": "eq"},
+        )
+        worker.run()
+        kwargs = exporter.export_mix.call_args.kwargs
+        assert kwargs["pans"] == {"a": 0.5}
+        assert kwargs["eqs"] == {"a": "eq"}
+
 
 class TestMP3Export:
 
@@ -531,3 +542,47 @@ class TestAtomicExport:
         with pytest.raises(ValueError):
             exporter.export_mix(str(out))
         assert not out.parent.exists() or list(out.parent.iterdir()) == []
+
+
+class TestExportPanAndEq:
+    """Export applies each stem's pan and EQ, as playback does (#310)."""
+
+    def test_pan_balances_the_stem(self, tmp_path):
+        paths = _impulse_dir(tmp_path, {"a": 1000, "b": 1000})
+        out = str(tmp_path / "pan.wav")
+        StemExporter(paths).export_mix(out, pans={"a": 1.0, "b": -0.5})
+        audio, _ = sf.read(out, dtype="float32")
+        # Left: a silent + b 0.1. Right: a 0.1 + b 0.05.
+        assert np.allclose(audio[:, 0], 0.1, atol=1e-4)
+        assert np.allclose(audio[:, 1], 0.15, atol=1e-4)
+
+    def test_eq_shapes_the_stem_like_playback(self, tmp_path):
+        from src.stem_tone import StemEq, shape_stem
+
+        rng = np.random.default_rng(1)
+        noise = (0.1 * rng.standard_normal((SAMPLE_RATE // 2, 2))).astype(
+            np.float32,
+        )
+        path = str(tmp_path / "n.wav")
+        sf.write(path, noise, SAMPLE_RATE, subtype="FLOAT")
+        eq = StemEq(low=6.0, high=-6.0)
+        out = str(tmp_path / "eq.wav")
+        StemExporter({"n": path}).export_mix(out, eqs={"n": eq})
+        audio, _ = sf.read(out, dtype="float32")
+        expected = shape_stem(noise, SAMPLE_RATE, eq=eq)
+        peak = max(1.0, float(np.max(np.abs(expected))))
+        assert np.allclose(audio, expected / peak, atol=1e-4)
+        assert not np.allclose(audio, noise, atol=1e-3)
+
+    def test_loop_region_starts_with_the_filter_running(self, tmp_path):
+        from src.stem_tone import StemEq
+
+        paths = _impulse_dir(tmp_path, {"a": SAMPLE_RATE})
+        out = str(tmp_path / "region.wav")
+        StemExporter(paths).export_mix(
+            out, eqs={"a": StemEq(low=-12.0)},
+            start_frame=SAMPLE_RATE // 2, end_frame=SAMPLE_RATE // 2 + 100,
+        )
+        audio, _ = sf.read(out, dtype="float32")
+        # A DC level under a -12 dB low shelf, settled: no start-up ramp.
+        assert np.allclose(audio, 0.1 * 10 ** (-12 / 20), rtol=0.02)
