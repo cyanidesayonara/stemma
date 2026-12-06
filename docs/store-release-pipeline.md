@@ -179,14 +179,15 @@ This updates local build metadata only; it does not publish v3.2.0. Commit
 `src/version.py` and `msix/AppxManifest.xml` when the branch build target
 changes.
 
-## Winget and itch.io
+## itch.io and Winget
 
-Both channels are wired into `.github/workflows/release.yml` for stable tags (`vX.Y.Z`) and skip cleanly when their credentials are not configured:
+`.github/workflows/release.yml` publishes each stable tag (`vX.Y.Z`) to
+[itch.io](https://cyanidesayonara.itch.io/stemma) with `butler`:
+`dist/stemma.zip` to the `:windows` channel and
+`dist/stemma-x86_64.AppImage` to the `:linux` channel. The steps need the
+`BUTLER_API_KEY` repository secret and the `ITCH_TARGET` repository variable
+(`cyanidesayonara/stemma`; the page form `cyanidesayonara.itch.io/stemma` is
+accepted too), and skip cleanly when either is missing.
 
-- **Winget (`cyanidesayonara.stemma`):**
-  - The Microsoft Store package is already installable via `winget install 9P2W12L8F381` (using the `msstore` source).
-  - `packaging/winget/cyanidesayonara.stemma/` holds the portable `winget-pkgs` manifest for `stemma.zip` (validate locally with `winget validate --manifest packaging\winget\cyanidesayonara.stemma`).
-  - Once the initial manifest is accepted in `microsoft/winget-pkgs` and `WINGET_TOKEN` (a fine-grained/classic PAT with `public_repo` scope for `wingetcreate`) is added to repository secrets, `release.yml` runs `wingetcreate update` automatically on each stable tag.
-- **itch.io:**
-  - Create the project page on itch.io, add `BUTLER_API_KEY` to repository secrets, and set `ITCH_TARGET` (e.g. `cyanidesayonara/stemma`) as a repository variable.
-  - `release.yml` then pushes `dist/stemma.zip` to the `:windows` channel on each stable tag via `butler`.
+There is no separate Winget package. The Microsoft Store build is already
+installable with `winget install 9P2W12L8F381` (the `msstore` source).
