@@ -189,7 +189,7 @@ class EqFilter:
             if target.is_flat:
                 # Settled flat: nothing to do, and no stale state to replay
                 # when a band moves again.
-                self._zi = np.zeros_like(self._zi)
+                self._zi.fill(0.0)
                 return chunk
             return self._filter(chunk).astype(np.float32, copy=False)
         pieces = []

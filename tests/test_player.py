@@ -1579,6 +1579,20 @@ class TestPanAndEq:
         assert player.pans == {} and player.eqs == {}
         assert player._applied_filters == {}
 
+    def test_remove_recording_stem_clears_its_eq_filter(self, mock_stems):
+        player = MultiTrackPlayer()
+        player.load_stems(mock_stems)
+        take = np.zeros((4410, 2), dtype=np.float32)
+        player.add_recording_stem("recording_take1", take)
+        player._is_playing = True
+        player.set_eq("recording_take1", StemEq(low=6.0))
+        self._callback(player, 512)
+        assert "recording_take1" in player._applied_filters
+        player.remove_recording_stem("recording_take1")
+        assert "recording_take1" not in player._applied_filters
+        assert "recording_take1" not in player.eqs
+        assert "recording_take1" not in player.pans
+
     @pytest.mark.parametrize("first, then", [
         # Reset and double-click send a flat EQ after a boost.
         (StemEq(low=12.0), StemEq()),

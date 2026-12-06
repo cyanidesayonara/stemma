@@ -129,8 +129,10 @@ def test_a_change_glides_to_its_target_and_flat_settles():
 def test_a_flat_filter_passes_audio_through():
     live = EqFilter(StemEq(), SR)
     audio = np.ones((16, 2), dtype=np.float32)
+    zi_before = live._zi
     assert live.is_flat
     assert live.process(audio) is audio
+    assert live._zi is zi_before  # zeroed in place, no per-block allocation
 
 
 def test_shape_stem_pans_and_widens_mono():

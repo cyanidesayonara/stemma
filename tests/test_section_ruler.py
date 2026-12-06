@@ -12,6 +12,7 @@ from src.ui.section_ruler import (
     PLACEHOLDER_DETECTING,
     PLACEHOLDER_FAILED,
     PLACEHOLDER_NONE,
+    PLACEHOLDER_SEPARATING,
     SECTION_RULER_HEIGHT,
     SectionRulerWidget,
 )
@@ -778,3 +779,11 @@ def test_closing_the_song_forgets_its_edits(controls):
     controls.set_section_edits([(2.0, 90.0, "Song")])
     controls.clear_song()
     assert controls.section_edits is None
+
+
+def test_awaiting_separation_hides_stale_edited_sections(ruler):
+    ruler.set_sections([(2.0, 90.0, "Verse")])
+    ruler.set_awaiting_separation(True)
+    assert ruler.placeholder_text() == PLACEHOLDER_SEPARATING
+    ruler.set_awaiting_separation(False)
+    assert ruler.placeholder_text() == ""

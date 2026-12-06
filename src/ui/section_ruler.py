@@ -274,10 +274,12 @@ class SectionRulerWidget(QWidget):
 
     def placeholder_text(self) -> str:
         """The quiet note shown instead of sections, or "" when none."""
-        if self._sections or self._total <= 0:
+        if self._total <= 0:
             return ""
         if self._awaiting_separation:
             return PLACEHOLDER_SEPARATING
+        if self._sections:
+            return ""
         if self._detecting:
             return PLACEHOLDER_DETECTING
         return PLACEHOLDER_FAILED if self._failed else PLACEHOLDER_NONE
