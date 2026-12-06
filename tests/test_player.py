@@ -12,6 +12,8 @@ from PySide6.QtWidgets import QApplication
 
 from src.player import MultiTrackPlayer, _SourceReader, next_take_number
 from src.stem_tone import StemEq
+from tests.click_metric import click_db
+from tests.test_stem_tone import CLICK_LIMIT_DB
 
 
 @pytest.fixture(scope="module")
@@ -1577,9 +1579,14 @@ class TestPanAndEq:
         assert player.pans == {} and player.eqs == {}
         assert player._applied_filters == {}
 
-    def test_reset_from_a_big_boost_does_not_click(self, tmp_path):
-        """Reset and double-click send a flat EQ; the stem must glide back,
-        not jump from the boosted level to the raw one."""
+    @pytest.mark.parametrize("first, then", [
+        # Reset and double-click send a flat EQ after a boost.
+        (StemEq(low=12.0), StemEq()),
+        # The first move on a stem that never had a filter.
+        (None, StemEq(low=12.0)),
+        (None, StemEq(low=4.0)),
+    ])
+    def test_eq_changes_do_not_click(self, tmp_path, first, then):
         t = np.arange(44100) / 44100
         tone = 0.25 * np.sin(2 * np.pi * 80 * t)
         path = tmp_path / "bass.wav"
@@ -1587,14 +1594,13 @@ class TestPanAndEq:
         player = MultiTrackPlayer()
         player.load_stems({"bass": str(path)})
         player._is_playing = True
-        player.set_eq("bass", StemEq(low=12.0))
+        if first is not None:
+            player.set_eq("bass", first)
         before = np.concatenate([self._callback(player, 512) for _ in range(30)])
-        player.set_eq("bass", StemEq())
+        player.set_eq("bass", then)
         after = np.concatenate([self._callback(player, 512) for _ in range(10)])
         joined = np.concatenate([before, after])[:, 0]
-        steps = np.abs(np.diff(joined))
-        settled = steps[len(before) // 2:len(before) - 1].max()
-        assert steps[len(before) - 1:].max() <= 1.05 * settled
+        assert click_db(joined, len(before), 4410, 44100) < CLICK_LIMIT_DB
 
     def test_each_read_path_keeps_its_own_filter_state(self, mock_stems):
         """A stretcher primed elsewhere in the song must not disturb the

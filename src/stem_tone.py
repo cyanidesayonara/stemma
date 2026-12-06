@@ -15,6 +15,7 @@ exported mix (``src/exporter.py``), so what you hear is what you export.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 import math
 
 import numpy as np
@@ -131,8 +132,14 @@ def _step_towards(current: float, target: float) -> float:
     return current + GLIDE_DB if target > current else current - GLIDE_DB
 
 
+@lru_cache(maxsize=1024)
 def _all_sections(eq: StemEq, sr: int) -> np.ndarray:
-    """The three sections even for flat bands (a 0 dB band is identity)."""
+    """The three sections even for flat bands (a 0 dB band is identity).
+
+    Cached: a glide steps through a 0.5 dB grid, so the audio thread
+    mostly reuses sections instead of rebuilding them. Callers only read
+    the array.
+    """
     return np.vstack([
         _shelf(LOW_SHELF_HZ, eq.low, sr, high=False),
         _peak(MID_PEAK_HZ, eq.mid, sr),

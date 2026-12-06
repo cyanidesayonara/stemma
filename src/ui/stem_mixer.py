@@ -1,7 +1,7 @@
 """Stem and recording-row presentation for PlayerControls."""
 
 from PySide6.QtCore import QPoint, QSize, Qt, Signal
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QGuiApplication
 from PySide6.QtWidgets import (
     QComboBox,
     QFrame,
@@ -221,7 +221,8 @@ class StemRow(QWidget):
         above = button.mapToGlobal(QPoint(button.width(), 0))
         x = below.x() - size.width()
         y = below.y()
-        screen = button.screen()
+        # The screen the button is on: a window can span two monitors.
+        screen = QGuiApplication.screenAt(below) or button.screen()
         if screen is None:
             return QPoint(x, y)
         area = screen.availableGeometry()

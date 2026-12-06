@@ -1754,7 +1754,9 @@ class MultiTrackPlayer(QObject):
             eq = eqs.get(name)
             eq_filter = filters.get(name)
             if eq_filter is None and eq is not None:
-                eq_filter = filters[name] = EqFilter(eq, self._sample_rate)
+                # Born flat and gliding, so the first move from flat is
+                # as smooth as any later one.
+                eq_filter = filters[name] = EqFilter(_FLAT, self._sample_rate)
             if eq_filter is not None:
                 eq_filter.target = eq or _FLAT
                 # A settled flat filter hands the chunk back untouched.
