@@ -37,16 +37,28 @@ from src.ui.control_primitives import (
     make_display_combo,
     make_icon,
     make_toggle_icon,
+    hide_menu,
     show_preset_value,
 )
 from src.ui.song_info_bar import SongInfoBar
 from src.ui.styles import DARK_COLORS, scaled_px
 
 
+# The practice cards in layout order, with their titles: the View menu
+# and each card's right-click Hide use these.
+CARD_TITLES = {
+    "loop": "Loop and Trainer",
+    "speed": "Speed and Pitch",
+    "metronome": "Metronome and Count-in",
+}
+# How the cards share a row's spare width when they stand side by side.
+_CARD_STRETCH = {"loop": 4, "speed": 2, "metronome": 5}
+
+
 def _make_card(
     title: str, status: QLabel | None = None,
-) -> tuple[QWidget, QVBoxLayout]:
-    """Build a titled card and return it with the layout for its contents.
+) -> tuple[QWidget, QVBoxLayout, QLabel]:
+    """Build a titled card; return it, its contents' layout, and its title.
 
     Matches the label-above-frame idiom StemMixer uses for Stems and
     Recordings, so the practice controls read as part of the same interface.
@@ -94,7 +106,7 @@ def _make_card(
     # frame tops stay aligned across a row instead of the title growing.
     outer.addWidget(frame, 1)
 
-    return container, body
+    return container, body, label
 
 
 class PracticeRack(QWidget):
@@ -117,6 +129,11 @@ class PracticeRack(QWidget):
     count_in_toggled = Signal(bool)
     count_in_beats_changed = Signal(int)
     count_in_repeats_toggled = Signal(bool)
+    # A card's right-click Hide: the key from CARD_TITLES.
+    card_hide_requested = Signal(str)
+    # The cards wrapped to two rows for want of width (see
+    # side_by_side_shortfall); the window may make room.
+    cards_wrapped = Signal()
 
     def __init__(
         self,
@@ -210,8 +227,8 @@ class PracticeRack(QWidget):
         # the waveform lanes shrank to slivers (#211 review).
         self._trainer_status = QLabel("")
         self._trainer_status.setObjectName("subtle-label")
-        loop_card, loop_body = _make_card(
-            "Loop and Trainer", status=self._trainer_status,
+        loop_card, loop_body, loop_title = _make_card(
+            CARD_TITLES["loop"], status=self._trainer_status,
         )
         self._loop_card = loop_card
 
@@ -278,7 +295,9 @@ class PracticeRack(QWidget):
         loop_row.addStretch()
         loop_body.addLayout(loop_row)
 
-        speed_card, speed_body = _make_card("Speed and Pitch")
+        speed_card, speed_body, speed_title = _make_card(
+            CARD_TITLES["speed"],
+        )
         self._speed_card = speed_card
 
         speed_row = QHBoxLayout()
@@ -346,7 +365,9 @@ class PracticeRack(QWidget):
         trainer.addStretch()
         loop_body.addLayout(trainer)
 
-        metronome_card, metronome_body = _make_card("Metronome and Count-in")
+        metronome_card, metronome_body, metronome_title = _make_card(
+            CARD_TITLES["metronome"],
+        )
         self._metronome_card = metronome_card
 
         metronome = QHBoxLayout()
@@ -464,7 +485,26 @@ class PracticeRack(QWidget):
         self.setSizePolicy(
             QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Maximum
         )
+        self._cards = {
+            "loop": self._loop_card,
+            "speed": self._speed_card,
+            "metronome": self._metronome_card,
+        }
+        self._hidden_cards: set[str] = set()
+        # Right-click a card's title to hide the card; View brings it back.
+        for key, title in (
+            ("loop", loop_title),
+            ("speed", speed_title),
+            ("metronome", metronome_title),
+        ):
+            title.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+            title.customContextMenuRequested.connect(
+                lambda pos, key=key, title=title: self.card_menu(key).popup(
+                    title.mapToGlobal(pos)
+                )
+            )
         self._cards_wide: bool | None = None
+        self._card_layout: tuple | None = None
         self._reflow_cards()
 
     def resizeEvent(self, event) -> None:  # noqa: N802
@@ -479,21 +519,52 @@ class PracticeRack(QWidget):
             self._reflow_cards()
         return handled
 
+    def card_menu(self, key: str) -> QMenu:
+        """The right-click menu of a card's title: Hide the card."""
+        return hide_menu(
+            self, CARD_TITLES[key], lambda: self.card_hide_requested.emit(key),
+        )
+
+    def set_card_visible(self, key: str, visible: bool) -> None:
+        """Show or hide the practice card *key* (see CARD_TITLES).
+
+        Hiding only hides the controls: a running loop or metronome keeps
+        going, and its keyboard shortcuts still work.
+        """
+        if visible:
+            self._hidden_cards.discard(key)
+        else:
+            self._hidden_cards.add(key)
+        self._cards[key].setVisible(visible)
+        self._reflow_cards()
+
+    def card_visible(self, key: str) -> bool:
+        """Whether the card *key* is shown (it may still be off screen)."""
+        return key not in self._hidden_cards
+
+    def _visible_cards(self) -> list[str]:
+        return [key for key in CARD_TITLES if key not in self._hidden_cards]
+
     def _required_card_width(self) -> int:
-        """Width needed to stand all three cards side by side."""
-        cards = (self._loop_card, self._speed_card, self._metronome_card)
+        """Width needed to stand the shown cards side by side."""
+        cards = [self._cards[key] for key in self._visible_cards()]
+        if not cards:
+            return 0
         spacing = self._cards_grid.horizontalSpacing() * (len(cards) - 1)
         return sum(c.minimumSizeHint().width() for c in cards) + spacing
 
     def _wrapped_card_width(self) -> int:
-        """Width needed with the metronome card wrapped to its own row."""
+        """Width needed with the third shown card wrapped to its own row."""
+        cards = [self._cards[key] for key in self._visible_cards()]
+        if len(cards) < 3:
+            return self._required_card_width()
         spacing = self._cards_grid.horizontalSpacing()
         top = (
-            self._loop_card.minimumSizeHint().width()
+            cards[0].minimumSizeHint().width()
             + spacing
-            + self._speed_card.minimumSizeHint().width()
+            + cards[1].minimumSizeHint().width()
         )
-        return max(top, self._metronome_card.minimumSizeHint().width())
+        return max(top, cards[2].minimumSizeHint().width())
 
     def _reflow_cards(self) -> None:
         """Stand the cards in one row, or wrap to two when width is short.
@@ -508,28 +579,37 @@ class PracticeRack(QWidget):
         if self.minimumWidth() != floor:
             self.setMinimumWidth(floor)
 
+        shown = self._visible_cards()
         wide = self.width() >= self._required_card_width()
-        if wide == self._cards_wide:
+        if not wide:
+            self.cards_wrapped.emit()
+        if (wide, shown) == self._card_layout:
             return
+        self._card_layout = (wide, shown)
         self._cards_wide = wide
 
         grid = self._cards_grid
-        for card in (self._loop_card, self._speed_card, self._metronome_card):
+        for card in self._cards.values():
             grid.removeWidget(card)
+        for column in range(3):
+            grid.setColumnStretch(column, 0)
 
-        grid.addWidget(self._loop_card, 0, 0)
-        grid.addWidget(self._speed_card, 0, 1)
-        if wide:
-            grid.addWidget(self._metronome_card, 0, 2)
-        else:
-            grid.addWidget(self._metronome_card, 1, 0, 1, 2)
-        grid.setColumnStretch(0, 4)
-        grid.setColumnStretch(1, 2)
-        grid.setColumnStretch(2, 5 if wide else 0)
+        # Side by side, or the third shown card wrapped under the first two.
+        for index, key in enumerate(shown):
+            if wide or index < 2:
+                grid.addWidget(self._cards[key], 0, index)
+                grid.setColumnStretch(index, _CARD_STRETCH[key])
+            else:
+                grid.addWidget(self._cards[key], 1, 0, 1, 2)
+
+    @property
+    def side_by_side_shortfall(self) -> int:
+        """Pixels more width the shown cards need to stand in one row."""
+        return max(0, self._required_card_width() - self.width())
 
     @property
     def cards_side_by_side(self) -> bool:
-        """Whether the cards currently stand in a single row."""
+        """Whether the shown cards currently stand in a single row."""
         return bool(self._cards_wide)
 
     @property

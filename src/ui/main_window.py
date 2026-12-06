@@ -93,6 +93,7 @@ from src.ui.batch_export_dialog import BatchExportDialog
 from src.ui.animated_logo import AnimatedLogoWidget
 from src.ui.library_panel import REPEAT_ALL, REPEAT_OFF, REPEAT_ONE, LibraryPanel
 from src.ui.player_controls import (
+    PANEL_TITLES,
     PlayerControls,
     _format_time,
     shutdown_peak_pool,
@@ -120,6 +121,10 @@ _FIRST_RUN_SIZE = QSize(1360, 820)
 # keeps clear of the title bar and taskbar.
 _FIRST_RUN_SIDE_MARGIN = 16
 _FIRST_RUN_HEIGHT_SHARE = 0.92
+# The library may narrow to this share of the window to put the practice
+# cards on one row (about 100 px of height on a 768 px screen), unless the
+# user has dragged the divider.
+_LIBRARY_MIN_SHARE = 0.2
 # The smallest window the layout is designed for, and the room a minimum
 # leaves for the title bar on a screen shorter than that (#188).
 _MINIMUM_SIZE = QSize(900, 600)
@@ -176,6 +181,15 @@ _THEME_TOGGLE_ICON_PX = 18
 _CHORD_LANE_SETTING = "view/chord_lane"
 # View > Song Sections (Experimental), on by default (#133).
 _SECTION_RULER_SETTING = "view/section_ruler"
+# View > each panel in PANEL_TITLES, shown by default; stored per panel.
+_PANEL_SETTING = "view/panel_{}"
+# Menu text, with its accelerator, for each panel View can hide.
+_PANEL_MENU_TEXT = {
+    "song_info": "&Key, Chord and Tempo",
+    "loop": "&Loop and Trainer",
+    "speed": "Speed and &Pitch",
+    "metronome": "&Metronome and Count-in",
+}
 
 # Keys a focused control uses for itself, ahead of the window shortcuts.
 _NAVIGATION_KEYS = frozenset({
@@ -426,6 +440,14 @@ class MainWindow(QMainWindow):
         # library instead.
         splitter.setCollapsible(1, False)
         self._splitter = splitter
+        # splitterMoved fires only for the user's own drags.
+        self._splitter_dragged = False
+        splitter.splitterMoved.connect(self._on_splitter_dragged)
+        self._room_timer = QTimer(self)
+        self._room_timer.setSingleShot(True)
+        self._room_timer.setInterval(0)
+        self._room_timer.timeout.connect(self._make_room_for_cards)
+        self._player_controls.cards_wrapped.connect(self._room_timer.start)
 
         self.setCentralWidget(splitter)
         self.setStatusBar(None)  # No global status bar
@@ -487,6 +509,26 @@ class MainWindow(QMainWindow):
         self._player_controls.set_section_ruler_visible(
             self._section_ruler_action.isChecked()
         )
+        # Panels a player may not need, so the rest fits without scrolling.
+        # Each also hides from a right-click on its title.
+        view_menu.addSeparator()
+        self._panel_actions = {}
+        for key in PANEL_TITLES:
+            action = view_menu.addAction(_PANEL_MENU_TEXT[key])
+            action.setCheckable(True)
+            action.setChecked(self._settings.value(
+                _PANEL_SETTING.format(key), True, type=bool,
+            ))
+            action.toggled.connect(
+                lambda visible, key=key: self._on_panel_toggled(key, visible)
+            )
+            self._player_controls.set_panel_visible(key, action.isChecked())
+            self._panel_actions[key] = action
+        self._player_controls.panel_hide_requested.connect(
+            lambda key: self._panel_actions[key].setChecked(False)
+        )
+        show_all_action = view_menu.addAction("Show &All")
+        show_all_action.triggered.connect(self._show_all_panels)
         view_menu.addSeparator()
         self._play_queue_action = view_menu.addAction("Play &Queue")
         self._play_queue_action.setCheckable(True)
@@ -530,6 +572,47 @@ class MainWindow(QMainWindow):
         """Show or hide the section ruler and remember the choice."""
         self._player_controls.set_section_ruler_visible(checked)
         self._settings.setValue(_SECTION_RULER_SETTING, checked)
+
+    def _on_splitter_dragged(self, _pos: int, _index: int) -> None:
+        self._splitter_dragged = True
+
+    def _make_room_for_cards(self) -> None:
+        """Narrow the library a little when that puts the cards on one row.
+
+        Wrapped, the cards take about 100 px more height, which is what
+        made a 1366 x 768 window scroll; at 1360 px wide they missed one row
+        by a few pixels. The library never goes below _LIBRARY_MIN_SHARE of
+        the window or its own minimum, and a divider the user has dragged is
+        left alone.
+        """
+        if self._splitter_dragged:
+            return
+        shortfall = self._player_controls.cards_shortfall
+        if shortfall <= 0:
+            return
+        library = self._library_panel.width()
+        player = self._player_controls.width()
+        floor = max(
+            self._library_panel.minimumSizeHint().width(),
+            int((library + player) * _LIBRARY_MIN_SHARE),
+        )
+        if library - shortfall < floor:
+            return
+        self._splitter.setSizes([library - shortfall, player + shortfall])
+
+    def _on_panel_toggled(self, key: str, checked: bool) -> None:
+        """Show or hide a View menu panel and remember the choice."""
+        self._player_controls.set_panel_visible(key, checked)
+        self._settings.setValue(_PANEL_SETTING.format(key), checked)
+
+    def _show_all_panels(self) -> None:
+        """View > Show All: every panel, lane, and ruler View can hide."""
+        for action in (
+            self._chord_lane_action,
+            self._section_ruler_action,
+            *self._panel_actions.values(),
+        ):
+            action.setChecked(True)
 
     def _setup_shortcuts(self) -> None:
         """Register global keyboard shortcuts (layout-independent).

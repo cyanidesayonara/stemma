@@ -51,9 +51,9 @@ from src.qt_signal_utils import safe_disconnect
 from src.ui.animated_logo import AnimatedLogoWidget
 from src.ui.control_primitives import format_time as _format_time
 from src.ui.control_primitives import show_preset_value
-from src.ui.practice_rack import PracticeRack
+from src.ui.practice_rack import CARD_TITLES, PracticeRack
 from src.ui.separation_view import SeparationView
-from src.ui.song_info_bar import SongInfoBar
+from src.ui.song_info_bar import SONG_INFO_TITLE, SongInfoBar
 from src.ui.stem_mixer import RecordingStemRow, StemMixer, StemRow
 from src.ui.styles import (
     STEM_COLORS_DARK,
@@ -131,6 +131,10 @@ def shutdown_peak_pool() -> None:
     _peak_pool.shutdown(wait=True, cancel_futures=True)
 
 
+# The panels View can hide, top to bottom, with their menu names.
+PANEL_TITLES = {"song_info": SONG_INFO_TITLE, **CARD_TITLES}
+
+
 class PlayerControls(QWidget):
     """Transport controls and stem mixer panel."""
 
@@ -143,6 +147,10 @@ class PlayerControls(QWidget):
     sections_edited = Signal()
     # A stem's pan or EQ changed (#310).
     stem_tone_changed = Signal()
+    # A panel's right-click Hide: a key from PANEL_TITLES.
+    panel_hide_requested = Signal(str)
+    # The practice cards wrapped for want of width; see cards_shortfall.
+    cards_wrapped = Signal()
 
     def __init__(self, player: MultiTrackPlayer,
                  parent: QWidget | None = None) -> None:
@@ -315,6 +323,7 @@ class PlayerControls(QWidget):
 
         self._waveform_panel = WaveformPanel(self)
         self._song_info_bar = SongInfoBar(self)
+        self._song_info_visible = True
         self._practice_rack = PracticeRack(self._song_info_bar, self)
         self._stem_mixer = StemMixer(self._player, self)
 
@@ -451,6 +460,13 @@ class PlayerControls(QWidget):
             self._on_master_volume_requested
         )
         self._waveform_panel.seek_requested.connect(self._on_waveform_seek)
+        self._song_info_bar.hide_requested.connect(
+            lambda: self.panel_hide_requested.emit("song_info")
+        )
+        self._practice_rack.card_hide_requested.connect(
+            self.panel_hide_requested
+        )
+        self._practice_rack.cards_wrapped.connect(self.cards_wrapped)
         self._section_ruler.loop_requested.connect(self.loop_section)
         ruler = self._section_ruler
         ruler.rename_requested.connect(self.request_rename_section)
@@ -2461,6 +2477,27 @@ class PlayerControls(QWidget):
     def set_chord_lane_visible(self, visible: bool) -> None:
         """Show or hide the chord lane under the stem lanes (View menu)."""
         self._chord_lane.setVisible(visible)
+
+    def set_panel_visible(self, key: str, visible: bool) -> None:
+        """Show or hide a panel from PANEL_TITLES (View menu)."""
+        if key == "song_info":
+            self._song_info_visible = visible
+            self._song_info_bar.setVisible(visible)
+        else:
+            self._practice_rack.set_card_visible(key, visible)
+
+    @property
+    def cards_shortfall(self) -> int:
+        """Pixels more width the practice cards need to share one row."""
+        if not self._controls_scroll.isVisible():
+            return 0
+        return self._practice_rack.side_by_side_shortfall
+
+    def panel_visible(self, key: str) -> bool:
+        """Whether the panel *key* is shown (it may still be off screen)."""
+        if key == "song_info":
+            return self._song_info_visible
+        return self._practice_rack.card_visible(key)
 
     def _sync_chord_lane_from_player(self) -> None:
         """Start the chord lane and section ruler from the player's state.
