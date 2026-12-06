@@ -9,6 +9,31 @@ Release publication on GitHub is authoritative. Source code present on
 `main` or a feature branch is not considered shipped until a release is
 published.
 
+## [v3.6.0](https://github.com/cyanidesayonara/stemma/releases/tag/v3.6.0) - 2026-12-07
+
+- Per-stem pan and three-band EQ (#310, #319). Each stem and recording-take
+  row has a Pan/EQ popup with stereo balance and low (250 Hz), mid (1 kHz),
+  and high (4 kHz) bands (+/-12 dB), applied live with smooth click-free
+  glides on both direct and stretched playback paths, saved per song, and
+  included in Export Mix.
+- Editable song sections (#309, #318). Right-click any section in the ruler
+  to rename, split, merge with a neighbour, or reset to detected sections,
+  and drag a boundary line to move it to the nearest bar line. Edits are
+  remembered per song and used when naming saved loops.
+- Hide or show player panels (#320, #321). Toggle the Key, Chord and Tempo
+  strip and each practice card from the View menu or by right-clicking its
+  title, with View > Show All to restore them. Hidden cards keep running
+  and keep their shortcuts. At 1366x768, the library lends up to 40 px so
+  all three practice cards fit on one row without extra scrolling.
+- Linux desktop support and AppImage release build (#308, #313), plus
+  itch.io publishing for Windows and Linux (#307, #312, #314).
+- Terminal UI (`--tui`, Textual, bundled in the Linux AppImage) and headless
+  `separate` CLI command over the same backend (#315, #316, #317, #323,
+  #324).
+- Refreshed `yt-dlp` (`2026.12.6`) and `yt-dlp-ejs` (`0.9.0`) release lock
+  (#329), and audit fixes for the separating section ruler placeholder and
+  EQ filter cleanup (#325, #327).
+
 ## [v3.5.0](https://github.com/cyanidesayonara/stemma/releases/tag/v3.5.0) - 2026-12-04
 
 - Named loops per song (#299, #302). Save the current A-B loop with Shift+S

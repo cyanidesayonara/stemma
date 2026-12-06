@@ -4,7 +4,7 @@ A Windows and Linux desktop music player with AI stem separation. Import a song,
 
 **Local-only. No cloud, no subscriptions, no command line needed.** Distributed through the Microsoft Store, GitHub Releases, and itch.io.
 
-Latest stable release: **v3.5.0**. Release notes live in `CHANGELOG.md`;
+Latest stable release: **v3.6.0**. Release notes live in `CHANGELOG.md`;
 future scope lives in `docs/ROADMAP.md`.
 
 ---
