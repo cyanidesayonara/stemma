@@ -41,23 +41,6 @@ def resample_peaks(peaks: np.ndarray, width: int) -> np.ndarray:
     return peaks[index]
 
 
-def peak_blocks(peaks: np.ndarray, width: int) -> str:
-    """Return a one-line block-character waveform *width* columns wide.
-
-    Heights are relative to the loudest column, so a quiet song still
-    fills the line.
-    """
-    columns = resample_peaks(peaks, width)
-    if columns.size == 0:
-        return ""
-    top = float(columns.max())
-    if top <= 0.0:
-        return BLOCKS[0] * width
-    levels = np.ceil(columns / top * (len(BLOCKS) - 1)).astype(np.int64)
-    levels = np.clip(levels, 0, len(BLOCKS) - 1)
-    return "".join(BLOCKS[level] for level in levels)
-
-
 def waveform_rows(peaks: np.ndarray, width: int, rows: int) -> list[str]:
     """Return *rows* lines of block characters drawing *peaks* bottom-up.
 

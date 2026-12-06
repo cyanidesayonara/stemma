@@ -10,7 +10,6 @@ from src.tui.render import (
     column_at,
     format_clock,
     level_bar,
-    peak_blocks,
     resample_peaks,
     waveform_rows,
 )
@@ -40,15 +39,6 @@ def test_resample_stretches_short_input_and_handles_empty():
     ]
     assert resample_peaks(np.array([]), 3).tolist() == [0.0, 0.0, 0.0]
     assert resample_peaks(np.array([1.0]), 0).size == 0
-
-
-def test_peak_blocks_scale_to_the_loudest_column():
-    line = peak_blocks(np.array([0.0, 0.25, 0.5, 1.0]), 4)
-    assert line == BLOCKS[0] + BLOCKS[2] + BLOCKS[4] + BLOCKS[8]
-
-
-def test_peak_blocks_of_silence_are_blank():
-    assert peak_blocks(np.zeros(10), 5) == " " * 5
 
 
 def test_waveform_rows_stack_bottom_up():

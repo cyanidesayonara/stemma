@@ -7,6 +7,7 @@ screen is driven headless with Textual's pilot.
 
 import asyncio
 import os
+import re
 import time
 
 import numpy as np
@@ -61,8 +62,10 @@ class _FakeQueue(QObject):
         self.active_song_id = None
         self.job_failed.emit(job.song_id, message)
 
+    stops = True
+
     def shutdown(self, *_args):
-        return True
+        return self.stops
 
 
 class _FakeModels:
@@ -259,6 +262,48 @@ def test_import_of_a_missing_file_is_refused(session, tmp_path):
     assert "No such file" in session.messages[-1]
 
 
+def test_stem_presence_is_cached_until_a_separation_ends(
+    session, monkeypatch,
+):
+    import src.tui.session as session_module
+
+    song = _add_separated_song(session.library, session.source, "Song")
+    calls = []
+    real = session_module.song_stem_paths
+
+    def counting(path):
+        calls.append(path)
+        return real(path)
+
+    monkeypatch.setattr(session_module, "song_stem_paths", counting)
+    for _ in range(5):
+        session.song_status(song)
+    assert len(calls) == 1
+    # A player change does not ask for a list rebuild.
+    rebuilds = []
+    session.library_changed.connect(lambda: rebuilds.append(1))
+    _open(session)
+    rebuilds.clear()
+    session.toggle_mute(0)
+    session.step_pitch(1)
+    assert rebuilds == []
+
+
+def test_finished_separation_refreshes_the_cached_state(session):
+    session.import_file(session.source, "htdemucs")
+    [job] = session.queue.jobs
+    [song] = session.library.songs
+    session._has_stems[song.id] = False  # cached before the stems exist
+    session.queue.finish(job)
+    assert session.song_status(session.library.get_song(song.id)) == ""
+
+
+def test_shutdown_reports_a_separation_that_did_not_stop(session):
+    session.queue.stops = False
+    assert session.shutdown() is False
+    session.queue.stops = True
+
+
 def test_model_needs_download(session):
     assert session.model_needs_download("htdemucs") == 0
     session.model_manager.downloaded = False
@@ -278,6 +323,45 @@ def _run_app(session, script):
         async with tui.run_test(size=(120, 36)) as pilot:
             await pilot.pause()
             await script(tui, pilot)
+
+    asyncio.run(main())
+
+
+def test_screen_fits_an_80_by_24_terminal(session):
+    from src.tui.app import StemmaTui
+
+    song = _add_separated_song(
+        session.library, session.source,
+        "A rather long song title that wraps in narrow terminals",
+        stems=("vocals", "drums", "bass", "other", "guitar", "piano"),
+    )
+
+    async def main():
+        tui = StemmaTui(session)
+        async with tui.run_test(size=(80, 24)) as pilot:
+            await pilot.pause()
+            session.open_song(song.id)
+            for _ in range(100):
+                await pilot.pause(0.05)
+                if session.current_song_id == song.id:
+                    break
+            await pilot.pause(0.2)
+            screen = "\n".join(
+                strip.text for strip in tui.screen._compositor.render_strips()
+            )
+            assert "Speed 1.00x" in screen
+            assert "Loop" in screen
+            for name in ("vocals", "drums", "bass", "other", "guitar",
+                         "piano"):
+                assert name in screen, screen
+            # Each mixer row stays on one line.
+            assert all(len(line) <= 80 for line in screen.splitlines())
+            mixer_lines = [
+                line for line in screen.splitlines()
+                if re.search(r"[1-6] (vocals|drums|bass|other|guitar|piano) .*100%",
+                             line)
+            ]
+            assert len(mixer_lines) == 6, screen
 
     asyncio.run(main())
 
@@ -306,7 +390,7 @@ def test_screen_lists_opens_and_mutes(session):
         assert session.player.soloed_stems == {"drums"}
         await pilot.pause(0.1)
         mixer = str(tui.query_one("#mixer").render())
-        assert "drums" in mixer and "SOLO" in mixer
+        assert "drums" in mixer and "solo" in mixer
         now = str(tui.query_one("#now").render())
         assert "Beta" in now
 

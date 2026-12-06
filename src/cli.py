@@ -19,9 +19,9 @@ from typing import TextIO
 
 from PySide6.QtCore import QCoreApplication, QEventLoop, QSharedMemory, QTimer
 
-from src.app_settings import SEPARATION_MODELS
+from src.app_settings import SEPARATION_MODELS, read_default_import_model
 from src.import_messages import describe_error, format_import_error
-from src.model_manager import model_label
+from src.model_manager import ModelManager, model_label
 
 # The GUI's lock (main.py). Any process that writes the library holds it.
 SINGLE_INSTANCE_KEY = "stemma_single_instance_v1"
@@ -55,8 +55,11 @@ def build_separate_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("file", help="audio file to import")
     parser.add_argument(
-        "--model", choices=MODEL_KEYS, default=DEFAULT_MODEL,
-        help=f"separation model (default {DEFAULT_MODEL}). {models}",
+        "--model", choices=MODEL_KEYS, default=None,
+        help=(
+            "separation model (default: the import default saved in "
+            f"Preferences, else {DEFAULT_MODEL}). {models}"
+        ),
     )
     parser.add_argument("--title", help="song title (default: file name)")
     parser.add_argument(
@@ -180,7 +183,7 @@ def run_separate(
     if not os.path.isfile(path):
         print(f"No such file: {args.file}", file=err)
         return 2
-    model_key = args.model
+    model_key = args.model or DEFAULT_MODEL
     if not model_manager.is_separation_model_downloaded(model_key):
         size_mb = model_manager.download_size_mb(model_key)
         question = (
@@ -265,8 +268,21 @@ def run_separate(
     return 0
 
 
+def has_console() -> bool:
+    """True when this process has standard streams to talk through.
+
+    The windowed (frozen) Windows build has none: PyInstaller sets them to
+    None, so the command-line entry points have nobody to report to.
+    """
+    return all(
+        stream is not None for stream in (sys.stdin, sys.stdout, sys.stderr)
+    )
+
+
 def separate_main(argv: list[str]) -> int:
     """Run ``stemma separate`` with *argv* (``argv[1] == "separate"``)."""
+    if not has_console():
+        return 2
     args = build_separate_parser().parse_args(argv[2:])
     app = QCoreApplication.instance() or QCoreApplication(argv[:1])
     app.setApplicationName("stemma")
@@ -277,13 +293,15 @@ def separate_main(argv: list[str]) -> int:
     # held and the arguments are valid.
     from src.data_paths import resolve_data_dir  # noqa: PLC0415
     from src.library import SongLibrary  # noqa: PLC0415
-    from src.model_manager import ModelManager  # noqa: PLC0415
     from src.paths import app_root  # noqa: PLC0415
     from src.separation_queue import SeparationQueue  # noqa: PLC0415
     from src.settings_store import open_settings  # noqa: PLC0415
 
+    settings = open_settings()
+    if args.model is None:
+        args.model = read_default_import_model(settings)
     try:
-        data_dir = resolve_data_dir(app_root(), open_settings())
+        data_dir = resolve_data_dir(app_root(), settings)
         library = SongLibrary(data_dir=data_dir)
     except OSError as exc:
         print(describe_error(exc, "Could not open the library"),
@@ -301,6 +319,8 @@ def separate_main(argv: list[str]) -> int:
 
 def tui_main(argv: list[str]) -> int:
     """Start the terminal UI, or explain how to install what it needs."""
+    if not has_console():
+        return 2
     try:
         import textual  # noqa: F401, PLC0415 - optional dependency probe
     except ImportError:

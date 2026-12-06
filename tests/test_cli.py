@@ -119,7 +119,7 @@ def test_dispatch_detection():
 
 def test_parser_defaults_and_model_choices(tmp_path):
     args = _args(tmp_path / "a.wav")
-    assert args.model == cli.DEFAULT_MODEL
+    assert args.model is None
     assert args.artist == "Unknown Artist"
     assert set(cli.MODEL_KEYS) >= {"htdemucs", "mdx_inst_hq3", "scnet_small"}
     with pytest.raises(SystemExit):
@@ -266,16 +266,51 @@ def test_main_dispatches_before_the_gui(monkeypatch):
     assert [c[0] for c in calls] == ["separate", "tui", "gui"]
 
 
-def test_separation_model_helpers_cover_every_model(tmp_path):
+def _family_path(manager, key):
+    if key.startswith("mdx_"):
+        return manager.mdx_model_path(key)
+    if key.startswith("scnet_"):
+        return manager.scnet_model_path(key)
+    if key.startswith("roformer_"):
+        return manager.roformer_model_path(key)
+    return manager.model_path(is_6_stem=key == "htdemucs_6s")
+
+
+def test_separation_model_helpers_match_each_family(tmp_path):
     from src.model_manager import ModelManager
 
     manager = ModelManager(data_dir=str(tmp_path))
     for key in cli.MODEL_KEYS:
-        path = manager.separation_model_path(key)
-        assert path.startswith(manager.models_dir)
-        assert path.endswith(".onnx")
+        assert manager.separation_model_path(key) == _family_path(manager, key)
         assert manager.is_separation_model_downloaded(key) is False
         assert manager.download_size_mb(key) > 0
+        downloader = manager.download_separation_model(key)
+        # The downloader fetches this key's own files into models_dir.
+        assert downloader.model_name == key
+        assert downloader.models_dir == manager.models_dir
+        if downloader._file_name:  # single-file families name their file
+            assert downloader._file_name == os.path.basename(
+                _family_path(manager, key)
+            )
     assert os.path.basename(manager.separation_model_path("htdemucs_6s")) == (
         "htdemucs_6s.onnx"
     )
+
+
+def test_no_console_means_no_cli(monkeypatch):
+    # The windowed exe has no standard streams (PyInstaller sets None).
+    monkeypatch.setattr(cli.sys, "stdout", None)
+    assert cli.separate_main(["stemma", "separate", "a.wav"]) == 2
+    assert cli.tui_main(["stemma", "--tui"]) == 2
+
+
+def test_no_model_given_falls_back_to_the_default(
+    app, tmp_path, sample_audio_path,
+):
+    library = SongLibrary(data_dir=str(tmp_path / "data"))
+    queue = _FakeQueue()
+    args = _args(sample_audio_path)
+    assert args.model is None  # separate_main fills in the saved default
+    code, _out, _err = _run(args, library, _FakeModels(), queue)
+    assert code == 0
+    assert queue.jobs[0].model_key == cli.DEFAULT_MODEL

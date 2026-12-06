@@ -36,11 +36,15 @@ class TuiSession(QObject):
     """State and actions behind the terminal UI.
 
     Signals:
-        changed(): something the screen shows changed; redraw.
+        changed(): something the player panel shows changed; redraw it.
+        library_changed(): a song row's text may have changed (songs added
+            or removed, separation progress, which song is open or
+            playing); rebuild the list.
         message(str): a short status line for the user.
     """
 
     changed = Signal()
+    library_changed = Signal()
     message = Signal(str)
 
     def __init__(self, library, player, model_manager, queue) -> None:
@@ -58,13 +62,19 @@ class TuiSession(QObject):
         self._downloader = None
         self._overview: np.ndarray | None = None
         self._overview_key: tuple | None = None
+        # Whether a song folder holds stems, by song id. Checking the disk
+        # for every row on every redraw stalled large libraries; only a
+        # separation ending or a failed open changes the answer.
+        self._has_stems: dict[str, bool] = {}
+        # What the import dialog starts on: the GUI's saved default.
+        self.default_model = "htdemucs"
 
         queue.job_queued.connect(self._on_job_queued)
         queue.job_progress.connect(self._on_job_progress)
         queue.job_finished.connect(self._on_job_finished)
         queue.job_failed.connect(self._on_job_failed)
         player.playback_failed.connect(self.message.emit)
-        player.state_changed.connect(lambda _playing: self.changed.emit())
+        player.state_changed.connect(self._on_play_state)
 
     # ------------------------------------------------------------------
     # Library
@@ -90,9 +100,21 @@ class TuiSession(QObject):
             return "queued"
         if song.id == self.current_song_id:
             return "playing" if self.player.is_playing else "open"
-        if not song_stem_paths(song.stems_path):
+        if not self.has_stems(song):
             return "no stems"
         return ""
+
+    def has_stems(self, song: Song) -> bool:
+        """Whether *song* has separated stems, cached per song."""
+        known = self._has_stems.get(song.id)
+        if known is None:
+            known = bool(song_stem_paths(song.stems_path))
+            self._has_stems[song.id] = known
+        return known
+
+    def _on_play_state(self, _playing: bool) -> None:
+        self.changed.emit()
+        self.library_changed.emit()
 
     @property
     def current_song(self) -> Song | None:
@@ -116,7 +138,9 @@ class TuiSession(QObject):
             )
             return False
         paths = song_stem_paths(song.stems_path)
+        self._has_stems[song.id] = bool(paths)
         if not paths:
+            self.library_changed.emit()
             self.message.emit(f"\"{song.title}\" has no stems to play.")
             return False
         self.player.stop()
@@ -138,6 +162,7 @@ class TuiSession(QObject):
         worker.start()
         self.message.emit(f"Loading \"{song.title}\"...")
         self.changed.emit()
+        self.library_changed.emit()
         return True
 
     def _on_loaded(self, worker, stems: dict, sample_rate: int) -> None:
@@ -151,6 +176,7 @@ class TuiSession(QObject):
         if song is not None:
             self.message.emit(f"Opened \"{song.title}\".")
         self.changed.emit()
+        self.library_changed.emit()
 
     def _on_load_error(self, worker, text: str) -> None:
         if worker.generation != self._load_generation:
@@ -375,7 +401,7 @@ class TuiSession(QObject):
             model_key=model_key,
         ))
         self.message.emit(f"Separating \"{song.title}\"...")
-        self.changed.emit()
+        self.library_changed.emit()
         return True
 
     def cancel_separation(self, song_id: str) -> None:
@@ -384,42 +410,50 @@ class TuiSession(QObject):
 
     def _on_job_queued(self, song_id: str) -> None:
         self._progress[song_id] = (0, "")
-        self.changed.emit()
+        self.library_changed.emit()
 
     def _on_job_progress(self, song_id: str, percent: int, text: str) -> None:
         self._progress[song_id] = (int(percent), text)
-        self.changed.emit()
+        self.library_changed.emit()
 
     def _on_job_finished(self, song_id: str, model_key: str) -> None:
         self._progress.pop(song_id, None)
+        self._has_stems.pop(song_id, None)
+        self.library_changed.emit()
         try:
             song = self.library.update_song(song_id, model_used=model_key)
         except KeyError:
             return
         self.message.emit(f"\"{song.title}\" is separated. Enter opens it.")
-        self.changed.emit()
 
     def _on_job_failed(self, song_id: str, text: str) -> None:
         self._progress.pop(song_id, None)
+        self._has_stems.pop(song_id, None)
         if self.library.get_song(song_id) is not None:
             try:
                 self.library.remove_song(song_id)
             except (KeyError, OSError, ValueError):
                 pass  # Still marked pending, so the next startup prunes it.
         self.message.emit(format_import_error(text))
-        self.changed.emit()
+        self.library_changed.emit()
 
     # ------------------------------------------------------------------
     # Shutdown
     # ------------------------------------------------------------------
 
-    def shutdown(self) -> None:
-        """Stop playback and background work before the process exits."""
+    def shutdown(self) -> bool:
+        """Stop playback and background work before the process exits.
+
+        Returns False when the separation did not stop (a stage that
+        cannot be interrupted); the caller should then end the process,
+        as the GUI does.
+        """
         self._load_generation += 1
         if self._downloader is not None:
             self._downloader.cancel()
             self._downloader.wait(5000)
         if self._load_worker is not None:
             self._load_worker.wait(5000)
-        self.queue.shutdown()
+        stopped = self.queue.shutdown()
         self.player.shutdown()
+        return stopped is not False

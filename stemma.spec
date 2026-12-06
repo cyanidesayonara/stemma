@@ -104,6 +104,10 @@ a = Analysis(
         "IPython",
         "jupyter",
         "pytest",
+        # The terminal UI (--tui) is for source runs; a windowed exe has no
+        # terminal. A dev venv has textual, so keep it out of local builds.
+        "textual",
+        "rich",
     ],
     noarchive=False,
 )

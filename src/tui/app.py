@@ -9,13 +9,14 @@ thread.
 
 from __future__ import annotations
 
+import os
 import sys
 
 from PySide6.QtCore import QCoreApplication
 from rich.text import Text
 from textual.app import App, ComposeResult
 from textual.binding import Binding
-from textual.containers import Horizontal, Vertical
+from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.theme import Theme
 from textual.widgets import (
@@ -30,7 +31,11 @@ from textual.widgets import (
 )
 from textual.widgets.option_list import Option
 
-from src.app_settings import SEPARATION_MODELS
+from src.app_settings import (
+    SEPARATION_MODELS,
+    normalize_output_device_setting,
+    read_default_import_model,
+)
 from src.tui.render import column_at, format_clock, level_bar, waveform_rows
 from src.tui.session import MAX_VOLUME, SEEK_STEP_S, VOLUME_STEP, TuiSession
 from src.ui.styles import DARK_COLORS, LIGHT_COLORS
@@ -38,7 +43,8 @@ from src.ui.styles import DARK_COLORS, LIGHT_COLORS
 PUMP_INTERVAL_S = 1 / 30
 WAVE_ROWS = 4
 VOLUME_BAR_WIDTH = 16
-DEFAULT_IMPORT_MODEL = "htdemucs"
+MIN_VOLUME_BAR_WIDTH = 4
+STEM_NAME_WIDTH = 10
 # Solo by the shifted digit on a US layout; o solos the selected stem on
 # any layout.
 _SHIFTED_DIGITS = (
@@ -79,7 +85,8 @@ class ImportScreen(ModalScreen[tuple[str, str] | None]):
             with RadioSet(id="import-model"):
                 for key, label in SEPARATION_MODELS:
                     yield RadioButton(
-                        label, value=key == DEFAULT_IMPORT_MODEL, name=key,
+                        label, value=key == self._session.default_model,
+                        name=key,
                     )
             yield Static("", id="import-hint")
             with Horizontal(id="import-buttons"):
@@ -92,7 +99,9 @@ class ImportScreen(ModalScreen[tuple[str, str] | None]):
 
     def _model_key(self) -> str:
         pressed = self.query_one("#import-model", RadioSet).pressed_button
-        return pressed.name if pressed is not None else DEFAULT_IMPORT_MODEL
+        if pressed is not None and pressed.name:
+            return pressed.name
+        return self._session.default_model
 
     def _update_hint(self) -> None:
         size_mb = self._session.model_needs_download(self._model_key())
@@ -133,12 +142,15 @@ class StemmaTui(App):
     TITLE = "stemma"
     CSS = """
     #body { height: 1fr; }
-    #library { width: 40; border-right: solid $panel; }
+    #library {
+        width: 30%; min-width: 22; max-width: 40;
+        border-right: solid $panel;
+    }
     #search { margin: 0 0 1 0; }
     #songs { height: 1fr; border: none; }
     #player { padding: 0 1; }
-    #now { height: 3; }
-    #wave { height: 6; margin: 1 0; }
+    #now { height: auto; }
+    #wave { height: 5; margin: 1 0 0 0; }
     #mixer { height: auto; }
     #status { height: 1; padding: 0 1; color: $text-muted; }
     ImportScreen { align: center middle; }
@@ -194,12 +206,14 @@ class StemmaTui(App):
         self.session = session
         self._theme_name = "light" if theme == "light" else "dark"
         self._dirty = True
+        self._list_dirty = True
         self._listed: list[tuple[str, str]] = []
         self._status_text = (
             "Enter opens a song. Space plays. 1-6 mute stems, i imports, "
             "q quits."
         )
         session.changed.connect(self._mark_dirty)
+        session.library_changed.connect(self._mark_list_dirty)
         session.message.connect(self._show_message)
 
     # ------------------------------------------------------------------
@@ -211,7 +225,7 @@ class StemmaTui(App):
             with Vertical(id="library"):
                 yield Input(placeholder="Search (/)", id="search")
                 yield OptionList(id="songs")
-            with Vertical(id="player"):
+            with VerticalScroll(id="player"):
                 yield Static("", id="now")
                 yield Static("", id="wave")
                 yield Static("", id="mixer")
@@ -232,9 +246,11 @@ class StemmaTui(App):
         app = QCoreApplication.instance()
         if app is not None:
             app.processEvents()
+        if self._list_dirty:
+            self._list_dirty = False
+            self._refresh_songs()
         if self._dirty:
             self._dirty = False
-            self._refresh_songs()
             self._redraw()
         elif self.session.player.is_playing:
             self._redraw_now()
@@ -250,6 +266,9 @@ class StemmaTui(App):
     def _mark_dirty(self) -> None:
         self._dirty = True
 
+    def _mark_list_dirty(self) -> None:
+        self._list_dirty = True
+
     def _show_message(self, text: str) -> None:
         self._status_text = text
         if self.screen_stack:
@@ -259,6 +278,7 @@ class StemmaTui(App):
         # The session outlives the screen (its shutdown still reports).
         for signal, slot in (
             (self.session.changed, self._mark_dirty),
+            (self.session.library_changed, self._mark_list_dirty),
             (self.session.message, self._show_message),
         ):
             try:
@@ -329,8 +349,8 @@ class StemmaTui(App):
             f"{format_clock(player.total_seconds)}  {state}"
         )
         text.append(
-            f"\nSpeed {player.speed:.2f}x   Pitch {player.pitch_semitones:+d}"
-            f"   Volume {round(player.master_volume * 100)}%   Loop "
+            f"\nSpeed {player.speed:.2f}x  Pitch {player.pitch_semitones:+d}"
+            f"  Vol {round(player.master_volume * 100)}%\nLoop "
         )
         a, b = player.loop_a, player.loop_b
         if a is None and b is None:
@@ -383,9 +403,13 @@ class StemmaTui(App):
         if not names:
             self._main("#mixer", Static).update(text)
             return
-        text.append(
-            "Stems  1-6 mute, [ ] select, o solo, - + volume\n", style="dim",
+        width = self._main("#mixer", Static).size.width or 60
+        # "> 1 " + name + " " + bar + " 100% " + "muted"
+        bar_width = max(
+            MIN_VOLUME_BAR_WIDTH,
+            min(VOLUME_BAR_WIDTH, width - 4 - STEM_NAME_WIDTH - 1 - 6 - 5),
         )
+        text.append("1-6 mute  [ ] pick  o solo  - + vol\n", style="dim")
         for index, name in enumerate(names):
             selected = index == session.selected_stem
             audible = session.stem_audible(name)
@@ -393,18 +417,22 @@ class StemmaTui(App):
             key = str(index + 1) if index < 6 else " "
             line = Text()
             line.append("> " if selected else "  ", style="bold")
-            line.append(f"{key} {name:<16}", style="bold" if selected else "")
+            shown = name[:STEM_NAME_WIDTH]
             line.append(
-                level_bar(volume, MAX_VOLUME, VOLUME_BAR_WIDTH),
+                f"{key} {shown:<{STEM_NAME_WIDTH}} ",
+                style="bold" if selected else "",
+            )
+            line.append(
+                level_bar(volume, MAX_VOLUME, bar_width),
                 style=self.current_theme.primary if audible else "dim",
             )
-            line.append(f" {round(volume * 100):>3}%  ")
+            line.append(f" {round(volume * 100):>3}% ")
             if name in player.soloed_stems:
-                line.append("SOLO", style="bold reverse")
+                line.append("solo", style="bold reverse")
             elif name in player.muted_stems:
                 line.append("muted", style="dim")
             elif not audible:
-                line.append("(not soloed)", style="dim")
+                line.append("off", style="dim")
             text.append(line)
             text.append("\n")
         self._main("#mixer", Static).update(text)
@@ -529,7 +557,6 @@ def run(argv: list[str]) -> int:
     """Open the library and player headless and run the terminal UI."""
     # Deferred: these load the audio and inference stack, which only a
     # process that got the lock should pay for.
-    from src.app_settings import normalize_output_device_setting  # noqa: PLC0415
     from src.cli import acquire_instance_lock  # noqa: PLC0415
     from src.data_paths import resolve_data_dir  # noqa: PLC0415
     from src.import_messages import describe_error  # noqa: PLC0415
@@ -558,11 +585,19 @@ def run(argv: list[str]) -> int:
     session = TuiSession(
         library, player, ModelManager(data_dir=data_dir), SeparationQueue(),
     )
+    session.default_model = read_default_import_model(settings)
     theme = settings.value("theme", "dark")
     try:
         StemmaTui(session, theme=theme if isinstance(theme, str) else "dark")\
             .run()
     finally:
-        session.shutdown()
+        if session.queue.active_song_id is not None:
+            print("Stopping the separation...", file=sys.stderr, flush=True)
+        if not session.shutdown():
+            # A stage that cannot be interrupted (a stuck DirectML call)
+            # would leave the process hanging; the GUI ends it the same way.
+            print("The separation did not stop; ending stemma.",
+                  file=sys.stderr, flush=True)
+            os._exit(0)
         _ = lock  # held until the work is done
     return 0
