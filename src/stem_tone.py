@@ -5,7 +5,8 @@ one way fades the other channel out, so a stem keeps its own stereo image
 and centre costs nothing. The EQ is three RBJ-cookbook biquads (a low
 shelf, a mid peak, and a high shelf) run as one second-order-sections
 filter that keeps its state from one audio block to the next, so it adds
-no latency and no seams between blocks. A flat EQ is no filter at all.
+no latency and no seams between blocks; a change glides there in small
+steps, so it never clicks. A flat EQ is no filter at all.
 
 The same functions shape the live mix (``MultiTrackPlayer``) and the
 exported mix (``src/exporter.py``), so what you hear is what you export.
@@ -114,6 +115,24 @@ def eq_sections(eq: StemEq, sr: int) -> np.ndarray | None:
     """The EQ as a ``(3, 6)`` second-order-sections array; None when flat."""
     if eq.is_flat or sr <= 0:
         return None
+    return _all_sections(eq, sr)
+
+
+# A live EQ change glides: each band moves at most this far per this many
+# frames (24 dB in about 70 ms at 44.1 kHz), so even Reset from +12 dB has
+# no step a listener hears as a click.
+GLIDE_DB = 0.5
+GLIDE_FRAMES = 64
+
+
+def _step_towards(current: float, target: float) -> float:
+    if abs(target - current) <= GLIDE_DB:
+        return target
+    return current + GLIDE_DB if target > current else current - GLIDE_DB
+
+
+def _all_sections(eq: StemEq, sr: int) -> np.ndarray:
+    """The three sections even for flat bands (a 0 dB band is identity)."""
     return np.vstack([
         _shelf(LOW_SHELF_HZ, eq.low, sr, high=False),
         _peak(MID_PEAK_HZ, eq.mid, sr),
@@ -122,40 +141,61 @@ def eq_sections(eq: StemEq, sr: int) -> np.ndarray | None:
 
 
 class EqFilter:
-    """A stem's EQ, run block by block with its state carried over.
+    """One stem's live EQ on one read path, run block by block.
 
-    ``set_eq`` swaps the coefficients and keeps the state, so a change made
-    while playing moves smoothly from one block to the next; it is called
-    on the GUI thread while the audio thread calls ``process``, and each
-    only replaces whole attributes.
+    The filter state carries over between blocks, so the EQ adds no latency
+    and no seams. ``target`` is set from the GUI thread (one attribute
+    swap); ``process`` glides the bands to it ``GLIDE_DB`` at a time, so a
+    big change, including back to flat, is smooth. Once flat and settled it
+    passes audio through untouched.
+
+    Each read path (the direct mix, each stretcher's source reader) owns its
+    filters: the state is the audio that path has read, and two paths read
+    different places in the song.
     """
 
     def __init__(self, eq: StemEq, sr: int, channels: int = 2) -> None:
         self._sr = sr
-        self._sos = eq_sections(eq, sr)
+        self.target = eq
+        self._current = eq
+        self._sos = _all_sections(eq, sr)
         self._zi = np.zeros((3, 2, channels))
-
-    def set_eq(self, eq: StemEq) -> None:
-        self._sos = eq_sections(eq, self._sr)
 
     @property
     def is_flat(self) -> bool:
-        return self._sos is None
+        """True when flat and not gliding: audio passes through."""
+        return self._current.is_flat and self.target == self._current
 
-    def process(self, chunk: np.ndarray) -> np.ndarray:
-        """*chunk* ``(frames, channels)`` filtered, continuing the last."""
-        sos = self._sos
-        if sos is None or chunk.shape[0] == 0:
-            return chunk
+    def _filter(self, chunk: np.ndarray) -> np.ndarray:
         zi = self._zi
         if zi.shape[2] != chunk.shape[1]:
             zi = np.zeros((3, 2, chunk.shape[1]))
-        out, self._zi = sosfilt(sos, chunk, axis=0, zi=zi)
-        return out.astype(np.float32, copy=False)
+        out, self._zi = sosfilt(self._sos, chunk, axis=0, zi=zi)
+        return out
 
-    def reset(self) -> None:
-        """Forget the state (after a seek, the audio before is unrelated)."""
-        self._zi = np.zeros_like(self._zi)
+    def process(self, chunk: np.ndarray) -> np.ndarray:
+        """*chunk* ``(frames, channels)`` filtered, continuing the last."""
+        target = self.target
+        if chunk.shape[0] == 0:
+            return chunk
+        if target == self._current:
+            if target.is_flat:
+                # Settled flat: nothing to do, and no stale state to replay
+                # when a band moves again.
+                self._zi = np.zeros_like(self._zi)
+                return chunk
+            return self._filter(chunk).astype(np.float32, copy=False)
+        pieces = []
+        for begin in range(0, chunk.shape[0], GLIDE_FRAMES):
+            if self._current != target:
+                self._current = StemEq(
+                    _step_towards(self._current.low, target.low),
+                    _step_towards(self._current.mid, target.mid),
+                    _step_towards(self._current.high, target.high),
+                )
+                self._sos = _all_sections(self._current, self._sr)
+            pieces.append(self._filter(chunk[begin:begin + GLIDE_FRAMES]))
+        return np.concatenate(pieces).astype(np.float32, copy=False)
 
 
 def shape_stem(

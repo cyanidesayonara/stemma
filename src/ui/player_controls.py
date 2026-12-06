@@ -762,11 +762,11 @@ class PlayerControls(QWidget):
         this also updates the player state.
         """
         self._stem_mixer.restore_stem_state(muted, soloed, volumes)
+        self._do_recompute_peaks()
 
     def restore_stem_tone(self, pans: dict, eqs: dict) -> None:
         """Apply the open song's stored pans and EQs (stores nothing)."""
         self._stem_mixer.restore_tone(pans, eqs)
-        self._do_recompute_peaks()
 
     def restore_loop_state(
         self,

@@ -15,6 +15,7 @@ from src.exporter import (
 )
 from src.separator import SAMPLE_RATE
 from src.click_utils import generate_click, generate_count_in
+from src.stem_tone import StemEq, shape_stem
 
 
 @pytest.fixture
@@ -557,8 +558,6 @@ class TestExportPanAndEq:
         assert np.allclose(audio[:, 1], 0.15, atol=1e-4)
 
     def test_eq_shapes_the_stem_like_playback(self, tmp_path):
-        from src.stem_tone import StemEq, shape_stem
-
         rng = np.random.default_rng(1)
         noise = (0.1 * rng.standard_normal((SAMPLE_RATE // 2, 2))).astype(
             np.float32,
@@ -575,8 +574,6 @@ class TestExportPanAndEq:
         assert not np.allclose(audio, noise, atol=1e-3)
 
     def test_loop_region_starts_with_the_filter_running(self, tmp_path):
-        from src.stem_tone import StemEq
-
         paths = _impulse_dir(tmp_path, {"a": SAMPLE_RATE})
         out = str(tmp_path / "region.wav")
         StemExporter(paths).export_mix(

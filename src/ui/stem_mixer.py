@@ -207,12 +207,29 @@ class StemRow(QWidget):
         popup = self.tone_popup()
         popup.set_values(self._pan, self._eq)
         popup.adjustSize()
-        below = self._tone_btn.mapToGlobal(QPoint(0, self._tone_btn.height()))
-        popup.move(below.x() + self._tone_btn.width() - popup.width(), below.y())
+        popup.move(self.tone_popup_position(popup.size()))
         popup.show()
         # Clicking toggles the button; its lit state says whether pan or EQ
         # is in use, not whether the popup is open.
         self._update_tone_button()
+
+    def tone_popup_position(self, size: QSize) -> QPoint:
+        """Where the popup opens: under the button, right edges aligned, or
+        above it when the screen has no room below, kept on screen."""
+        button = self._tone_btn
+        below = button.mapToGlobal(QPoint(button.width(), button.height()))
+        above = button.mapToGlobal(QPoint(button.width(), 0))
+        x = below.x() - size.width()
+        y = below.y()
+        screen = button.screen()
+        if screen is None:
+            return QPoint(x, y)
+        area = screen.availableGeometry()
+        if y + size.height() > area.bottom() + 1:
+            y = above.y() - size.height()
+        x = max(area.left(), min(x, area.right() + 1 - size.width()))
+        y = max(area.top(), min(y, area.bottom() + 1 - size.height()))
+        return QPoint(x, y)
 
     def _on_pan(self, pan: float) -> None:
         self._pan = pan

@@ -139,6 +139,9 @@ def next_take_number(song_dir: str) -> int:
     return max(nums, default=0) + 1
 
 
+_FLAT = StemEq()
+
+
 def _channel_gain(target: tuple[float, float]):
     """*target* as a multiplier: a scalar when both channels match."""
     left, right = target
@@ -167,6 +170,8 @@ class _SourceReader:
         self.names = names  # None: every stem
         self.head = int(head)
         self._gains: dict[str, tuple[float, float]] = {}
+        # This path's own EQ filters: their state is the audio it read.
+        self._filters: dict[str, EqFilter] = {}
 
     def __call__(self, count: int) -> tuple[np.ndarray, int]:
         player = self._player
@@ -190,7 +195,9 @@ class _SourceReader:
             start = loop_a
         count = max(0, min(count, boundary - start))
         out = np.zeros((count, 2), dtype=np.float32)
-        player._mix_stems_into(out, start, self.names, self._gains)
+        player._mix_stems_into(
+            out, start, self.names, self._gains, self._filters,
+        )
         self.head = start + count
         return out, start
 
@@ -250,7 +257,9 @@ class MultiTrackPlayer(QObject):
         # a flat EQ has no filter.
         self._pans: dict[str, float] = {}
         self._eqs: dict[str, StemEq] = {}
-        self._eq_filters: dict[str, EqFilter] = {}
+        # The direct (1x) path's EQ filters; each stretcher's source reader
+        # keeps its own.
+        self._applied_filters: dict[str, EqFilter] = {}
         self._active_stems_cache: set[str] | None = None
 
         # A-B loop state.
@@ -824,9 +833,6 @@ class MultiTrackPlayer(QObject):
         self._volumes.pop(name, None)
         self._pans.pop(name, None)
         self._eqs.pop(name, None)
-        filters = dict(self._eq_filters)
-        filters.pop(name, None)
-        self._eq_filters = filters
         self._nudge_offsets.pop(name, None)
         self._active_stems_cache = None
         self._recalculate_total_frames()
@@ -898,7 +904,7 @@ class MultiTrackPlayer(QObject):
         self._volumes.clear()
         self._pans.clear()
         self._eqs.clear()
-        self._eq_filters = {}
+        self._applied_filters = {}
         self._applied_gains.clear()
         self._active_stems_cache = None
         self._beat_times.clear()
@@ -1405,30 +1411,16 @@ class MultiTrackPlayer(QObject):
         return self._eqs.get(stem_name, StemEq())
 
     def set_eq(self, stem_name: str, eq: StemEq) -> None:
-        """Set a stem's three-band EQ; a flat one removes its filter.
+        """Set a stem's three-band EQ.
 
-        A running filter keeps its state and takes the new coefficients at
-        the next audio block, so a change made while playing has no seam.
+        The audio thread's filters glide to it (see ``EqFilter``), so a
+        change made while playing, even back to flat, does not click.
         """
         eq = StemEq.of(eq.low, eq.mid, eq.high)
         if eq.is_flat:
             self._eqs.pop(stem_name, None)
-            if stem_name in self._eq_filters:
-                filters = dict(self._eq_filters)
-                filters.pop(stem_name)
-                self._eq_filters = filters
-            return
-        self._eqs[stem_name] = eq
-        current = self._eq_filters.get(stem_name)
-        if current is not None:
-            current.set_eq(eq)
-            return
-        # Replaced rather than added in place: the audio callback may be
-        # iterating the current dict.
-        self._eq_filters = {
-            **self._eq_filters,
-            stem_name: EqFilter(eq, self._sample_rate),
-        }
+        else:
+            self._eqs[stem_name] = eq
 
     def set_solo(self, stem_name: str, soloed: bool) -> None:
         """Solo or unsolo a specific stem."""
@@ -1718,13 +1710,16 @@ class MultiTrackPlayer(QObject):
         out: np.ndarray,
         start: int,
         names: frozenset[str] | None,
-        gains: dict[str, float],
+        gains: dict[str, tuple[float, float]],
+        filters: dict[str, EqFilter],
     ) -> None:
         """Add the audible stems' frames ``start:start+len(out)`` to *out*.
 
         *names* limits the mix to those stems (None: all). *gains* holds
         the last (left, right) gain applied per stem, so a volume or pan
-        change ramps over 5 ms. A stem with an EQ is filtered first.
+        change ramps over 5 ms. *filters* are the calling path's EQ
+        filters: a stem with an EQ, or one gliding back to flat, is
+        filtered first.
         """
         stems = self._stems
         active = self._active_stems_cache
@@ -1737,7 +1732,7 @@ class MultiTrackPlayer(QObject):
         count = len(out)
         end = start + count
         pans = self._pans
-        filters = self._eq_filters
+        eqs = self._eqs
         silent = (0.0, 0.0)
         for name, data in stems.items():
             if names is not None and name not in names:
@@ -1756,8 +1751,13 @@ class MultiTrackPlayer(QObject):
             if read_len <= 0:
                 continue
             chunk = data[start:start + read_len]
+            eq = eqs.get(name)
             eq_filter = filters.get(name)
+            if eq_filter is None and eq is not None:
+                eq_filter = filters[name] = EqFilter(eq, self._sample_rate)
             if eq_filter is not None:
+                eq_filter.target = eq or _FLAT
+                # A settled flat filter hands the chunk back untouched.
                 chunk = eq_filter.process(chunk)
             if prev != target:
                 ramp_len = min(read_len, max(int(0.005 * self._sample_rate), 1))
@@ -2188,6 +2188,7 @@ class MultiTrackPlayer(QObject):
                 self._mix_stems_into(
                     outdata[buf_offset:buf_offset + frames_to_read],
                     start, None, self._applied_gains,
+                    self._applied_filters,
                 )
 
                 if (self._recording

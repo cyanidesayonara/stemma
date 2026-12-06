@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 import soundfile as sf
+from PySide6.QtCore import QRect, QSize
 from PySide6.QtWidgets import QApplication
 
 from src.player import MultiTrackPlayer
@@ -134,3 +135,26 @@ def test_take_rows_are_named_for_the_take(mixer):
     row = mixer.add_recording_row("recording_take1", "Take 1")
     assert row._tone_btn.accessibleName() == "Take 1 pan and EQ"
     assert row.last_tab_widget() is not row._vol_combo
+
+
+def test_popup_stays_on_screen_and_opens_above_near_the_bottom(mixer):
+    row = mixer.stem_rows["vocals"]
+    mixer.show()
+    area = row.screen().availableGeometry()
+    size = QSize(280, 170)
+
+    mixer.move(area.left() + 20, area.top() + 20)
+    QApplication.processEvents()
+    button_bottom = row._tone_btn.mapToGlobal(
+        row._tone_btn.rect().bottomLeft()
+    ).y()
+    top = row.tone_popup_position(size)
+    assert top.y() == button_bottom + 1  # room below: opens below
+
+    mixer.move(area.left() + 20, area.bottom() - mixer.height())
+    QApplication.processEvents()
+    low = row.tone_popup_position(size)
+    button_top = row._tone_btn.mapToGlobal(row._tone_btn.rect().topLeft()).y()
+    assert low.y() + size.height() <= button_top  # no room: opens above
+    assert area.contains(QRect(low, size))
+    mixer.hide()

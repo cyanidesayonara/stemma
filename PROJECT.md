@@ -256,8 +256,11 @@ stemma/
   nothing); the EQ is three RBJ biquads (250 Hz low shelf, 1 kHz peak,
   4 kHz high shelf, each -12 to +12 dB) run as one `sosfilt` cascade
 - `EqFilter` carries its state from block to block, so the live EQ adds no
-  latency or seams; a coefficient change keeps the state. A flat EQ is no
-  filter, and a pan change ramps over 5 ms like a volume change
+  latency or seams, and glides each band 0.5 dB per 64 frames toward a new
+  setting, so even Reset from +12 dB does not click. Each read path (the
+  direct mix, each stretcher's source reader) owns its filters, since the
+  state is the audio that path read. A settled flat filter passes audio
+  through, and a pan change ramps over 5 ms like a volume change
 - `MultiTrackPlayer._mix_stems_into` applies both on the direct and the
   stretched paths; `shape_stem` applies the same filter to a whole stem for
   Export Mix, before a loop region is cut, so the region starts with the

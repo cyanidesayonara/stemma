@@ -10,7 +10,8 @@ import sounddevice as sd
 import soundfile as sf
 from PySide6.QtWidgets import QApplication
 
-from src.player import MultiTrackPlayer, next_take_number
+from src.player import MultiTrackPlayer, _SourceReader, next_take_number
+from src.stem_tone import StemEq
 
 
 @pytest.fixture(scope="module")
@@ -1509,8 +1510,6 @@ class TestOutputDeviceLoss:
         assert failed == []
 
 
-
-
 class TestPanAndEq:
     """Per-stem pan and EQ in the live mix (#310)."""
 
@@ -1551,9 +1550,7 @@ class TestPanAndEq:
         player.set_pan("vocals", 0.0)
         assert player.pans == {}
 
-    def test_eq_filters_the_stem_and_flat_removes_it(self, mock_stems):
-        from src.stem_tone import StemEq
-
+    def test_eq_filters_the_stem_and_glides_back_to_flat(self, mock_stems):
         player = MultiTrackPlayer()
         player.load_stems(mock_stems)
         player._is_playing = True
@@ -1564,16 +1561,56 @@ class TestPanAndEq:
         assert out[-1, 0] == pytest.approx(0.3 * 10 ** (-12 / 20), rel=0.02)
         assert player.eqs == {"bass": StemEq(low=-12.0)}
         player.set_eq("bass", StemEq())
-        assert player.eqs == {} and player._eq_filters == {}
+        assert player.eqs == {}
+        # The glide back takes about 70 ms; then the stem is untouched.
+        for _ in range(4):
+            self._callback(player, 4096)
+        assert player._applied_filters["bass"].is_flat
         assert np.allclose(self._callback(player), 0.3, atol=1e-4)
 
     def test_load_stems_resets_pan_and_eq(self, mock_stems):
-        from src.stem_tone import StemEq
-
         player = MultiTrackPlayer()
         player.load_stems(mock_stems)
         player.set_pan("vocals", 0.5)
         player.set_eq("vocals", StemEq(high=3.0))
         player.load_stems(mock_stems)
         assert player.pans == {} and player.eqs == {}
-        assert player._eq_filters == {}
+        assert player._applied_filters == {}
+
+    def test_reset_from_a_big_boost_does_not_click(self, tmp_path):
+        """Reset and double-click send a flat EQ; the stem must glide back,
+        not jump from the boosted level to the raw one."""
+        t = np.arange(44100) / 44100
+        tone = 0.25 * np.sin(2 * np.pi * 80 * t)
+        path = tmp_path / "bass.wav"
+        sf.write(str(path), np.stack([tone, tone], axis=1), 44100)
+        player = MultiTrackPlayer()
+        player.load_stems({"bass": str(path)})
+        player._is_playing = True
+        player.set_eq("bass", StemEq(low=12.0))
+        before = np.concatenate([self._callback(player, 512) for _ in range(30)])
+        player.set_eq("bass", StemEq())
+        after = np.concatenate([self._callback(player, 512) for _ in range(10)])
+        joined = np.concatenate([before, after])[:, 0]
+        steps = np.abs(np.diff(joined))
+        settled = steps[len(before) // 2:len(before) - 1].max()
+        assert steps[len(before) - 1:].max() <= 1.05 * settled
+
+    def test_each_read_path_keeps_its_own_filter_state(self, mock_stems):
+        """A stretcher primed elsewhere in the song must not disturb the
+        direct path's filter."""
+        def direct_run(interleave):
+            player = MultiTrackPlayer()
+            player.load_stems(mock_stems)
+            player._is_playing = True
+            player.set_solo("bass", True)
+            player.set_eq("bass", StemEq(low=6.0, high=-6.0))
+            other = _SourceReader(player, None, 30000)
+            out = []
+            for _ in range(6):
+                out.append(self._callback(player, 256))
+                if interleave:
+                    other(256)
+            return np.concatenate(out)
+
+        assert np.allclose(direct_run(False), direct_run(True))

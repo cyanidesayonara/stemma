@@ -81,16 +81,55 @@ def test_block_by_block_matches_one_pass():
     assert np.allclose(np.concatenate(blocks), whole, atol=1e-4)
 
 
-def test_changing_the_eq_keeps_the_state():
-    live = EqFilter(StemEq(low=6.0), SR)
-    tone = np.sin(np.arange(4096) * 2 * np.pi * 100 / SR)
-    audio = np.stack([tone, tone], axis=1).astype(np.float32)
-    first = live.process(audio[:2048])
-    live.set_eq(StemEq(low=7.0))
-    second = live.process(audio[2048:])
-    # No jump at the seam: the step is like any other sample's.
-    steps = np.abs(np.diff(np.concatenate([first, second])[:, 0]))
-    assert steps[2047] < 3 * steps[:2047].max()
+def _sine(seconds=1.0, hz=80.0, amplitude=0.25):
+    t = np.arange(int(SR * seconds)) / SR
+    tone = amplitude * np.sin(2 * np.pi * hz * t)
+    return np.stack([tone, tone], axis=1).astype(np.float32)
+
+
+def _largest_step(live, audio, change_at, new_eq, block=512):
+    """Run *audio* through *live* in blocks, switching to *new_eq* at
+    *change_at*; return the largest sample step after the change and the
+    largest one in the settled stretch before it."""
+    out = []
+    for begin in range(0, len(audio), block):
+        if begin == change_at:
+            live.target = new_eq
+        out.append(live.process(audio[begin:begin + block]))
+    left = np.concatenate(out)[:, 0]
+    steps = np.abs(np.diff(left))
+    return steps[change_at - 1:].max(), steps[change_at // 2:change_at - 1].max()
+
+
+@pytest.mark.parametrize("start_eq, new_eq", [
+    (StemEq(low=12.0), StemEq()),  # Reset, or double-click to centre
+    (StemEq(low=12.0), StemEq(low=-12.0)),
+    (StemEq(low=12.0), StemEq(low=1.0)),
+    (StemEq(), StemEq(low=12.0)),
+])
+def test_big_changes_glide_without_a_click(start_eq, new_eq):
+    audio = _sine()
+    change_at = 512 * 40
+    after, before = _largest_step(EqFilter(start_eq, SR), audio, change_at, new_eq)
+    # No step larger than the louder of the two settings makes on its own.
+    settled = max(before, _largest_step(
+        EqFilter(new_eq, SR), audio, change_at, new_eq,
+    )[1])
+    assert after <= 1.05 * settled
+
+
+def test_a_change_glides_to_its_target_and_flat_settles():
+    live = EqFilter(StemEq(low=12.0), SR)
+    live.target = StemEq()
+    audio = _sine(0.2)
+    first = live.process(audio[:512])
+    assert not live.is_flat  # 512 frames moves 4 dB of the 12
+    live.process(audio[512:])  # well past the ~70 ms glide
+    assert live.is_flat
+    assert live.process(audio[:16]) is audio[:16] or np.array_equal(
+        live.process(audio[:16]), audio[:16],
+    )
+    assert not np.allclose(first, audio[:512])
 
 
 def test_a_flat_filter_passes_audio_through():

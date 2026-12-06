@@ -23,6 +23,7 @@ from src.practice_state import (
 from src.ui import main_window as main_window_module
 from src.ui import player_controls as player_controls_module
 from src.ui.library_panel import _PRACTICE_ROLE, _STATUS_ROLE
+from src.stem_tone import StemEq
 
 SAMPLE_RATE = 8000
 
@@ -777,8 +778,6 @@ class TestStemTone:
 
 class TestStemToneInWindow:
     def test_tone_is_kept_per_song_and_comes_back(self, window):
-        from src.stem_tone import StemEq
-
         first, second = [s.id for s in window._library.songs]
         _open(window, first)
         row = window._player_controls._stem_mixer.stem_rows["vocals"]
