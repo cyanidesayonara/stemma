@@ -26,6 +26,7 @@ from src.click_utils import generate_click
 from src.import_messages import describe_error
 from src.metronome import local_beat_tempi
 from src.progressive_buffer import write_stem_chunk
+from src.stem_tone import EqFilter, StemEq, clamp_pan, pan_gains
 from src.stretch import StreamingStretcher
 
 logger = logging.getLogger("stemma")
@@ -138,13 +139,25 @@ def next_take_number(song_dir: str) -> int:
     return max(nums, default=0) + 1
 
 
+_FLAT = StemEq()
+
+
+def _channel_gain(target: tuple[float, float]):
+    """*target* as a multiplier: a scalar when both channels match."""
+    left, right = target
+    if left == right:
+        return left
+    return np.array(target, dtype=np.float32)
+
+
 class _SourceReader:
     """Mixes the stems one stretcher plays, from a read head that loops.
 
     Called by ``StreamingStretcher`` from the audio callback. The read head
     runs a little ahead of what the listener hears (the stretcher's
-    analysis window); mute, solo, and volume are applied as the stems are
-    read, so a change reaches the speakers a few tens of milliseconds later.
+    analysis window); mute, solo, volume, pan, and EQ are applied as the
+    stems are read, so a change reaches the speakers a few tens of
+    milliseconds later.
     """
 
     def __init__(
@@ -156,7 +169,9 @@ class _SourceReader:
         self._player = player
         self.names = names  # None: every stem
         self.head = int(head)
-        self._gains: dict[str, float] = {}
+        self._gains: dict[str, tuple[float, float]] = {}
+        # This path's own EQ filters: their state is the audio it read.
+        self._filters: dict[str, EqFilter] = {}
 
     def __call__(self, count: int) -> tuple[np.ndarray, int]:
         player = self._player
@@ -180,7 +195,9 @@ class _SourceReader:
             start = loop_a
         count = max(0, min(count, boundary - start))
         out = np.zeros((count, 2), dtype=np.float32)
-        player._mix_stems_into(out, start, self.names, self._gains)
+        player._mix_stems_into(
+            out, start, self.names, self._gains, self._filters,
+        )
         self.head = start + count
         return out, start
 
@@ -234,7 +251,15 @@ class MultiTrackPlayer(QObject):
         self._soloed_stems: set[str] = set()
         self._volumes: dict[str, float] = {}  # Per-stem gain, 0.0–2.0
         self._master_volume: float = 1.0     # Master gain, 0.0–2.0
-        self._applied_gains: dict[str, float] = {}  # Last gain per stem (for ramping)
+        # Last (left, right) gain per stem, for ramping.
+        self._applied_gains: dict[str, tuple[float, float]] = {}
+        # Per-stem pan, -1 (left) to 1 (right), and EQ (#310). A stem with
+        # a flat EQ has no filter.
+        self._pans: dict[str, float] = {}
+        self._eqs: dict[str, StemEq] = {}
+        # The direct (1x) path's EQ filters; each stretcher's source reader
+        # keeps its own.
+        self._applied_filters: dict[str, EqFilter] = {}
         self._active_stems_cache: set[str] | None = None
 
         # A-B loop state.
@@ -806,6 +831,8 @@ class MultiTrackPlayer(QObject):
         self._muted_stems.discard(name)
         self._soloed_stems.discard(name)
         self._volumes.pop(name, None)
+        self._pans.pop(name, None)
+        self._eqs.pop(name, None)
         self._nudge_offsets.pop(name, None)
         self._active_stems_cache = None
         self._recalculate_total_frames()
@@ -875,6 +902,9 @@ class MultiTrackPlayer(QObject):
         self._muted_stems.clear()
         self._soloed_stems.clear()
         self._volumes.clear()
+        self._pans.clear()
+        self._eqs.clear()
+        self._applied_filters = {}
         self._applied_gains.clear()
         self._active_stems_cache = None
         self._beat_times.clear()
@@ -1352,6 +1382,46 @@ class MultiTrackPlayer(QObject):
         """Return the current volume for a stem (default 1.0)."""
         return self._volumes.get(stem_name, 1.0)
 
+    # -- Pan and EQ (#310) --------------------------------------------------
+
+    @property
+    def pans(self) -> dict[str, float]:
+        """Return a copy of the per-stem pans that are off centre."""
+        return dict(self._pans)
+
+    def get_pan(self, stem_name: str) -> float:
+        """Return a stem's pan, -1 (left) to 1 (right); 0 is centre."""
+        return self._pans.get(stem_name, 0.0)
+
+    def set_pan(self, stem_name: str, pan: float) -> None:
+        """Pan a stem as a stereo balance; ramps like a volume change."""
+        pan = clamp_pan(pan)
+        if pan == 0.0:
+            self._pans.pop(stem_name, None)
+        else:
+            self._pans[stem_name] = pan
+
+    @property
+    def eqs(self) -> dict[str, StemEq]:
+        """Return a copy of the per-stem EQs that are not flat."""
+        return dict(self._eqs)
+
+    def get_eq(self, stem_name: str) -> StemEq:
+        """Return a stem's EQ (flat by default)."""
+        return self._eqs.get(stem_name, StemEq())
+
+    def set_eq(self, stem_name: str, eq: StemEq) -> None:
+        """Set a stem's three-band EQ.
+
+        The audio thread's filters glide to it (see ``EqFilter``), so a
+        change made while playing, even back to flat, does not click.
+        """
+        eq = StemEq.of(eq.low, eq.mid, eq.high)
+        if eq.is_flat:
+            self._eqs.pop(stem_name, None)
+        else:
+            self._eqs[stem_name] = eq
+
     def set_solo(self, stem_name: str, soloed: bool) -> None:
         """Solo or unsolo a specific stem."""
         if soloed:
@@ -1640,12 +1710,16 @@ class MultiTrackPlayer(QObject):
         out: np.ndarray,
         start: int,
         names: frozenset[str] | None,
-        gains: dict[str, float],
+        gains: dict[str, tuple[float, float]],
+        filters: dict[str, EqFilter],
     ) -> None:
         """Add the audible stems' frames ``start:start+len(out)`` to *out*.
 
         *names* limits the mix to those stems (None: all). *gains* holds
-        the last gain applied per stem, so a change ramps over 5 ms.
+        the last (left, right) gain applied per stem, so a volume or pan
+        change ramps over 5 ms. *filters* are the calling path's EQ
+        filters: a stem with an EQ, or one gliding back to flat, is
+        filtered first.
         """
         stems = self._stems
         active = self._active_stems_cache
@@ -1657,31 +1731,46 @@ class MultiTrackPlayer(QObject):
             self._active_stems_cache = active
         count = len(out)
         end = start + count
+        pans = self._pans
+        eqs = self._eqs
+        silent = (0.0, 0.0)
         for name, data in stems.items():
             if names is not None and name not in names:
                 continue
-            target = (
-                self._volumes.get(name, 1.0) * self._master_volume
-                if name in active else 0.0
-            )
+            if name in active:
+                gain = self._volumes.get(name, 1.0) * self._master_volume
+                left, right = pan_gains(pans.get(name, 0.0))
+                target = (gain * left, gain * right)
+            else:
+                target = silent
             prev = gains.get(name, target)
-            if target == 0.0 and prev == 0.0:
-                gains[name] = 0.0
+            if target == silent and prev == silent:
+                gains[name] = silent
                 continue
             read_len = min(end, data.shape[0]) - start
             if read_len <= 0:
                 continue
             chunk = data[start:start + read_len]
+            eq = eqs.get(name)
+            eq_filter = filters.get(name)
+            if eq_filter is None and eq is not None:
+                # Born flat and gliding, so the first move from flat is
+                # as smooth as any later one.
+                eq_filter = filters[name] = EqFilter(_FLAT, self._sample_rate)
+            if eq_filter is not None:
+                eq_filter.target = eq or _FLAT
+                # A settled flat filter hands the chunk back untouched.
+                chunk = eq_filter.process(chunk)
             if prev != target:
                 ramp_len = min(read_len, max(int(0.005 * self._sample_rate), 1))
-                ramp = np.linspace(
-                    prev, target, ramp_len, dtype=np.float32,
-                )[:, np.newaxis]
+                ramp = np.linspace(prev, target, ramp_len, dtype=np.float32)
                 out[:ramp_len] += chunk[:ramp_len] * ramp
                 if read_len > ramp_len:
-                    out[ramp_len:read_len] += chunk[ramp_len:] * target
+                    out[ramp_len:read_len] += chunk[ramp_len:] * _channel_gain(
+                        target,
+                    )
             else:
-                out[:read_len] += chunk * target
+                out[:read_len] += chunk * _channel_gain(target)
             gains[name] = target
 
     # ------------------------------------------------------------------
@@ -2098,37 +2187,11 @@ class MultiTrackPlayer(QObject):
                 start = self._current_frame
                 end = start + frames_to_read
 
-                for name, stem_data in stems.items():
-                    target = (self._volumes.get(name, 1.0) * self._master_volume
-                              if name in active_stems else 0.0)
-                    prev = self._applied_gains.get(name, target)
-                    if target == 0.0 and prev == 0.0:
-                        continue
-                    stem_end = min(end, stem_data.shape[0])
-                    read_len = stem_end - start
-                    if read_len <= 0:
-                        continue
-                    chunk = stem_data[start:stem_end]
-                    if prev != target:
-                        ramp_len = min(read_len, max(
-                            int(0.005 * self._sample_rate), 1))
-                        ramp = np.linspace(
-                            prev, target, ramp_len,
-                            dtype=np.float32,
-                        )[:, np.newaxis]
-                        outdata[buf_offset:buf_offset + ramp_len] += (
-                            chunk[:ramp_len] * ramp
-                        )
-                        if read_len > ramp_len:
-                            outdata[
-                                buf_offset + ramp_len
-                                :buf_offset + read_len
-                            ] += chunk[ramp_len:] * target
-                        self._applied_gains[name] = target
-                    else:
-                        outdata[buf_offset:buf_offset + read_len] += (
-                            chunk * target
-                        )
+                self._mix_stems_into(
+                    outdata[buf_offset:buf_offset + frames_to_read],
+                    start, None, self._applied_gains,
+                    self._applied_filters,
+                )
 
                 if (self._recording
                         and self._indata_capture is not None

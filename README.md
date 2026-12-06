@@ -55,7 +55,8 @@ Website, with a playable mixer demo: https://cyanidesayonara.github.io/stemma/
 
 ### Practice
 
-- Per-stem mute, solo, and volume.
+- Per-stem mute, solo, and volume, plus pan and a three-band EQ (low,
+  mid, high) from each stem's Pan/EQ button, remembered per song.
 - A-B loop, pitch-preserving speed presets, and pitch transposition
   (plus or minus 7 semitones), applied live while the song plays. The key
   and chord readouts follow the transposition.
@@ -83,7 +84,7 @@ Website, with a playable mixer demo: https://cyanidesayonara.github.io/stemma/
 - Record takes over the stems through your audio interface, at 1.0x speed
   and the original pitch. Takes appear as mixer rows and can be nudged to
   line up.
-- Export the mix as you hear it (mute, solo, and volumes), a single stem,
+- Export the mix as you hear it (mute, solo, volumes, pan, and EQ), a single stem,
   or just the loop region, as WAV or MP3, optionally with the count-in
   prepended.
 

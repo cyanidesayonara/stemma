@@ -1,7 +1,7 @@
 """Stem and recording-row presentation for PlayerControls."""
 
-from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QColor
+from PySide6.QtCore import QPoint, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QGuiApplication
 from PySide6.QtWidgets import (
     QComboBox,
     QFrame,
@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from src.player import MultiTrackPlayer
+from src.stem_tone import StemEq
 from src.ui.control_primitives import (
     add_volume_presets,
     fix_button_size,
@@ -38,14 +39,17 @@ from src.ui.styles import (
     scaled_px,
     scaled_text_height,
 )
+from src.ui.stem_tone_popup import StemTonePopup, tone_summary
 
 MAX_RECORDING_TAKES = 2
 
 
 class StemRow(QWidget):
-    """A single stem row with mute, solo, and volume controls."""
+    """A single stem row with mute, solo, volume, and pan and EQ controls."""
 
     mix_changed = Signal()
+    # The stem's pan or EQ changed from its popup (#310).
+    tone_changed = Signal()
 
     def __init__(
         self,
@@ -146,6 +150,21 @@ class StemRow(QWidget):
         self._vol_combo.activated.connect(self._on_vol_combo)
         layout.addWidget(self._vol_combo)
 
+        # Pan and EQ live in a popup, so the row stays as narrow as before;
+        # the button is lit while either is in use (#310).
+        self._display = display
+        self._pan = 0.0
+        self._eq = StemEq()
+        self._tone_popup: StemTonePopup | None = None
+        self._tone_btn = QPushButton("Pan/EQ")
+        self._tone_btn.setCheckable(True)
+        self._tone_btn.setObjectName("stem-tone-btn")
+        self._tone_btn.setFixedHeight(scaled_text_height(COMPACT_BUTTON))
+        self._tone_btn.setAccessibleName(f"{display} pan and EQ")
+        self._tone_btn.clicked.connect(self._open_tone_popup)
+        layout.addWidget(self._tone_btn)
+        self._update_tone_button()
+
         # Take rows add a nudge spinbox and a delete button. Every row keeps
         # that slot, empty on stem rows, so the stretching sliders and the
         # preset combos line up down the mixer at any width (#201 review).
@@ -171,7 +190,77 @@ class StemRow(QWidget):
 
     def last_tab_widget(self) -> QWidget:
         """Return the last focusable control in this row."""
-        return self._vol_combo
+        return self._tone_btn
+
+    # -- Pan and EQ (#310) --
+
+    def tone_popup(self) -> StemTonePopup:
+        """The row's pan and EQ popup, made on first use."""
+        if self._tone_popup is None:
+            popup = StemTonePopup(self._display, self)
+            popup.pan_changed.connect(self._on_pan)
+            popup.eq_changed.connect(self._on_eq)
+            self._tone_popup = popup
+        return self._tone_popup
+
+    def _open_tone_popup(self) -> None:
+        popup = self.tone_popup()
+        popup.set_values(self._pan, self._eq)
+        popup.adjustSize()
+        popup.move(self.tone_popup_position(popup.size()))
+        popup.show()
+        # Clicking toggles the button; its lit state says whether pan or EQ
+        # is in use, not whether the popup is open.
+        self._update_tone_button()
+
+    def tone_popup_position(self, size: QSize) -> QPoint:
+        """Where the popup opens: under the button, right edges aligned, or
+        above it when the screen has no room below, kept on screen."""
+        button = self._tone_btn
+        below = button.mapToGlobal(QPoint(button.width(), button.height()))
+        above = button.mapToGlobal(QPoint(button.width(), 0))
+        x = below.x() - size.width()
+        y = below.y()
+        # The screen the button is on: a window can span two monitors.
+        screen = QGuiApplication.screenAt(below) or button.screen()
+        if screen is None:
+            return QPoint(x, y)
+        area = screen.availableGeometry()
+        if y + size.height() > area.bottom() + 1:
+            y = above.y() - size.height()
+        x = max(area.left(), min(x, area.right() + 1 - size.width()))
+        y = max(area.top(), min(y, area.bottom() + 1 - size.height()))
+        return QPoint(x, y)
+
+    def _on_pan(self, pan: float) -> None:
+        self._pan = pan
+        self._player.set_pan(self._stem_name, pan)
+        self._update_tone_button()
+        self.tone_changed.emit()
+
+    def _on_eq(self, eq: StemEq) -> None:
+        self._eq = eq
+        self._player.set_eq(self._stem_name, eq)
+        self._update_tone_button()
+        self.tone_changed.emit()
+
+    def set_tone(self, pan: float, eq: StemEq) -> None:
+        """Apply a stored pan and EQ to the stem (announces nothing)."""
+        self._pan, self._eq = pan, eq
+        self._player.set_pan(self._stem_name, pan)
+        self._player.set_eq(self._stem_name, eq)
+        if self._tone_popup is not None:
+            self._tone_popup.set_values(pan, eq)
+        self._update_tone_button()
+
+    def _update_tone_button(self) -> None:
+        summary = tone_summary(self._pan, self._eq)
+        self._tone_btn.setChecked(bool(summary))
+        self._tone_btn.setToolTip(
+            f"{self._display} pan and EQ: {summary}" if summary
+            else f"{self._display} pan and EQ (centred and flat)"
+        )
+        self._tone_btn.setAccessibleDescription(summary or "Centred and flat")
 
     def _on_mute(self, checked: bool) -> None:
         self._player.set_mute(self._stem_name, checked)
@@ -244,6 +333,9 @@ class RecordingStemRow(StemRow):
     ) -> None:
         super().__init__(stem_name, player, theme, parent)
         self._label.setText(display_name)
+        self._display = display_name
+        self._tone_btn.setAccessibleName(f"{display_name} pan and EQ")
+        self._update_tone_button()
         self.apply_stem_theme(theme)
 
         self._nudge_spin = QSpinBox()
@@ -304,6 +396,8 @@ class StemMixer(QWidget):
 
     mix_changed = Signal()
     rows_changed = Signal()
+    # A row's pan or EQ changed (#310).
+    tone_changed = Signal()
 
     def __init__(
         self,
@@ -392,6 +486,7 @@ class StemMixer(QWidget):
         for name in stem_names:
             row = StemRow(name, self._player, self._theme)
             row.mix_changed.connect(self.mix_changed.emit)
+            row.tone_changed.connect(self.tone_changed.emit)
             self._stem_container.addWidget(row)
             self._stem_rows[name] = row
             if name in saved_muted:
@@ -411,6 +506,15 @@ class StemMixer(QWidget):
             row.set_soloed(name in soloed)
             row.set_volume_slider(round(volumes.get(name, 1.0) * 100))
 
+    def all_rows(self) -> dict[str, StemRow]:
+        """Every row, stems then takes."""
+        return {**self._stem_rows, **self._recording_rows}
+
+    def restore_tone(self, pans: dict, eqs: dict) -> None:
+        """Apply a song's stored pans and EQs to its rows (#310)."""
+        for name, row in self.all_rows().items():
+            row.set_tone(pans.get(name, 0.0), eqs.get(name, StemEq()))
+
     def add_recording_row(
         self,
         stem_name: str,
@@ -423,6 +527,7 @@ class StemMixer(QWidget):
             self._theme,
         )
         row.mix_changed.connect(self.mix_changed.emit)
+        row.tone_changed.connect(self.tone_changed.emit)
         self._recordings_container.addWidget(row)
         self._recording_rows[stem_name] = row
         self._recordings_label.setVisible(True)

@@ -14,6 +14,7 @@ from PySide6.QtCore import QThread, Signal
 from src.click_utils import generate_count_in
 from src.import_messages import describe_error
 from src.separator import SAMPLE_RATE
+from src.stem_tone import StemEq, shape_stem
 
 # Supported output formats by extension.
 SUPPORTED_FORMATS = (".wav", ".mp3")
@@ -206,13 +207,15 @@ class StemExporter:
         count_in_volume: float = 0.5,
         soloed_stems: set[str] | None = None,
         nudge_offsets: dict[str, float] | None = None,
+        pans: dict[str, float] | None = None,
+        eqs: dict[str, StemEq] | None = None,
     ) -> None:
         """Export a mix of selected stems to a WAV or MP3 file.
 
         The mix follows playback: mute/solo decide which stems are heard
         (see :func:`audible_stems`), each stem is scaled by its volume,
-        nudged stems are shifted in time, and the mix runs to the end of
-        the longest stem. The master volume is the listening level and is
+        EQ'd, and panned as it plays, nudged stems are shifted in time, and
+        the mix runs to the end of the longest stem. The master volume is the listening level and is
         not applied.
 
         Args:
@@ -232,6 +235,8 @@ class StemExporter:
             soloed_stems: Soloed stems. When non-empty, only these play.
             nudge_offsets: Per-stem time offsets in milliseconds
                 (positive = later), as set by ``AudioPlayer.nudge_stem``.
+            pans: Per-stem pan, -1 (left) to 1 (right). Missing is centre.
+            eqs: Per-stem EQ. Missing is flat.
 
         Raises:
             ValueError: If no stem would be audible.
@@ -243,6 +248,8 @@ class StemExporter:
             volumes = {}
         if nudge_offsets is None:
             nudge_offsets = {}
+        pans = pans or {}
+        eqs = eqs or {}
 
         stem_names = audible_stems(
             stem_names, muted_stems, soloed_stems, volumes,
@@ -256,6 +263,12 @@ class StemExporter:
             offset_ms = nudge_offsets.get(name, 0.0)
             if offset_ms:
                 audio = _shift_frames(audio, int(offset_ms / 1000.0 * sr))
+            # The whole stem, before a loop region is cut from it: the EQ
+            # filter is then already running at the region's start, as it
+            # is when the loop plays.
+            audio = shape_stem(
+                audio, sr, pans.get(name, 0.0), eqs.get(name),
+            )
             if start_frame is not None or end_frame is not None:
                 sf_start = start_frame if start_frame is not None else 0
                 sf_end = end_frame if end_frame is not None else audio.shape[0]
@@ -320,6 +333,8 @@ class ExportWorker(QThread):
         count_in_volume: float = 0.5,
         soloed_stems: set[str] | None = None,
         nudge_offsets: dict[str, float] | None = None,
+        pans: dict[str, float] | None = None,
+        eqs: dict[str, StemEq] | None = None,
     ) -> None:
         super().__init__()
         self.exporter = exporter
@@ -327,6 +342,8 @@ class ExportWorker(QThread):
         self.muted_stems = muted_stems
         self.soloed_stems = soloed_stems or set()
         self.nudge_offsets = nudge_offsets or {}
+        self.pans = pans or {}
+        self.eqs = eqs or {}
         self.volumes = volumes
         self.mp3_bitrate = mp3_bitrate
         self.start_frame = start_frame
@@ -343,6 +360,8 @@ class ExportWorker(QThread):
                 soloed_stems=self.soloed_stems,
                 volumes=self.volumes,
                 nudge_offsets=self.nudge_offsets,
+                pans=self.pans,
+                eqs=self.eqs,
                 mp3_bitrate=self.mp3_bitrate,
                 start_frame=self.start_frame,
                 end_frame=self.end_frame,

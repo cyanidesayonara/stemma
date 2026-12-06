@@ -198,6 +198,12 @@ def stage_practice(app, window) -> None:
     muted = part_to_mute(controls._stem_rows)
     if muted is not None:
         controls._stem_rows[muted]._mute_btn.click()
+    # One stem panned and EQ'd (#310), so its Pan/EQ button shows lit.
+    rows = list(controls._stem_rows.values())
+    if rows:
+        popup = rows[0].tone_popup()
+        popup._pan.setValue(-30)
+        popup._bands[2].setValue(3)
     # Renamed sections (#309), one with a long name, to see how much a
     # block holds at each size (the cut-short label is unit-tested).
     if len(controls.sections) >= 2:

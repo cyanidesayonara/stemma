@@ -82,6 +82,7 @@ stemma/
 │   ├── separation_queue.py # serialized background jobs
 │   ├── player.py           # multi-track audio engine
 │   ├── stretch.py          # real-time speed and pitch (phase vocoder)
+│   ├── stem_tone.py        # per-stem pan and three-band EQ
 │   ├── library.py          # persistent song index and recovery
 │   ├── play_queue.py       # play queue and setlist playback order
 │   ├── practice_state.py   # loop, speed, and pitch per song
@@ -246,6 +247,24 @@ stemma/
   `PlayerControls` holds the open song's list and builds the bookmark
   menu each time it opens; `MainWindow` loads it before either restore
   path, since both end in a store that would otherwise write it away
+- Section edits (#309) and each stem's pan and EQ (#310) are kept in the
+  same JSON (`sections`, `stem_pans`, `stem_eqs`); neutral values are not
+  stored, and unusable ones load as neutral
+
+### `stem_tone.py` — Per-Stem Pan and EQ (#310)
+- Pan is a stereo balance (centre leaves both channels alone, so it costs
+  nothing); the EQ is three RBJ biquads (250 Hz low shelf, 1 kHz peak,
+  4 kHz high shelf, each -12 to +12 dB) run as one `sosfilt` cascade
+- `EqFilter` carries its state from block to block, so the live EQ adds no
+  latency or seams, and glides each band 0.5 dB per 64 frames toward a new
+  setting, so even Reset from +12 dB does not click. Each read path (the
+  direct mix, each stretcher's source reader) owns its filters, since the
+  state is the audio that path read. A settled flat filter passes audio
+  through, and a pan change ramps over 5 ms like a volume change
+- `MultiTrackPlayer._mix_stems_into` applies both on the direct and the
+  stretched paths; `shape_stem` applies the same filter to a whole stem for
+  Export Mix, before a loop region is cut, so the region starts with the
+  filter running
 
 ### `exporter.py` — Stem Export
 - Export individual stems or custom mix (the mix you hear: current mute/solo, stem volumes, and take nudge, at the original speed and pitch; the master volume is the listening level and is not applied) as WAV or MP3
@@ -313,7 +332,8 @@ stemma/
   - **`practice_rack.py`** — Loop and Trainer, Speed and Pitch, and
     Metronome and Count-in cards, which wrap to two rows in narrow windows.
   - **`stem_mixer.py`** — Stem and recording-take rows (mute, solo, volume,
-    take nudge and delete).
+    take nudge and delete), each with a Pan/EQ button that opens
+    `stem_tone_popup.py` and is lit while pan or EQ is in use.
   - **`transport_bar.py`** — Play, stop, record, time, and master volume.
 - **`library_panel.py`** — Song list with search (titles, artists, and
   tags), a setlist and tag filter, setlist management and drag-reorder,

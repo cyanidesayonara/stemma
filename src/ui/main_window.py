@@ -1675,6 +1675,9 @@ class MainWindow(QMainWindow):
         self._player_controls.sections_edited.connect(
             self._store_practice_state
         )
+        self._player_controls.stem_tone_changed.connect(
+            self._store_practice_state
+        )
         self._player.speed_changed.connect(
             lambda _speed: self._store_practice_state()
         )
@@ -1881,6 +1884,7 @@ class MainWindow(QMainWindow):
         practice = self._practice_state(song_id)
         self._player_controls.set_saved_loops(practice.saved_loops)
         self._player_controls.set_section_edits(practice.sections)
+        self._restore_stem_tone(practice)
 
         if self._session_restore_song_id == song_id:
             self._session_restore_song_id = None
@@ -1899,6 +1903,13 @@ class MainWindow(QMainWindow):
         if self._active_load_autoplay == (generation, song_id):
             self._active_load_autoplay = None
             self._player.play()
+
+    def _restore_stem_tone(self, practice: PracticeState) -> None:
+        """Give the open song's stems their stored pan and EQ (#310)."""
+        self._player_controls.restore_stem_tone(
+            practice.stem_pans,
+            {name: practice.stem_eq(name) for name in practice.stem_eqs},
+        )
 
     def _stored_practice_state(self, song_id: str) -> PracticeState | None:
         """Return *song_id*'s stored practice state, or None if never set."""
@@ -1931,6 +1942,11 @@ class MainWindow(QMainWindow):
             pitch=self._player.pitch_semitones,
             saved_loops=self._player_controls.saved_loops,
             sections=self._player_controls.section_edits,
+            stem_pans=self._player.pans,
+            stem_eqs={
+                name: tuple(eq.as_list())
+                for name, eq in self._player.eqs.items()
+            },
         )
         # Defaults are stored too: a reset song must not look like one whose
         # values are still in an old session.
@@ -2908,6 +2924,7 @@ class MainWindow(QMainWindow):
             practice = self._practice_state(song_id)
             self._player_controls.set_saved_loops(practice.saved_loops)
             self._player_controls.set_section_edits(practice.sections)
+            self._restore_stem_tone(practice)
         finally:
             self._restoring_practice = False
         self._player.set_recording_song_dir(song.stems_path)
@@ -3214,6 +3231,14 @@ class MainWindow(QMainWindow):
             name: ms for name, ms in self._player.nudge_offsets.items()
             if name in stem_paths
         }
+        pans = {
+            name: pan for name, pan in self._player.pans.items()
+            if name in stem_paths
+        }
+        eqs = {
+            name: eq for name, eq in self._player.eqs.items()
+            if name in stem_paths
+        }
         # Master volume is the listening level (saved per session, with its
         # own shortcuts), so it is not part of the exported mix.
         if not audible_stems(list(stem_paths), muted, soloed, volumes):
@@ -3270,6 +3295,8 @@ class MainWindow(QMainWindow):
                 soloed_stems=soloed,
                 volumes=volumes,
                 nudge_offsets=nudge_offsets,
+                pans=pans,
+                eqs=eqs,
                 mp3_bitrate=bitrate,
                 start_frame=start_frame,
                 end_frame=end_frame,

@@ -537,6 +537,8 @@ class TestExportUsesAudibleMix:
         player.get_volume.side_effect = lambda n: volumes.get(n, 1.0)
         player.master_volume = master
         player.nudge_offsets = {"recording_take1": 30.0}
+        player.pans = {"drums": -0.5, "recording_take2": 1.0}
+        player.eqs = {"vocals": "eq-vocals", "recording_take2": "eq-take2"}
         player.loop_a = None
         player.loop_b = None
         player.count_in_enabled = False
@@ -572,6 +574,14 @@ class TestExportUsesAudibleMix:
         # The master volume is the listening level, not part of the mix.
         assert "master_volume" not in kwargs
         assert kwargs["nudge_offsets"] == {"recording_take1": 30.0}
+
+    def test_pan_and_eq_of_the_exported_stems_reach_worker(self, app, tmp_path):
+        """Each stem is exported panned and EQ'd as it plays (#310)."""
+        stub = self._stub(tmp_path)
+        _, _, worker_cls = self._run(stub)
+        kwargs = worker_cls.call_args.kwargs
+        assert kwargs["pans"] == {"drums": -0.5}
+        assert kwargs["eqs"] == {"vocals": "eq-vocals"}
 
     def test_only_loaded_takes_are_exported(self, app, tmp_path):
         stub = self._stub(tmp_path)
