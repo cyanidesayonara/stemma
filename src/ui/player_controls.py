@@ -67,7 +67,6 @@ from src.song_sections import (
     move_boundary,
     rename_section,
     section_index_at,
-    section_name,
     split_section,
 )
 from src.ui.chord_lane import splice_chords
@@ -1374,9 +1373,10 @@ class PlayerControls(QWidget):
         sections = self.sections
         if not 0 <= index < len(sections):
             return
+        # The label itself ("B", or "Chorus"), not "Section B": that is
+        # what a new name replaces.
         name, ok = QInputDialog.getText(
-            self, "Rename Section", "Name:",
-            text=section_name(sections[index][2]),
+            self, "Rename Section", "Name:", text=sections[index][2],
         )
         if ok:
             self.rename_section(index, name)

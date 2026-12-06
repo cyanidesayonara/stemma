@@ -409,6 +409,9 @@ def test_rename_section():
     assert edited == [(2.0, 18.0, "A"), (18.0, 34.0, "Chorus"), (34.0, 50.0, "A")]
     assert EDIT_SECTIONS[1][2] == "B"  # the input is left alone
     assert rename_section(EDIT_SECTIONS, 1, "  ") is None
+    # Its own name, either way it is shown, is no change.
+    assert rename_section(EDIT_SECTIONS, 1, "B") is None
+    assert rename_section(EDIT_SECTIONS, 1, " Section B ") is None
     assert rename_section(EDIT_SECTIONS, 3, "Solo") is None
 
 

@@ -603,6 +603,37 @@ def test_dragging_a_section_line_moves_it_to_a_bar_line(ruler):
     assert ruler.sections() == SECTIONS
 
 
+def test_new_sections_mid_drag_end_the_drag(ruler):
+    moved = []
+    ruler.boundary_moved.connect(lambda i, t: moved.append((i, t)))
+    _mouse(ruler, QEvent.Type.MouseButtonPress, ruler.x_for(66.0))
+    _mouse(ruler, QEvent.Type.MouseMove, ruler.x_for(70.0))
+    ruler.set_sections(SECTIONS[:2])  # a re-detection lands
+    _mouse(ruler, QEvent.Type.MouseButtonRelease, ruler.x_for(70.0))
+    assert moved == []
+    assert ruler.blocks() == [
+        (ruler.x_for(s), ruler.x_for(e), label) for s, e, label in SECTIONS[:2]
+    ]
+
+
+def test_the_rename_dialog_offers_the_label_and_ok_alone_changes_nothing(
+    controls, monkeypatch,
+):
+    from src.ui import player_controls as module
+
+    controls.restore_sections(SECTIONS)
+    offered = []
+
+    def get_text(_parent, _title, _label, text=""):
+        offered.append(text)
+        return text, True
+
+    monkeypatch.setattr(module.QInputDialog, "getText", get_text)
+    assert not _apply_edit(controls, lambda: controls.request_rename_section(1))
+    assert offered == ["B"]
+    assert controls.section_edits is None
+
+
 def test_a_drag_back_to_where_it_was_asks_nothing(ruler):
     moved = []
     ruler.boundary_moved.connect(lambda i, t: moved.append((i, t)))

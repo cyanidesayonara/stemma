@@ -148,6 +148,8 @@ class SectionRulerWidget(QWidget):
         self._sections = sorted(
             (float(s), float(e), str(label)) for s, e, label in sections or ()
         )
+        # A line being dragged belonged to the old sections.
+        self._end_drag()
         self._failed = False
         self._update_accessible_description()
         self._invalidate()
@@ -197,6 +199,7 @@ class SectionRulerWidget(QWidget):
 
     def set_detection_failed(self) -> None:
         """Detection of the whole song failed: no sections, and say why."""
+        self._end_drag()
         self._sections = []
         self._detecting = False
         self._failed = True

@@ -198,8 +198,8 @@ def stage_practice(app, window) -> None:
     muted = part_to_mute(controls._stem_rows)
     if muted is not None:
         controls._stem_rows[muted]._mute_btn.click()
-    # Renamed sections (#309), one name too long for its block at the
-    # smaller sizes, so the cut-short label shows.
+    # Renamed sections (#309), one with a long name, to see how much a
+    # block holds at each size (the cut-short label is unit-tested).
     if len(controls.sections) >= 2:
         controls.rename_section(0, "Verse")
         controls.rename_section(1, "Big chorus with the backing harmonies")

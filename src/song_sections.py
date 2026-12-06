@@ -536,7 +536,9 @@ def section_name(label: str) -> str:
     """How a section is named to the user: "Section B", or its own name.
 
     Detection labels sections with letters; a section the user renamed
-    ("Chorus") is called by that name.
+    ("Chorus") is called by that name. A name that is itself one capital
+    letter (or ``S`` and a number) reads as a section letter, which is
+    what such a name says anyway.
     """
     return f"Section {label}" if _is_detected_label(label) else label
 
@@ -565,11 +567,17 @@ def snap_to_bar(
 
 
 def rename_section(sections, index: int, name: str):
-    """Sections with section *index* renamed, or None if it cannot be."""
+    """Sections with section *index* renamed, or None if it cannot be.
+
+    A blank name, or the one it already has (its label, or "Section B"
+    for detected B), changes nothing.
+    """
     name = clean_section_name(name)
     if not name or not 0 <= index < len(sections):
         return None
-    start, end, _ = sections[index]
+    start, end, label = sections[index]
+    if name in (label, section_name(label)):
+        return None
     edited = list(sections)
     edited[index] = (start, end, name)
     return edited
