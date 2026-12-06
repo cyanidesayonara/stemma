@@ -144,8 +144,7 @@ def collect_tui_check() -> str:
             app = _Probe()
             async with app.run_test(size=(20, 4)) as pilot:
                 await pilot.pause()
-                strips = app.screen._compositor.render_strips()
-                return "".join(strip.text for strip in strips)
+                return app.export_screenshot()
 
         text = asyncio.run(render())
         version = textual.__version__

@@ -68,8 +68,10 @@ def test_column_at():
 
 
 def test_stem_label_names_takes_by_number():
-    assert stem_label("recording_take1", 10) == "take 1"
-    assert stem_label("recording_take12", 10) == "take 12"
+    assert stem_label("recording_take1", 10) == "Take 1"
+    assert stem_label("recording_take12", 10) == "Take 12"
+    assert stem_label("recording_take01", 10) == "Take 1"
+    assert stem_label("recording_take²", 10) == "recording_"
     assert stem_label("vocals", 10) == "vocals"
     assert stem_label("recording_takeX", 10) == "recording_"
     assert stem_label("guitar", 3) == "gui"
