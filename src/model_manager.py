@@ -499,6 +499,44 @@ class ModelManager(QObject):
         )
         return self._active_downloader
 
+    # ------------------------------------------------------------------
+    # By separation model key (the CLI and the TUI use these)
+    # ------------------------------------------------------------------
+
+    def separation_model_path(self, model_key: str) -> str:
+        """Return the on-disk ONNX path for a separation *model_key*."""
+        if model_key.startswith("mdx_"):
+            return self.mdx_model_path(model_key)
+        if model_key.startswith("scnet_"):
+            return self.scnet_model_path(model_key)
+        if model_key.startswith("roformer_"):
+            return self.roformer_model_path(model_key)
+        return self.model_path(is_6_stem=model_key == "htdemucs_6s")
+
+    def is_separation_model_downloaded(self, model_key: str) -> bool:
+        """True when every artifact of a separation *model_key* is on disk.
+
+        Checks each artifact's size, so a two-artifact HTDemucs model is not
+        treated as cached when only the graph survived.
+        """
+        if model_key.startswith("mdx_"):
+            return self.is_mdx_model_downloaded(model_key)
+        if model_key.startswith("scnet_"):
+            return self.is_scnet_model_downloaded(model_key)
+        if model_key.startswith("roformer_"):
+            return self.is_roformer_model_downloaded(model_key)
+        return self.is_model_downloaded(is_6_stem=model_key == "htdemucs_6s")
+
+    def download_separation_model(self, model_key: str) -> ModelDownloader:
+        """Create a downloader for a separation *model_key* (not started)."""
+        if model_key.startswith("mdx_"):
+            return self.download_mdx_model(model_key)
+        if model_key.startswith("scnet_"):
+            return self.download_scnet_model(model_key)
+        if model_key.startswith("roformer_"):
+            return self.download_roformer_model(model_key)
+        return self.download_model(is_6_stem=model_key == "htdemucs_6s")
+
     def beat_model_path(self) -> str:
         """Return the expected local path to the beat_this ONNX model."""
         return os.path.join(self.models_dir, _BEAT_THIS_FILE)

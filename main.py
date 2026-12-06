@@ -15,6 +15,13 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from src import crash_log
+from src.cli import (
+    SINGLE_INSTANCE_KEY,
+    separate_main,
+    separate_requested,
+    tui_main,
+    tui_requested,
+)
 from src.diagnostics import (
     diagnostics_requested,
     main as diagnostics_main,
@@ -104,7 +111,7 @@ def main() -> int:
     qapp.setApplicationName("stemma")
     qapp.setApplicationVersion(__version__)
 
-    single_lock = QSharedMemory("stemma_single_instance_v1")
+    single_lock = QSharedMemory(SINGLE_INSTANCE_KEY)
     if not single_lock.create(1):
         QMessageBox.critical(
             None,
@@ -146,9 +153,13 @@ def main() -> int:
 
 
 def _run() -> int:
-    """Run diagnostics when requested, otherwise launch the normal GUI."""
+    """Run diagnostics, the CLI, or the TUI when asked, else the GUI."""
     if diagnostics_requested(sys.argv):
         return diagnostics_main(sys.argv)
+    if separate_requested(sys.argv):
+        return separate_main(sys.argv)
+    if tui_requested(sys.argv):
+        return tui_main(sys.argv)
     return main()
 
 

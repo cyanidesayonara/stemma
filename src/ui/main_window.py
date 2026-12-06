@@ -87,6 +87,7 @@ from src.practice_state import PracticeState
 from src.progressive_buffer import SeparationBuffer
 from src.qt_signal_utils import safe_disconnect
 from src.separation_state import is_interrupted_import
+from src.song_files import ALL_STEM_NAMES
 from src.song_sections import parse_sections
 from src.ui.batch_export_dialog import BatchExportDialog
 from src.ui.animated_logo import AnimatedLogoWidget
@@ -108,7 +109,6 @@ from src.version import __version__
 
 logger = logging.getLogger("stemma")
 
-ALL_STEM_NAMES = ("vocals", "drums", "bass", "other", "guitar", "piano")
 # First-run client size, picked from renders of a six-stem song. 820 tall
 # shows the waveform at its height cap, the practice cards, and all six stem
 # rows with no scrolling. 1360 wide leaves the player about 1070 px beside a

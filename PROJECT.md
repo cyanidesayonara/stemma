@@ -70,7 +70,7 @@ future scope lives in `docs/ROADMAP.md`.
 
 ```
 stemma/
-├── main.py                 # diagnostics dispatch or Qt startup
+├── main.py                 # diagnostics, CLI, or TUI dispatch, or Qt startup
 ├── src/
 │   ├── separator.py        # HTDemucs four/six-stem engine
 │   ├── stft_utils.py       # vectorized scipy.fft STFT/iSTFT helpers
@@ -89,6 +89,9 @@ stemma/
 │   ├── batch_export.py     # export of several songs
 │   ├── beat_detector.py    # beat, tempo, key, and chord analysis
 │   ├── song_sections.py    # experimental song-section detection
+│   ├── cli.py              # headless `separate` command and `--tui` entry
+│   ├── song_files.py       # a song's stem and take files, Qt-free
+│   ├── tui/                # Textual terminal UI over the same backend
 │   └── ui/                 # Qt presentation and interaction
 ├── tests/                  # fast, slow-model, and hardware-marked tests
 ├── scripts/                # assets, screenshots, version sync, model cache,
