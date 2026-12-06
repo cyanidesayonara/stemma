@@ -11,7 +11,7 @@
   --display: "Segoe UI Variable Display", "Segoe UI", system-ui,
     -apple-system, Roboto, sans-serif;
   --line: color-mix(in srgb, var(--text) 14%, transparent);
-  --radius: 12px;
+  --radius: 8px;
 }
 
 * { box-sizing: border-box; }
@@ -222,17 +222,25 @@ ul.chips {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 8px;
-  padding: 0;
-  margin: 18px 0 0;
+  gap: 0;
+  padding: 10px 0;
+  margin: 22px auto 0;
+  max-width: 44rem;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
 }
 
 ul.chips li {
-  padding: 4px 14px;
-  border: 1px solid var(--accent);
-  border-radius: 999px;
-  font-size: 0.9rem;
-  color: var(--text);
+  padding: 2px 14px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--subtext);
+}
+
+ul.chips li + li {
+  border-left: 1px solid var(--line);
 }
 
 
@@ -245,10 +253,9 @@ ul.chips li {
 /* the mixer demo, laid out like the app's practice cockpit */
 .cockpit {
   background: var(--base);
-  border: 1px solid var(--surface0);
+  border: 1px solid var(--surface1);
   border-radius: var(--radius);
   padding: 14px;
-  box-shadow: 0 18px 50px color-mix(in srgb, var(--mantle) 70%, transparent);
 }
 
 .readout {
