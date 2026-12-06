@@ -833,6 +833,7 @@ class MultiTrackPlayer(QObject):
         self._volumes.pop(name, None)
         self._pans.pop(name, None)
         self._eqs.pop(name, None)
+        self._applied_filters.pop(name, None)
         self._nudge_offsets.pop(name, None)
         self._active_stems_cache = None
         self._recalculate_total_frames()

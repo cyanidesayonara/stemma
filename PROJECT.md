@@ -1,8 +1,8 @@
 # stemma
 
-A Windows desktop music player with AI stem separation. Import a song, separate it into stems, mute/solo individual instruments, play along.
+A Windows and Linux desktop music player with AI stem separation. Import a song, separate it into stems, mute/solo individual instruments, play along.
 
-**Local-only. No cloud, no subscriptions, no command line needed.** Distributed through the Microsoft Store and GitHub Releases.
+**Local-only. No cloud, no subscriptions, no command line needed.** Distributed through the Microsoft Store, GitHub Releases, and itch.io.
 
 Latest stable release: **v3.5.0**. Release notes live in `CHANGELOG.md`;
 future scope lives in `docs/ROADMAP.md`.
@@ -23,10 +23,10 @@ future scope lives in `docs/ROADMAP.md`.
 | Decision | Choice | Notes |
 |---|---|---|
 | **Name** | stemma (always lowercase) | |
-| **Platform** | Windows desktop only | No mobile/web for now |
-| **Acceleration** | DirectML when supported | Every model selects DirectML (HTDemucs and SCNet via a cached `.dml.onnx` sidecar) or reports CPU fallback |
+| **Platform** | Windows and Linux desktop | Windows GUI; Linux AppImage (GUI + `--tui` terminal UI) |
+| **Acceleration** | DirectML when supported | Every model selects DirectML on Windows (HTDemucs and SCNet via a cached `.dml.onnx` sidecar) or reports CPU fallback |
 | **Stems** | 2-stem, 4-stem, and 6-stem models | Selected per import: standard and fast 4-stem, 6-stem, fast and high-quality 2-stem |
-| **Distribution** | Microsoft Store (primary); portable `stemma.zip` + `stemma.msix` on GitHub Releases | Models download on first run |
+| **Distribution** | Microsoft Store (primary); portable `stemma.zip`, `stemma.msix`, and Linux `stemma-x86_64.AppImage` on GitHub Releases and itch.io | Models download on first run |
 | **Python** | 3.14 local, 3.12 CI/release | See `docs/DEVELOPMENT.md` |
 
 ---
@@ -267,7 +267,7 @@ stemma/
   filter running
 
 ### `exporter.py` — Stem Export
-- Export individual stems or custom mix (the mix you hear: current mute/solo, stem volumes, and take nudge, at the original speed and pitch; the master volume is the listening level and is not applied) as WAV or MP3
+- Export individual stems or custom mix (the mix you hear: current mute/solo, stem volumes, pan, EQ, and take nudge, at the original speed and pitch; the master volume is the listening level and is not applied) as WAV or MP3
 - MP3 encoding via `lameenc` (320kbps CBR, no ffmpeg needed)
 - Peak normalization instead of hard clipping
 - Background export via `ExportWorker` QThread
