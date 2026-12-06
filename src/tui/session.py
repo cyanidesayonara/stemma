@@ -60,6 +60,10 @@ class TuiSession(QObject):
         self._load_worker: StemLoadWorker | None = None
         self._load_generation = 0
         self._downloader = None
+        # Running QThreads (load workers and downloaders) kept alive until
+        # their ``finished`` signal fires, so opening another song never
+        # drops the last reference to a still-running thread.
+        self._active_workers: list = []
         self._overview: np.ndarray | None = None
         self._overview_key: tuple | None = None
         # Whether a song folder holds stems, by song id. Checking the disk
@@ -159,6 +163,7 @@ class TuiSession(QObject):
             lambda text, w=worker: self._on_load_error(w, text)
         )
         self._load_worker = worker
+        self._retain_worker(worker)
         worker.start()
         self.message.emit(f"Loading \"{song.title}\"...")
         self.changed.emit()
@@ -371,6 +376,7 @@ class TuiSession(QObject):
                 lambda _p: self._after_download(path, model_key)
             )
             downloader.error.connect(self._on_download_error)
+            self._retain_worker(downloader)
             downloader.start()
             self.message.emit("Downloading the model...")
             return True
@@ -441,6 +447,21 @@ class TuiSession(QObject):
     # Shutdown
     # ------------------------------------------------------------------
 
+    def _retain_worker(self, worker) -> None:
+        """Keep *worker* alive until its ``finished`` signal fires."""
+        self._active_workers.append(worker)
+        finished = getattr(worker, "finished", None)
+        if finished is not None:
+            finished.connect(lambda w=worker: self._release_worker(w))
+
+    def _release_worker(self, worker) -> None:
+        try:
+            self._active_workers.remove(worker)
+        except ValueError:
+            pass
+        if self._load_worker is worker:
+            self._load_worker = None
+
     def shutdown(self) -> bool:
         """Stop playback and background work before the process exits.
 
@@ -451,9 +472,15 @@ class TuiSession(QObject):
         self._load_generation += 1
         if self._downloader is not None:
             self._downloader.cancel()
-            self._downloader.wait(5000)
-        if self._load_worker is not None:
-            self._load_worker.wait(5000)
+        workers = list(self._active_workers)
+        for extra in (self._downloader, self._load_worker):
+            if extra is not None and extra not in workers:
+                workers.append(extra)
+        for worker in workers:
+            worker.wait(5000)
+        self._active_workers.clear()
+        self._downloader = None
+        self._load_worker = None
         stopped = self.queue.shutdown()
         self.player.shutdown()
         return stopped is not False

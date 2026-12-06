@@ -10,13 +10,11 @@ import sys
 import traceback
 from functools import partial
 
-from PySide6.QtCore import QSettings, QSharedMemory, QTimer
-from PySide6.QtGui import QIcon
-from PySide6.QtWidgets import QApplication, QMessageBox
-
 from src import crash_log
 from src.launch_modes import (
+    PORTAUDIO_MISSING,
     SINGLE_INSTANCE_KEY,
+    is_portaudio_missing,
     separate_requested,
     tui_requested,
 )
@@ -26,13 +24,6 @@ from src.diagnostics import (
 )
 from src.paths import app_root
 from src.settings_store import open_settings
-from src.ui.splash_screen import SplashScreen
-from src.ui.styles import (
-    apply_tooltip_palette,
-    get_stylesheet,
-    set_text_scale,
-)
-from src.ui.text_scale import text_scale_factor
 from src.version import __version__
 
 _ROOT_DIR = app_root()
@@ -41,10 +32,10 @@ _AUDIO_PATH = os.path.join(_ROOT_DIR, "assets", "audio", "arpeggio.wav")
 
 
 def _finish_startup(
-    qapp: QApplication,
-    settings: QSettings,
+    qapp,
+    settings,
     theme: str,
-    splash: SplashScreen,
+    splash,
 ) -> None:
     # Deferred import: src.app pulls in sounddevice, numpy, onnxruntime,
     # librosa, and the full UI tree.  Importing here (instead of at the top
@@ -63,9 +54,13 @@ def _finish_startup(
 
 
 def report_startup_failure(
-    exc: BaseException, splash: SplashScreen | None = None,
+    exc: BaseException, splash=None,
 ) -> None:
     """Log a startup failure, close the splash, and tell the user."""
+    # Deferred: keeps main.py free of QtWidgets for --diagnostics, separate,
+    # and --tui on headless systems without GUI/GL libraries.
+    from PySide6.QtWidgets import QMessageBox  # noqa: PLC0415
+
     crash_log.logger.error(
         "Startup failed", exc_info=(type(exc), exc, exc.__traceback__),
     )
@@ -80,7 +75,9 @@ def report_startup_failure(
 
 def startup_failure_text(exc: BaseException) -> str:
     """Plain-language message for an exception raised during startup."""
-    if isinstance(exc, OSError) and exc.filename:
+    if is_portaudio_missing(exc):
+        text = PORTAUDIO_MISSING
+    elif isinstance(exc, OSError) and exc.filename:
         text = (
             "stemma could not use its data folder:\n\n"
             f"{exc.filename}\n\n"
@@ -97,6 +94,19 @@ def startup_failure_text(exc: BaseException) -> str:
 
 
 def main() -> int:
+    # Deferred: keeps --diagnostics, separate, and --tui free of QtGui,
+    # QtWidgets, and UI imports so they work on headless Linux without GL.
+    from PySide6.QtCore import QSharedMemory, QTimer  # noqa: PLC0415
+    from PySide6.QtGui import QIcon  # noqa: PLC0415
+    from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: PLC0415
+    from src.ui.splash_screen import SplashScreen  # noqa: PLC0415
+    from src.ui.styles import (  # noqa: PLC0415
+        apply_tooltip_palette,
+        get_stylesheet,
+        set_text_scale,
+    )
+    from src.ui.text_scale import text_scale_factor  # noqa: PLC0415
+
     if sys.platform == "win32":
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
             "stemma.app"
