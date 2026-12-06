@@ -31,6 +31,17 @@ svg_datas, svg_binaries, svg_hiddenimports = collect_all("PySide6.QtSvg")
 mm_datas, mm_binaries, mm_hiddenimports = collect_all(
     "PySide6.QtMultimedia"
 )
+# The terminal UI (--tui) ships in the Linux build, which is started from a
+# terminal; the windowed Windows exe has none. Textual loads its widgets
+# lazily and reads its version from package metadata, so collect it whole.
+if sys.platform == "win32":
+    tui_datas, tui_binaries, tui_hiddenimports = [], [], []
+else:
+    tui_datas, tui_binaries, tui_hiddenimports = collect_all("textual")
+    _d, _b, _h = collect_all("rich")
+    tui_datas += _d
+    tui_binaries += _b
+    tui_hiddenimports += _h
 _qjs_name = "qjs.exe" if sys.platform == "win32" else "qjs"
 _qjs_exe = os.path.join("build", "js-runtime", _qjs_name)
 if not os.path.isfile(_qjs_exe):
@@ -54,6 +65,7 @@ a = Analysis(
         + qjs_binaries
         + svg_binaries
         + mm_binaries
+        + tui_binaries
     ),
     datas=[
         ("assets/icons", "assets/icons"),
@@ -65,7 +77,8 @@ a = Analysis(
     + ffmpeg_datas
     + ejs_datas
     + svg_datas
-    + mm_datas,
+    + mm_datas
+    + tui_datas,
     hiddenimports=[
         "onnxruntime",
         "lameenc",
@@ -87,7 +100,8 @@ a = Analysis(
     + ffmpeg_hiddenimports
     + ejs_hiddenimports
     + svg_hiddenimports
-    + mm_hiddenimports,
+    + mm_hiddenimports
+    + tui_hiddenimports,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
@@ -104,10 +118,9 @@ a = Analysis(
         "IPython",
         "jupyter",
         "pytest",
-        # The terminal UI (--tui) is for source runs; a windowed exe has no
-        # terminal. A dev venv has textual, so keep it out of local builds.
-        "textual",
-        "rich",
+        # Windows: no terminal UI in a windowed exe (see tui_datas above).
+        # A dev venv has textual, so keep it out of local builds too.
+        *(["textual", "rich"] if sys.platform == "win32" else []),
     ],
     noarchive=False,
 )

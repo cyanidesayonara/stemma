@@ -217,6 +217,29 @@ def test_youtube_ejs_and_workflows_wired():
     assert "YouTube JS runtime:" in diag_step["run"]
 
 
+def test_linux_build_bundles_and_checks_the_terminal_ui():
+    """The AppImage ships --tui; the Windows build must not (no terminal)."""
+    workflow = yaml.safe_load(
+        (_ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    )
+    steps = workflow["jobs"]["build-linux"]["steps"]
+    install = next(s for s in steps if s.get("name") == "Install dependencies")
+    assert "-r requirements-tui.txt" in install["run"]
+    diag = next(
+        s for s in steps if s.get("name") == "Validate frozen diagnostics"
+    )
+    assert "Terminal UI: textual" in diag["run"]
+    windows = workflow["jobs"]["build"]["steps"]
+    assert not any(
+        "requirements-tui.txt" in str(s.get("run", "")) for s in windows
+    )
+    spec = (_ROOT / "stemma.spec").read_text(encoding="utf-8")
+    assert 'collect_all("textual")' in spec
+    assert '["textual", "rich"] if sys.platform == "win32"' in spec
+    dev = (_ROOT / "requirements-dev.txt").read_text(encoding="utf-8")
+    assert "-r requirements-tui.txt" in dev
+
+
 def test_locked_yt_dlp_ejs_is_the_one_yt_dlp_expects():
     """yt-dlp hash-checks the solver scripts; another version is skipped.
 

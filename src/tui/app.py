@@ -36,7 +36,13 @@ from src.app_settings import (
     normalize_output_device_setting,
     read_default_import_model,
 )
-from src.tui.render import column_at, format_clock, level_bar, waveform_rows
+from src.tui.render import (
+    column_at,
+    format_clock,
+    level_bar,
+    stem_label,
+    waveform_rows,
+)
 from src.tui.session import MAX_VOLUME, SEEK_STEP_S, VOLUME_STEP, TuiSession
 from src.ui.styles import DARK_COLORS, LIGHT_COLORS
 
@@ -417,7 +423,7 @@ class StemmaTui(App):
             key = str(index + 1) if index < 6 else " "
             line = Text()
             line.append("> " if selected else "  ", style="bold")
-            shown = name[:STEM_NAME_WIDTH]
+            shown = stem_label(name, STEM_NAME_WIDTH)
             line.append(
                 f"{key} {shown:<{STEM_NAME_WIDTH}} ",
                 style="bold" if selected else "",

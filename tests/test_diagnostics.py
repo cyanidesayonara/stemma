@@ -46,6 +46,9 @@ def test_collect_diagnostics_reports_versions_and_providers(monkeypatch):
         "src.diagnostics.collect_youtube_js_check",
         lambda: "quickjs-ng 0.18.0 (yt-dlp-ejs 0.8.0)",
     )
+    monkeypatch.setattr(
+        "src.diagnostics.collect_tui_check", lambda: "not bundled",
+    )
 
     diagnostics = collect_diagnostics()
 
@@ -55,12 +58,54 @@ def test_collect_diagnostics_reports_versions_and_providers(monkeypatch):
         "librosa_version": "1.0.0",
         "soxr_version": "1.1.0",
         "youtube_js_runtime": "quickjs-ng 0.18.0 (yt-dlp-ejs 0.8.0)",
+        "terminal_ui": "not bundled",
         "available_providers": [
             "DmlExecutionProvider",
             "CPUExecutionProvider",
         ],
         "model_providers": [],
     }
+
+
+def test_format_diagnostics_reports_the_terminal_ui():
+    from src.diagnostics import format_diagnostics
+
+    output = format_diagnostics({
+        **_DIAGNOSTICS, "terminal_ui": "textual 8.2.8 (rendered)",
+    })
+    lines = output.splitlines()
+    assert "Terminal UI: textual 8.2.8 (rendered)" in lines
+    assert lines.index("Terminal UI: textual 8.2.8 (rendered)") == (
+        lines.index("YouTube JS runtime: quickjs-ng 0.18.0 (yt-dlp-ejs 0.8.0)")
+        + 1
+    )
+
+
+def test_collect_tui_check_renders_with_textual():
+    import pytest
+
+    pytest.importorskip("textual")
+    from src.diagnostics import collect_tui_check
+
+    result = collect_tui_check()
+    assert result.startswith("textual "), result
+    assert result.endswith("(rendered)")
+
+
+def test_collect_tui_check_without_textual(monkeypatch):
+    import builtins
+
+    from src.diagnostics import collect_tui_check
+
+    real_import = builtins.__import__
+
+    def fake_import(name, *args, **kwargs):
+        if name == "textual":
+            raise ImportError(name)
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", fake_import)
+    assert collect_tui_check() == "not bundled"
 
 
 def test_format_diagnostics_is_human_readable():

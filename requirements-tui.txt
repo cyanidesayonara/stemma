@@ -1,0 +1,4 @@
+# Terminal UI (python main.py --tui, #315). Bundled in the Linux build only:
+# the Windows build is a windowed executable with no terminal. Not in
+# requirements.txt or the Windows release lock.
+textual>=8.2,<9

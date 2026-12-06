@@ -7,6 +7,7 @@ flow (consent, download, import, rollback) is tested without models.
 
 import io
 import os
+import sys
 
 import pytest
 from PySide6.QtCore import QCoreApplication, QObject, QTimer, Signal
@@ -108,6 +109,23 @@ def _run(args, library, models, queue, stdin=None):
         stdin=stdin or io.StringIO(""), out=out, err=err,
     )
     return code, out.getvalue(), err.getvalue()
+
+
+def test_gui_startup_does_not_load_the_cli():
+    """main.py runs before the splash; the CLI's audio imports must wait."""
+    import subprocess
+
+    code = (
+        "import sys, main; "
+        "print('src.cli' in sys.modules, 'sounddevice' in sys.modules)"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True,
+        cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        env={**os.environ, "QT_QPA_PLATFORM": "offscreen"}, timeout=120,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.split() == ["False", "False"]
 
 
 def test_dispatch_detection():
@@ -254,9 +272,9 @@ def test_main_dispatches_before_the_gui(monkeypatch):
     import main
 
     calls = []
-    monkeypatch.setattr(main, "separate_main", lambda argv: calls.append(
+    monkeypatch.setattr(cli, "separate_main", lambda argv: calls.append(
         ("separate", argv)) or 0)
-    monkeypatch.setattr(main, "tui_main", lambda argv: calls.append(
+    monkeypatch.setattr(cli, "tui_main", lambda argv: calls.append(
         ("tui", argv)) or 0)
     monkeypatch.setattr(main, "main", lambda: calls.append(("gui",)) or 0)
     for argv in (["main.py", "separate", "a.wav"], ["main.py", "--tui"],
