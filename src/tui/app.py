@@ -590,8 +590,7 @@ def run(argv: list[str]) -> int:
               file=sys.stderr)
         return 1
     try:
-        # Deferred: importing player pulls in sounddevice, which raises
-        # OSError when PortAudio is not installed on Linux source runs.
+        # Catch runtime audio/PortAudio initialization errors cleanly.
         from src.player import MultiTrackPlayer  # noqa: PLC0415
 
         player = MultiTrackPlayer()

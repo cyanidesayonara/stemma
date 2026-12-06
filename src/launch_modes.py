@@ -1,8 +1,8 @@
 """Which way stemma was started, from the command line alone.
 
 ``main.py`` reads these before the splash screen, so this module imports
-nothing: the command-line modes (``src/cli.py``) pull in the audio stack,
-and only a process that asked for them should pay for it.
+nothing: the command-line modes (``src/cli.py``) pull in QtCore and the
+CLI helpers, and only a process that asked for them should pay for it.
 """
 
 # The GUI's single-instance lock. Every process that writes the library

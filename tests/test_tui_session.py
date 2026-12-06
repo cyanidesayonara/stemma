@@ -469,8 +469,19 @@ def test_opening_second_song_retains_first_worker_until_finished(
     assert created[0] in session._active_workers
     assert created[1] in session._active_workers
 
-    # Shutdown drains every still-running worker, not only the latest one.
+    # Finishing an earlier worker releases it without clearing the latest one.
+    created[0].finished.emit()
+    assert created[0] not in session._active_workers
+    assert created[1] in session._active_workers
+    assert session._load_worker is created[1]
+
+    # Opening a third song retains both remaining workers and shutdown drains
+    # all of them, not only the latest one.
+    assert session.open_song(alpha.id) is True
+    assert len(created) == 3
+    assert created[1] in session._active_workers
+    assert created[2] in session._active_workers
     session.shutdown()
-    assert created[0].waited is True
     assert created[1].waited is True
+    assert created[2].waited is True
     assert session._active_workers == []

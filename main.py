@@ -165,8 +165,8 @@ def _run() -> int:
     if diagnostics_requested(sys.argv):
         return diagnostics_main(sys.argv)
     if separate_requested(sys.argv) or tui_requested(sys.argv):
-        # Deferred import: src.cli loads the audio stack (sounddevice via
-        # app_settings), which the GUI must not pay for before its splash.
+        # Deferred import: src.cli loads QtCore and the CLI helpers, which
+        # the GUI must not pay for before its splash.
         from src import cli  # noqa: PLC0415
 
         if separate_requested(sys.argv):
