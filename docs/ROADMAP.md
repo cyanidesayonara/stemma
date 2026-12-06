@@ -1,6 +1,6 @@
 # Roadmap
 
-Latest stable release: **v3.5.0**.
+Latest stable release: **v3.6.0**.
 
 This document is intentionally short. GitHub issues hold acceptance criteria,
 discussion, and live status; `../CHANGELOG.md` records only shipped releases.
@@ -103,11 +103,35 @@ scope or date. Each upcoming version has a GitHub milestone.
   everywhere ([#304](https://github.com/cyanidesayonara/stemma/pull/304)).
 - [#305: acceptance pass and release checklist](https://github.com/cyanidesayonara/stemma/issues/305).
 
-## Upcoming
+## v3.6 -- mixing, sections, panels, and Linux (shipped)
 
 - [#308: Linux desktop release (AppImage)](https://github.com/cyanidesayonara/stemma/issues/308)
-- [#309: editable song sections (rename and adjust boundaries)](https://github.com/cyanidesayonara/stemma/issues/309)
+  -- released in v3.6.0: Linux desktop support, AppImage release build, and
+  itch.io publishing ([#312](https://github.com/cyanidesayonara/stemma/pull/312),
+  [#313](https://github.com/cyanidesayonara/stemma/pull/313),
+  [#314](https://github.com/cyanidesayonara/stemma/pull/314)).
+- [#315: terminal UI and headless CLI](https://github.com/cyanidesayonara/stemma/issues/315)
+  -- released in v3.6.0: `main.py --tui` (bundled in the Linux AppImage) and
+  `main.py separate` over the shared backend
+  ([#316](https://github.com/cyanidesayonara/stemma/pull/316),
+  [#317](https://github.com/cyanidesayonara/stemma/pull/317),
+  [#324](https://github.com/cyanidesayonara/stemma/pull/324)).
+- [#309: editable song sections](https://github.com/cyanidesayonara/stemma/issues/309)
+  -- released in v3.6.0: rename, drag boundaries on the bar grid, split,
+  merge, and reset per song ([#318](https://github.com/cyanidesayonara/stemma/pull/318)).
 - [#310: per-stem pan and simple EQ](https://github.com/cyanidesayonara/stemma/issues/310)
+  -- released in v3.6.0: stereo balance and three-band EQ per stem, live and
+  in Export Mix, remembered per song
+  ([#319](https://github.com/cyanidesayonara/stemma/pull/319)).
+- [#320: View-menu panel hiding](https://github.com/cyanidesayonara/stemma/issues/320)
+  -- released in v3.6.0: hide or show the readout strip and practice cards
+  from View or right-click, with single-row card room loan
+  ([#321](https://github.com/cyanidesayonara/stemma/pull/321)).
+- [#328: acceptance pass and release checklist](https://github.com/cyanidesayonara/stemma/issues/328).
+
+## Upcoming
+
+- [#326: player pane clips horizontally at 900x600 with 1.5x text scale](https://github.com/cyanidesayonara/stemma/issues/326)
 
 ## Research and cross-release tracks
 

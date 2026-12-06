@@ -11,7 +11,7 @@ mute/solo any stem, and play along with your instrument.
 
 Local-only. No cloud, no subscriptions, no command line needed by the end user.
 
-Latest stable release: **v3.5.0**. See "Current Status" below.
+Latest stable release: **v3.6.0**. See "Current Status" below.
 
 Canonical documents:
 
@@ -100,13 +100,12 @@ rationale and subsystem boundaries.
 
 ## Current Status
 
-Set with the v3.5.0 release prep on 2026-12-04:
+Set with the v3.6.0 release prep on 2026-12-07:
 
-- Latest stable: **v3.5.0** (named loops per song, [#299](https://github.com/cyanidesayonara/stemma/issues/299); open the song being separated at any time, [#300](https://github.com/cyanidesayonara/stemma/issues/300); choose a separation model by what you want, [#301](https://github.com/cyanidesayonara/stemma/issues/301)). v3.4.0 is live on the Microsoft Store.
-- Unreleased on `main` (targeting v3.6.0): Linux desktop support and AppImage ([#308](https://github.com/cyanidesayonara/stemma/issues/308)), terminal UI (`--tui`) and headless `separate` CLI ([#315](https://github.com/cyanidesayonara/stemma/issues/315)), editable song sections ([#309](https://github.com/cyanidesayonara/stemma/issues/309)), per-stem pan and three-band EQ ([#310](https://github.com/cyanidesayonara/stemma/issues/310)), and View-menu panel hiding ([#320](https://github.com/cyanidesayonara/stemma/issues/320)).
+- Latest stable: **v3.6.0** (per-stem pan and three-band EQ, [#310](https://github.com/cyanidesayonara/stemma/issues/310); editable song sections, [#309](https://github.com/cyanidesayonara/stemma/issues/309); View-menu panel hiding, [#320](https://github.com/cyanidesayonara/stemma/issues/320); Linux desktop AppImage, [#308](https://github.com/cyanidesayonara/stemma/issues/308); terminal UI and headless `separate` CLI, [#315](https://github.com/cyanidesayonara/stemma/issues/315)).
 - The Spanish and Catalan Store listing text in `store/listing.yaml` is not live: the Partner Center product has only an English listing, and `merge_submission_listing_metadata` skips languages the draft lacks. Add those languages in Partner Center, then restage with `update_metadata`.
-- Release checklist and the human acceptance pass: [#305](https://github.com/cyanidesayonara/stemma/issues/305)
-- Next: v3.6.0 release prep, then evaluate [#311](https://github.com/cyanidesayonara/stemma/issues/311) (Android app); see `docs/ROADMAP.md`
+- Release checklist and the human acceptance pass: [#328](https://github.com/cyanidesayonara/stemma/issues/328)
+- Next: evaluate [#311](https://github.com/cyanidesayonara/stemma/issues/311) (Android app); see `docs/ROADMAP.md`
 
 Use `docs/ROADMAP.md` for future scope and `CHANGELOG.md` for shipped
 releases. Do not infer release status from code already present on a branch.

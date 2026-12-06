@@ -1,7 +1,7 @@
 {
   "packages": [
     {
-      "packageUrl": "https://github.com/cyanidesayonara/stemma/releases/download/v3.5.0/stemma.msix",
+      "packageUrl": "https://github.com/cyanidesayonara/stemma/releases/download/v3.6.0/stemma.msix",
       "languages": [
         "en-us"
       ],
@@ -46,7 +46,7 @@
       "play along",
       "stem separation"
     ],
-    "whatsNew": "What's new in version 3.5.0\n\nSaved loops: name the loops you practise and keep them with the song. Press Shift+S, or use the bookmark button on the loop card, to save the current loop. Pick one from the menu, or step through them with Shift+N and Shift+P.\n\nOpen a song while it is still separating, at any time, even while another song plays. It plays the part that is ready, and the rest follows as separation goes on.\n\nChoosing a separation model is clearer: the list says what you get (2, 4, or 6 stems, fast or best vocals), and a hint under it gives the speed, the model, and the download size."
+    "whatsNew": "What's new in version 3.6.0\n\nPer-stem pan and three-band EQ: click Pan/EQ on any stem or take row to pan it left or right and shape low, mid, and high frequencies (+/-12 dB) live while it plays, with smooth click-free transitions. Settings are remembered per song and applied in Export Mix.\n\nEditable song sections: right-click any section in the ruler to rename, split, merge, or reset it, and drag the line between two sections to move it to the nearest bar line. Edits are saved per song and used when naming saved loops.\n\nHide panels you do not need: toggle the Key, Chord and Tempo strip and each practice card from the View menu or by right-clicking a title, and use View > Show All to bring them back. All three practice cards now fit on one row at 1366x768 without extra scrolling.\n\nAlso in this release: Linux desktop AppImage support, a terminal UI (--tui) and headless separate command for source and Linux runs, and an updated YouTube import stack."
   },
   "productId": "9P2W12L8F381",
   "packageFamilyName": "SanttuNyknen.stemma_rt9h3xsn8gsh8",
