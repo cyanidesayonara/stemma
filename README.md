@@ -78,6 +78,10 @@ Website, with a playable mixer demo: https://cyanidesayonara.github.io/stemma/
   View > Song Sections hides it.
 - Metronome with tap tempo, beat sync to the track, and a nudge offset;
   optional count-in before playback and before each loop repeat.
+- Hide what you don't use: the View menu shows or hides the Key, Chord and
+  Tempo strip and each practice card, or right-click a card's title to hide
+  it. View > Show All brings everything back. A hidden card's loop or
+  metronome keeps running, and its keyboard shortcuts still work.
 
 ### Playing along
 

@@ -7,6 +7,7 @@ from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import (
     QComboBox,
+    QMenu,
     QPushButton,
     QWidget,
     QSpinBox,
@@ -426,3 +427,13 @@ class PitchSpinBox(QSpinBox):
             return int(match.group())
         except ValueError:
             return 0
+
+
+def hide_menu(parent: QWidget, title: str, hide) -> QMenu:
+    """A one-item menu that hides the panel called *title* (View shows it)."""
+    menu = QMenu(parent)
+    # Built per right-click; gone once closed.
+    menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+    action = menu.addAction(f"Hide {title}")
+    action.triggered.connect(hide)
+    return menu

@@ -1,9 +1,13 @@
 """Tempo, key, and live-chord presentation for PlayerControls."""
 
 from PySide6.QtCore import QEvent, Qt, Signal
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QMenu, QWidget
 
+from src.ui.control_primitives import hide_menu
 from src.ui.styles import DARK_COLORS, LIGHT_COLORS, badge_html
+
+# The strip's name in the View menu and in its right-click Hide.
+SONG_INFO_TITLE = "Key, Chord and Tempo"
 
 
 class SongInfoBar(QWidget):
@@ -11,6 +15,8 @@ class SongInfoBar(QWidget):
 
     key_redetect_requested = Signal()
     bpm_redetect_requested = Signal()
+    # Right-click Hide; View brings the strip back.
+    hide_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -64,6 +70,15 @@ class SongInfoBar(QWidget):
         # twice in different places while detection ran.
         layout.addWidget(self._detected_bpm_label)
         layout.addStretch()
+
+    def hide_menu(self) -> QMenu:
+        """The strip's right-click menu: Hide it."""
+        return hide_menu(self, SONG_INFO_TITLE, self.hide_requested.emit)
+
+    def contextMenuEvent(self, event) -> None:  # noqa: N802
+        """Offer to hide the strip."""
+        self.hide_menu().popup(event.globalPos())
+        event.accept()
 
     @property
     def key_label(self) -> QLabel:
