@@ -105,7 +105,6 @@ scope or date. Each upcoming version has a GitHub milestone.
 
 ## Upcoming
 
-- [#307: publish Windows releases to Winget and itch.io](https://github.com/cyanidesayonara/stemma/issues/307)
 - [#308: Linux desktop release (AppImage)](https://github.com/cyanidesayonara/stemma/issues/308)
 - [#309: editable song sections (rename and adjust boundaries)](https://github.com/cyanidesayonara/stemma/issues/309)
 - [#310: per-stem pan and simple EQ](https://github.com/cyanidesayonara/stemma/issues/310)
