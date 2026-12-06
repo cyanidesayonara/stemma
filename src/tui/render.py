@@ -14,6 +14,21 @@ BAR_FULL = "█"
 BAR_EMPTY = "░"
 
 
+def stem_label(name: str, width: int) -> str:
+    """Short mixer label: ``Take 2`` for a recording take, else the name.
+
+    Matches the GUI mixer's "Take N" rows. Cut to *width*, since takes
+    would otherwise all read ``recording_``.
+    """
+    prefix = "recording_take"  # player.RECORDING_STEM_PREFIX
+    if name.startswith(prefix):
+        number = name[len(prefix):]
+        # ASCII digits only: int() rejects some characters isdigit() accepts.
+        if number.isascii() and number.isdigit():
+            name = f"Take {int(number)}"
+    return name[:width]
+
+
 def format_clock(seconds: float | None) -> str:
     """Return ``m:ss`` (or ``h:mm:ss``) for *seconds*; ``-:--`` for None."""
     if seconds is None or not np.isfinite(seconds):

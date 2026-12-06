@@ -127,7 +127,8 @@ python main.py
 Without a window: `python main.py separate song.mp3 --model scnet_small`
 adds a file to the library and separates it, and `python main.py --tui`
 opens the terminal UI (it needs `textual`, which `requirements-dev.txt`
-installs). See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#terminal-ui-and-command-line).
+installs; the Linux AppImage includes it: `./stemma-x86_64.AppImage --tui`).
+See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#terminal-ui-and-command-line).
 
 Run the fast test suite:
 

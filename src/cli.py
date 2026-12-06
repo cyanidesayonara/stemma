@@ -21,26 +21,19 @@ from PySide6.QtCore import QCoreApplication, QEventLoop, QSharedMemory, QTimer
 
 from src.app_settings import SEPARATION_MODELS, read_default_import_model
 from src.import_messages import describe_error, format_import_error
+from src.launch_modes import (  # noqa: F401 - re-exported for callers
+    SINGLE_INSTANCE_KEY,
+    separate_requested,
+    tui_requested,
+)
 from src.model_manager import ModelManager, model_label
 
-# The GUI's lock (main.py). Any process that writes the library holds it.
-SINGLE_INSTANCE_KEY = "stemma_single_instance_v1"
 DEFAULT_MODEL = "htdemucs"
 MODEL_KEYS = tuple(key for key, _label in SEPARATION_MODELS)
 TEXTUAL_MISSING = (
     "The terminal UI needs the textual package. Install it with:\n"
     "    python -m pip install \"textual>=8.2,<9\""
 )
-
-
-def separate_requested(argv: list[str]) -> bool:
-    """True when *argv* asks for the headless ``separate`` command."""
-    return len(argv) > 1 and argv[1] == "separate"
-
-
-def tui_requested(argv: list[str]) -> bool:
-    """True when *argv* asks for the terminal UI."""
-    return "--tui" in argv[1:]
 
 
 def build_separate_parser() -> argparse.ArgumentParser:

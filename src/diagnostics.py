@@ -107,6 +107,54 @@ def collect_stretch_check() -> str:
     return soxr.__version__
 
 
+def collect_tui_check() -> str:
+    """Draw a small screen with the terminal UI's toolkit, headless.
+
+    The Linux build bundles the terminal UI (``--tui``); the Windows build,
+    a windowed executable with no terminal, does not. Textual loads its
+    widgets lazily, so importing the package alone would not prove a frozen
+    build has them: this imports every widget the TUI uses and renders a
+    waveform through Textual's headless driver. Returns
+    ``"textual <version> (rendered)"``, ``"not bundled"``, or
+    ``"unavailable (...)"``.
+    """
+    try:
+        # Deferred import: textual is optional (source runs and the Linux
+        # build only), and normal startup never loads it.
+        import textual
+    except ImportError:
+        return "not bundled"
+    try:
+        # Deferred imports: an explicit smoke path, as above.
+        import asyncio
+
+        import numpy as np
+        from textual.app import App
+        from textual.widgets import Static
+
+        import src.tui.app  # noqa: F401 - imports every widget the TUI uses
+        from src.tui.render import waveform_rows
+
+        class _Probe(App):
+            def compose(self):
+                rows = waveform_rows(np.array([0.2, 1.0, 0.5]), 3, 2)
+                yield Static("\n".join(rows))
+
+        async def render() -> str:
+            app = _Probe()
+            async with app.run_test(size=(20, 4)) as pilot:
+                await pilot.pause()
+                return app.export_screenshot()
+
+        text = asyncio.run(render())
+        version = textual.__version__
+    except Exception as exc:  # noqa: BLE001 - reported, never raised
+        return f"unavailable ({type(exc).__name__}: {exc})"
+    if "█" not in text:
+        return "unavailable (nothing rendered)"
+    return f"textual {version} (rendered)"
+
+
 def collect_youtube_js_check() -> str:
     """Check yt-dlp-ejs solver scripts and a supported JS runtime."""
     try:
@@ -145,6 +193,7 @@ def collect_diagnostics() -> dict[str, str | list[str]]:
         "librosa_version": collect_librosa_version(),
         "soxr_version": collect_stretch_check(),
         "youtube_js_runtime": collect_youtube_js_check(),
+        "terminal_ui": collect_tui_check(),
         "available_providers": list(ort.get_available_providers()),
         "model_providers": [
             f"{name}: {provider}"
@@ -168,10 +217,12 @@ def format_diagnostics(
         lines.append(f"soxr version: {soxr_version} (live speed and pitch ran)")
     else:
         lines.append(f"soxr version: {soxr_version}")
-    lines += [
-        f"YouTube JS runtime: {diagnostics.get('youtube_js_runtime', 'unknown')}",
-        f"Available ONNX providers: {providers}",
-    ]
+    lines.append(
+        f"YouTube JS runtime: {diagnostics.get('youtube_js_runtime', 'unknown')}"
+    )
+    if "terminal_ui" in diagnostics:
+        lines.append(f"Terminal UI: {diagnostics['terminal_ui']}")
+    lines.append(f"Available ONNX providers: {providers}")
     model_providers = diagnostics.get("model_providers") or []
     if model_providers:
         lines.append("Provider selected per cached model:")

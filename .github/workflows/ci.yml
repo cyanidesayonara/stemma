@@ -37,6 +37,7 @@ jobs:
           cache-dependency-path: |
             requirements-release.txt
             requirements-dev.txt
+            requirements-tui.txt
 
       - name: Install dependencies
         # Install the hash-pinned release lock first so CI tests the exact
@@ -79,6 +80,7 @@ jobs:
           cache-dependency-path: |
             requirements.txt
             requirements-dev.txt
+            requirements-tui.txt
 
       - name: Install dependencies
         run: |
@@ -116,6 +118,7 @@ jobs:
           cache-dependency-path: |
             requirements-release.txt
             requirements-dev.txt
+            requirements-tui.txt
 
       - name: Install dependencies
         # Install the hash-pinned release lock first so CI tests the exact
@@ -160,6 +163,7 @@ jobs:
           cache-dependency-path: |
             requirements-release.txt
             requirements-dev.txt
+            requirements-tui.txt
 
       - name: Install dependencies
         run: |

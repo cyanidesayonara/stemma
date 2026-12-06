@@ -71,7 +71,8 @@ Canonical documents:
 - `src/beat_detector.py`: tempo, beat/downbeat, key, and chord analysis
 - `src/ui/`: Qt windows, dialogs, controls, themes, and visualizations
 - `src/cli.py` and `src/tui/`: headless `separate` command and the Textual
-  terminal UI (`--tui`, optional `textual` dependency), on the same backend
+  terminal UI (`--tui`; `textual` from `requirements-tui.txt`, bundled in
+  the Linux build only), on the same backend
 - `tests/`: fast tests plus explicitly marked slow-model and hardware tests
 
 Runtime data defaults to `%LOCALAPPDATA%\stemma`, with one-time migration

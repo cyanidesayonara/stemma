@@ -339,9 +339,15 @@ python main.py --tui
   `+` change its volume, `,` and `.` the master volume, `n` and `p` open the
   next and previous song, `/` searches, `i` imports, Delete cancels the
   highlighted song's separation, and `q` quits.
-- `textual` is optional and only in `requirements-dev.txt`. The frozen
-  Windows build is a windowed executable with no terminal, so it does not
-  bundle the TUI; `--tui` without `textual` says how to install it.
+- `textual` is pinned in `requirements-tui.txt`, which `requirements-dev.txt`
+  includes. The Linux build bundles it, so `./stemma-x86_64.AppImage --tui`
+  works from a terminal; the release job checks that the frozen build
+  reports `Terminal UI: textual ... (rendered)` in its diagnostics, which
+  imports every TUI widget and draws a waveform headless. The Windows build
+  is a windowed executable with no terminal, so `stemma.spec` excludes
+  `textual` and `rich` there and diagnostics report `not bundled`. It is not
+  in `requirements.txt` or the Windows release lock; `--tui` without it
+  says how to install it.
 
 ## Packaging
 

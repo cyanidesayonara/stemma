@@ -1,0 +1,20 @@
+"""Which way stemma was started, from the command line alone.
+
+``main.py`` reads these before the splash screen, so this module imports
+nothing: the command-line modes (``src/cli.py``) pull in the audio stack,
+and only a process that asked for them should pay for it.
+"""
+
+# The GUI's single-instance lock. Every process that writes the library
+# (the GUI, ``separate``, ``--tui``) holds it.
+SINGLE_INSTANCE_KEY = "stemma_single_instance_v1"
+
+
+def separate_requested(argv: list[str]) -> bool:
+    """True when *argv* asks for the headless ``separate`` command."""
+    return len(argv) > 1 and argv[1] == "separate"
+
+
+def tui_requested(argv: list[str]) -> bool:
+    """True when *argv* asks for the terminal UI."""
+    return "--tui" in argv[1:]

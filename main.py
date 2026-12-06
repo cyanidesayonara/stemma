@@ -15,11 +15,9 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from src import crash_log
-from src.cli import (
+from src.launch_modes import (
     SINGLE_INSTANCE_KEY,
-    separate_main,
     separate_requested,
-    tui_main,
     tui_requested,
 )
 from src.diagnostics import (
@@ -156,10 +154,14 @@ def _run() -> int:
     """Run diagnostics, the CLI, or the TUI when asked, else the GUI."""
     if diagnostics_requested(sys.argv):
         return diagnostics_main(sys.argv)
-    if separate_requested(sys.argv):
-        return separate_main(sys.argv)
-    if tui_requested(sys.argv):
-        return tui_main(sys.argv)
+    if separate_requested(sys.argv) or tui_requested(sys.argv):
+        # Deferred import: src.cli loads the audio stack (sounddevice via
+        # app_settings), which the GUI must not pay for before its splash.
+        from src import cli  # noqa: PLC0415
+
+        if separate_requested(sys.argv):
+            return cli.separate_main(sys.argv)
+        return cli.tui_main(sys.argv)
     return main()
 
 

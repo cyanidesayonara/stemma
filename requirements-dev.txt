@@ -7,6 +7,5 @@ pip-tools>=7.6.0
 PyYAML>=6.0
 # tests/test_dependency_locks.py parses requirement specifiers.
 packaging>=23.0
-# Terminal UI (python main.py --tui, #315). Optional: not in requirements.txt,
-# the release lock, or the frozen build, which has no terminal.
-textual>=8.2,<9
+# Terminal UI (python main.py --tui); see requirements-tui.txt.
+-r requirements-tui.txt

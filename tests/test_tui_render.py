@@ -11,6 +11,7 @@ from src.tui.render import (
     format_clock,
     level_bar,
     resample_peaks,
+    stem_label,
     waveform_rows,
 )
 
@@ -64,6 +65,16 @@ def test_column_at():
     assert column_at(150.0, 100.0, 50) == 49
     assert column_at(None, 100.0, 50) is None
     assert column_at(10.0, 0.0, 50) is None
+
+
+def test_stem_label_names_takes_by_number():
+    assert stem_label("recording_take1", 10) == "Take 1"
+    assert stem_label("recording_take12", 10) == "Take 12"
+    assert stem_label("recording_take01", 10) == "Take 1"
+    assert stem_label("recording_take²", 10) == "recording_"
+    assert stem_label("vocals", 10) == "vocals"
+    assert stem_label("recording_takeX", 10) == "recording_"
+    assert stem_label("guitar", 3) == "gui"
 
 
 def test_level_bar():
