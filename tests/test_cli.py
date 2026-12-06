@@ -359,7 +359,6 @@ def test_importing_main_and_cli_stays_headless():
 
 def test_tui_without_portaudio_explains(monkeypatch, capsys):
     import builtins
-    import sys
 
     real_import = builtins.__import__
 
