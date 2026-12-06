@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sounddevice as sd
 from PySide6.QtCore import QSettings
 
 # Re-exported so UI code keeps one import site for settings helpers.
@@ -12,6 +11,10 @@ from src.settings_store import SETTINGS_FILE_ENV, open_settings  # noqa: F401
 def output_device_indices_with_output() -> frozenset[int] | None:
     """Return indices with at least one output channel, or None if query fails."""
     try:
+        # Deferred: headless CLI (`separate`) reads settings without needing
+        # PortAudio installed.
+        import sounddevice as sd  # noqa: PLC0415
+
         devices = sd.query_devices()
         out: list[int] = []
         for i, dev in enumerate(devices):
@@ -166,6 +169,10 @@ def read_default_import_model(settings: QSettings) -> str:
 def input_device_indices_with_input() -> frozenset[int] | None:
     """Return indices with at least one input channel, or None if query fails."""
     try:
+        # Deferred: headless CLI (`separate`) reads settings without needing
+        # PortAudio installed.
+        import sounddevice as sd  # noqa: PLC0415
+
         devices = sd.query_devices()
         result: list[int] = []
         for i, dev in enumerate(devices):

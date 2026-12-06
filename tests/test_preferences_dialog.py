@@ -35,7 +35,7 @@ def audio_devices(monkeypatch):
         },
     ]
     monkeypatch.setattr(
-        "src.app_settings.sd.query_devices",
+        "sounddevice.query_devices",
         lambda: devices,
     )
     return devices

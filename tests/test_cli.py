@@ -332,3 +332,43 @@ def test_no_model_given_falls_back_to_the_default(
     code, _out, _err = _run(args, library, _FakeModels(), queue)
     assert code == 0
     assert queue.jobs[0].model_key == cli.DEFAULT_MODEL
+
+
+def test_importing_main_and_cli_stays_headless():
+    """Importing main.py must not pull in QtGui/QtWidgets, and src.cli must
+    not pull in sounddevice (PortAudio) at import time."""
+    import subprocess
+    import sys
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    code = (
+        "import sys; import main, src.cli; "
+        "assert 'PySide6.QtWidgets' not in sys.modules; "
+        "assert 'PySide6.QtGui' not in sys.modules; "
+        "assert 'sounddevice' not in sys.modules"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+
+
+def test_tui_without_portaudio_explains(monkeypatch, capsys):
+    import builtins
+
+    real_import = builtins.__import__
+
+    def fake_import(name, *args, **kwargs):
+        if name == "src.tui.app":
+            raise OSError("PortAudio library not found")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", fake_import)
+    assert cli.tui_main(["main.py", "--tui"]) == 1
+    err = capsys.readouterr().err
+    assert "PortAudio" in err
+    assert "libportaudio2" in err

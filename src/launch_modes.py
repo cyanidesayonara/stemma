@@ -1,13 +1,24 @@
 """Which way stemma was started, from the command line alone.
 
 ``main.py`` reads these before the splash screen, so this module imports
-nothing: the command-line modes (``src/cli.py``) pull in the audio stack,
-and only a process that asked for them should pay for it.
+nothing: the command-line modes (``src/cli.py``) pull in QtCore and the
+CLI helpers, and only a process that asked for them should pay for it.
 """
 
 # The GUI's single-instance lock. Every process that writes the library
 # (the GUI, ``separate``, ``--tui``) holds it.
 SINGLE_INSTANCE_KEY = "stemma_single_instance_v1"
+
+PORTAUDIO_MISSING = (
+    "PortAudio is not installed, so stemma cannot play audio.\n"
+    "On Debian/Ubuntu, install it with:\n"
+    "    sudo apt install libportaudio2"
+)
+
+
+def is_portaudio_missing(exc: BaseException) -> bool:
+    """True when *exc* is sounddevice failing to find the PortAudio library."""
+    return isinstance(exc, OSError) and "portaudio" in str(exc).lower()
 
 
 def separate_requested(argv: list[str]) -> bool:

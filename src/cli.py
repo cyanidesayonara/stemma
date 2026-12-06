@@ -22,7 +22,9 @@ from PySide6.QtCore import QCoreApplication, QEventLoop, QSharedMemory, QTimer
 from src.app_settings import SEPARATION_MODELS, read_default_import_model
 from src.import_messages import describe_error, format_import_error
 from src.launch_modes import (  # noqa: F401 - re-exported for callers
+    PORTAUDIO_MISSING,
     SINGLE_INSTANCE_KEY,
+    is_portaudio_missing,
     separate_requested,
     tui_requested,
 )
@@ -319,6 +321,12 @@ def tui_main(argv: list[str]) -> int:
     except ImportError:
         print(TEXTUAL_MISSING, file=sys.stderr)
         return 1
-    from src.tui.app import run  # noqa: PLC0415 - needs textual
+    try:
+        from src.tui.app import run  # noqa: PLC0415 - needs textual
+    except OSError as exc:
+        if is_portaudio_missing(exc):
+            print(PORTAUDIO_MISSING, file=sys.stderr)
+            return 1
+        raise
 
     return run(argv)

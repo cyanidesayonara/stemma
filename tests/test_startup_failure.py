@@ -103,8 +103,8 @@ class TestStartupFailure:
     def _run(self, qapp, exc):
         splash = MagicMock()
         fake_app = MagicMock()
-        with patch("src.app.build_and_show", side_effect=exc), patch.object(
-            stemma_main, "QMessageBox",
+        with patch("src.app.build_and_show", side_effect=exc), patch(
+            "PySide6.QtWidgets.QMessageBox",
         ) as box:
             stemma_main._finish_startup(fake_app, MagicMock(), "dark", splash)
         return splash, fake_app, box
@@ -127,6 +127,15 @@ class TestStartupFailure:
         assert "Details were saved to" in text
         _flush()
         assert "Startup failed" in Path(log).read_text(encoding="utf-8")
+
+    def test_portaudio_missing_explains_how_to_install(self, qapp, fresh_log):
+        crash_log.install()
+
+        _, _, box = self._run(qapp, OSError("PortAudio library not found"))
+
+        text = box.critical.call_args.args[2]
+        assert "PortAudio" in text
+        assert "libportaudio2" in text
 
     def test_other_failures_get_a_generic_message(self, qapp, fresh_log):
         crash_log.install()
@@ -185,14 +194,14 @@ class TestEarlyStartupFailure:
         """get_stylesheet, the splash, or settings failing inside main()
         used to escape with no message at all."""
         monkeypatch.setattr(
-            stemma_main, "QApplication", MagicMock(return_value=qapp),
+            "PySide6.QtWidgets.QApplication", MagicMock(return_value=qapp),
         )
-        monkeypatch.setattr(stemma_main, "QSharedMemory", MagicMock())
+        monkeypatch.setattr("PySide6.QtCore.QSharedMemory", MagicMock())
         monkeypatch.setattr(
-            stemma_main, "get_stylesheet",
+            "src.ui.styles.get_stylesheet",
             MagicMock(side_effect=RuntimeError("bad theme")),
         )
-        with patch.object(stemma_main, "QMessageBox") as box:
+        with patch("PySide6.QtWidgets.QMessageBox") as box:
             assert stemma_main.main() == 1
 
         assert box.critical.call_args.args[1] == "stemma could not start"

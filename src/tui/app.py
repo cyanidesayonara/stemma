@@ -566,10 +566,13 @@ def run(argv: list[str]) -> int:
     from src.cli import acquire_instance_lock  # noqa: PLC0415
     from src.data_paths import resolve_data_dir  # noqa: PLC0415
     from src.import_messages import describe_error  # noqa: PLC0415
+    from src.launch_modes import (  # noqa: PLC0415
+        PORTAUDIO_MISSING,
+        is_portaudio_missing,
+    )
     from src.library import SongLibrary  # noqa: PLC0415
     from src.model_manager import ModelManager  # noqa: PLC0415
     from src.paths import app_root  # noqa: PLC0415
-    from src.player import MultiTrackPlayer  # noqa: PLC0415
     from src.separation_queue import SeparationQueue  # noqa: PLC0415
     from src.settings_store import open_settings  # noqa: PLC0415
 
@@ -586,7 +589,17 @@ def run(argv: list[str]) -> int:
         print(describe_error(exc, "Could not open the library"),
               file=sys.stderr)
         return 1
-    player = MultiTrackPlayer()
+    try:
+        # Catch runtime audio/PortAudio initialization errors cleanly.
+        from src.player import MultiTrackPlayer  # noqa: PLC0415
+
+        player = MultiTrackPlayer()
+    except OSError as exc:
+        if is_portaudio_missing(exc):
+            print(PORTAUDIO_MISSING, file=sys.stderr)
+        else:
+            print(describe_error(exc, "Could not start audio"), file=sys.stderr)
+        return 1
     player.set_output_device(normalize_output_device_setting(settings))
     session = TuiSession(
         library, player, ModelManager(data_dir=data_dir), SeparationQueue(),

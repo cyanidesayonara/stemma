@@ -426,3 +426,62 @@ def test_screen_import_dialog_queues_a_song(session):
         assert session.queue.jobs[0].model_key == "htdemucs"
 
     _run_app(session, script)
+
+
+def test_opening_second_song_retains_first_worker_until_finished(
+    session, monkeypatch,
+):
+    from PySide6.QtCore import QObject, Signal
+
+    class _FakeWorker(QObject):
+        completed = Signal(dict, int)
+        error = Signal(str)
+        finished = Signal()
+
+        def __init__(self, paths, *, generation, song_id):
+            super().__init__()
+            self.paths = paths
+            self.generation = generation
+            self.song_id = song_id
+            self.waited = False
+
+        def start(self):
+            pass
+
+        def wait(self, _ms=0):
+            self.waited = True
+            return True
+
+    created = []
+
+    def make_worker(paths, *, generation, song_id):
+        worker = _FakeWorker(paths, generation=generation, song_id=song_id)
+        created.append(worker)
+        return worker
+
+    monkeypatch.setattr("src.tui.session.StemLoadWorker", make_worker)
+    alpha = _add_separated_song(session.library, session.source, "Alpha")
+    beta = _add_separated_song(session.library, session.source, "Beta")
+
+    assert session.open_song(alpha.id) is True
+    assert session.open_song(beta.id) is True
+    assert len(created) == 2
+    assert created[0] in session._active_workers
+    assert created[1] in session._active_workers
+
+    # Finishing an earlier worker releases it without clearing the latest one.
+    created[0].finished.emit()
+    assert created[0] not in session._active_workers
+    assert created[1] in session._active_workers
+    assert session._load_worker is created[1]
+
+    # Opening a third song retains both remaining workers and shutdown drains
+    # all of them, not only the latest one.
+    assert session.open_song(alpha.id) is True
+    assert len(created) == 3
+    assert created[1] in session._active_workers
+    assert created[2] in session._active_workers
+    session.shutdown()
+    assert created[1].waited is True
+    assert created[2].waited is True
+    assert session._active_workers == []
