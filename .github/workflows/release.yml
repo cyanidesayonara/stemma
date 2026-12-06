@@ -153,7 +153,7 @@ jobs:
           }
           $version = "${{ github.ref_name }}".TrimStart('v')
           # butler wants user/game; accept the page form user.itch.io/game too.
-          $target = $env:ITCH_TARGET -replace '^(https?://)?([^./]+)\.itch\.io/', '$2/'
+          $target = ($env:ITCH_TARGET.Trim() -creplace '^(https?://)?([^./]+)\.itch\.io/', '$2/').TrimEnd('/')
           $butlerZip = Join-Path $env:RUNNER_TEMP "butler.zip"
           $butlerDir = Join-Path $env:RUNNER_TEMP "butler"
           Invoke-WebRequest -Uri "https://broth.itch.zone/butler/windows-amd64/LATEST/archive/default" -OutFile $butlerZip
@@ -244,5 +244,5 @@ jobs:
           unzip -o "${RUNNER_TEMP}/butler.zip" -d "${RUNNER_TEMP}/butler"
           chmod +x "${RUNNER_TEMP}/butler/butler"
           # butler wants user/game; accept the page form user.itch.io/game too.
-          target=$(printf '%s' "${ITCH_TARGET}" | sed -E 's#^(https?://)?([^./]+)\.itch\.io/#\2/#')
+          target=$(printf '%s' "${ITCH_TARGET}" | sed -E -e 's#^[[:space:]]+|[[:space:]]+$##g' -e 's#^(https?://)?([^./]+)\.itch\.io/#\2/#' -e 's#/+$##')
           "${RUNNER_TEMP}/butler/butler" push dist/stemma-x86_64.AppImage "${target}:linux" --userversion "${version}"
