@@ -65,3 +65,33 @@
   });
   cards.forEach(function (card) { seen.observe(card); });
 })();
+
+/* Clicking the arpeggio logo replays the app's Am7 jingle and letter glow. */
+(function () {
+  "use strict";
+
+  var mark = document.querySelector("button.mark");
+  if (!mark) { return; }
+  var src = mark.getAttribute("data-tune");
+  var audio = null;
+  var timer = null;
+
+  mark.addEventListener("click", function () {
+    if (src) {
+      try {
+        if (!audio) { audio = new Audio(src); }
+        audio.currentTime = 0;
+        var p = audio.play();
+        if (p && p.catch) { p.catch(function () {}); }
+      } catch (e) {}
+    }
+    mark.classList.remove("playing");
+    void mark.offsetWidth;
+    mark.classList.add("playing");
+    if (timer) { clearTimeout(timer); }
+    timer = setTimeout(function () {
+      mark.classList.remove("playing");
+      timer = null;
+    }, 1950);
+  });
+})();

@@ -357,8 +357,19 @@ def test_demo_copy_is_published_with_the_site(tmp_path):
     out = tmp_path / "site"
     build_site.build(ROOT, _version(), "2026-11-19", out)
     assert (out / "stretch-worklet.js").is_file()
+    assert (out / "audio" / "arpeggio.wav").is_file()
     for song in _songs():
-        assert (out / "demo" / song["id"] / "vocals.mp3").is_file()
+        for stem in song["stems"]:
+            assert (out / "demo" / song["id"] / f"{stem}.mp3").is_file()
+
+
+def test_style_css_references_only_defined_variables():
+    palette = (ROOT / "site" / "palette.css").read_text(encoding="utf-8")
+    style = (ROOT / "site" / "style.css").read_text(encoding="utf-8")
+    defined = set(re.findall(r"(--[a-z0-9-]+)\s*:", palette + "\n" + style))
+    used = set(re.findall(r"var\(\s*(--[a-z0-9-]+)", style))
+    missing = sorted(used - defined)
+    assert not missing, f"undefined CSS variables in style.css: {missing}"
 
 
 # ---- the demo's audio engine, run in Node -----------------------------------

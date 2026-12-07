@@ -42,7 +42,8 @@ CLIP_SECONDS = 40.0
 PEAKS = 480          # waveform overview points per stem
 EDGE_FADE = 0.02     # seconds faded at each end of a clip
 
-# Two songs in six stems, then four in four. ccMixter tracks are credited
+# Eight demo songs: two six-stem, two instrumental (4-stem and 2-stem),
+# and four four-stem. ccMixter tracks are credited
 # with the attribution name each page sets (handle in brackets) and the
 # singer whose a cappella they build on, as the licence asks.
 SONGS = [
@@ -69,6 +70,30 @@ SONGS = [
         "licence_url": "https://creativecommons.org/licenses/by/3.0/",
         "source": "https://ccmixter.org/files/jimmy233/58818",
         "start": 192.0,
+    },
+    {
+        "id": "summer-trip",
+        "folder": "tigoolio-summer-trip",
+        "title": "Summer Trip",
+        "artist": "Mark Neumann",
+        "credit_as": "Mark Neumann (Tigoolio)",
+        "genre": "Funky hip-hop",
+        "licence": "CC BY 3.0",
+        "licence_url": "https://creativecommons.org/licenses/by/3.0/",
+        "source": "https://ccmixter.org/files/Tigoolio/46263",
+        "start": None,
+    },
+    {
+        "id": "myxtery",
+        "folder": "pitx-myxtery",
+        "title": "Myxtery",
+        "artist": "Pitx",
+        "credit_as": "Pitx (drums by misterC)",
+        "genre": "Spanish guitar groove",
+        "licence": "CC BY 3.0",
+        "licence_url": "https://creativecommons.org/licenses/by/3.0/",
+        "source": "https://ccmixter.org/files/Pitx/13318",
+        "start": None,
     },
     {
         "id": "free-music-and-free-beer",

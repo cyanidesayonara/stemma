@@ -111,6 +111,8 @@ and Page Up move 15, and Home and End go to the start and the end.
 |---|---|---|---|---|
 | Makes-Shift Salvation | HoliznaCC0 | Indie rock | CC0 1.0 | [Free Music Archive](https://freemusicarchive.org/music/holiznacc0/makeshift-salvation/makes-shift-salvation) |
 | Blue Part II | JCrews (jimmy233) feat. Adisa McKenzie | Soul | CC BY 3.0 | [ccMixter](https://ccmixter.org/files/jimmy233/58818) |
+| Summer Trip | Mark Neumann (Tigoolio) | Funky hip-hop | CC BY 3.0 | [ccMixter](https://ccmixter.org/files/Tigoolio/46263) |
+| Myxtery | Pitx (drums by misterC) | Spanish guitar groove | CC BY 3.0 | [ccMixter](https://ccmixter.org/files/Pitx/13318) |
 | Free Music and Free Beer | Admiral Bob (admiralbob77) feat. SackJo22 | Blues | CC BY 3.0 | [ccMixter](https://ccmixter.org/files/admiralbob77/38104) |
 | Girls Like You | Stefan Kartenberg (JeffSpeed68) feat. Thespinwires | Garage rock | CC BY 3.0 | [ccMixter](https://ccmixter.org/files/JeffSpeed68/44932) |
 | Let It In | Josh Woodward | Funk rock | CC BY 4.0 | [joshwoodward.com](https://joshwoodward.com/song/LetItIn) |

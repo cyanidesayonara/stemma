@@ -79,6 +79,7 @@ STATIC_ASSETS = {
     "assets/icons/icon_32.png": "img/favicon.png",
     "assets/icons/logo_arpeggio_dark.svg": "img/logo-dark.svg",
     "assets/icons/logo_arpeggio_light.svg": "img/logo-light.svg",
+    "assets/audio/arpeggio.wav": "audio/arpeggio.wav",
 }
 
 BLOCK = re.compile(r"(<!-- gen:(\w+) -->)(.*?)(<!-- /gen:\2 -->)", re.S)
@@ -245,7 +246,7 @@ def json_ld(version: str, description: str, download_url: str) -> str:
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": "stemma",
-        "operatingSystem": "Windows 10, Windows 11",
+        "operatingSystem": "Windows 10, Windows 11, Linux",
         "applicationCategory": "MultimediaApplication",
         "softwareVersion": version,
         "description": description,
