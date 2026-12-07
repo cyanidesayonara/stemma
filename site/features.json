@@ -22,14 +22,14 @@
     {
       "id": "mute",
       "title": "Mute your part, keep the band",
-      "body": "Mute the part you play and the rest of the band keeps going. Solo a stem to hear exactly what it does, and set each one's volume.",
+      "body": "Mute the part you play and the rest of the band keeps going. Solo a stem to hear exactly what it does, set its volume and pan, and shape it with a 3-band EQ.",
       "ca": {
         "title": "Silencia la teva part, queda't amb la banda",
-        "body": "Silencia la part que toques i la resta de la banda continua sonant. Fes solo d'un stem per escoltar exactament què fa i ajusta el volum de cadascun."
+        "body": "Silencia la part que toques i la resta de la banda continua sonant. Fes solo d'un stem per escoltar exactament què fa, ajusta el volum i el panorama, i modela'l amb un EQ de 3 bandes."
       },
       "es": {
         "title": "Silencia tu parte, quédate con la banda",
-        "body": "Silencia la parte que tocas y el resto de la banda sigue sonando. Haz solo en un stem para oír exactamente qué hace y ajusta el volumen de cada uno."
+        "body": "Silencia la parte que tocas y el resto de la banda sigue sonando. Haz solo en un stem para oír exactamente qué hace, ajusta el volumen y el panorama, y moldéalo con un EQ de 3 bandas."
       },
       "covers": [
         "Mute your part and play along with the rest of the band",
@@ -73,14 +73,14 @@
     {
       "id": "detect",
       "title": "It reads the song for you",
-      "body": "The key and tempo are detected for you, and a chord lane under the waveform shows the chords coming up, so you can read ahead as you play. Transpose it, and the chords follow.",
+      "body": "Key, tempo, chords and song sections are detected for you. Read chords ahead under the waveform, jump to any section, or rename, drag and split sections to match your chart. Transpose it, and the chords follow.",
       "ca": {
         "title": "Llegeix la cançó per tu",
-        "body": "Detecta la tonalitat i el tempo automàticament, i una pista d'acords sota la forma d'ona mostra els propers acords perquè puguis llegir per endavant mentre toques. Si la transposes, els acords segueixen."
+        "body": "Detecta la tonalitat, el tempo, els acords i les seccions automàticament. Llegeix els acords sota la forma d'ona, salta a qualsevol secció o reanomena, arrossega i divideix seccions a mida. Si la transposes, els acords segueixen."
       },
       "es": {
         "title": "Lee la canción por ti",
-        "body": "Detecta la tonalidad y el tempo automáticamente, y una pista de acordes bajo la forma de onda te muestra los acordes que vienen para que leas por delante mientras tocas. Si transportas, los acordes te siguen."
+        "body": "Detecta la tonalidad, el tempo, los acordes y las secciones automáticamente. Lee los acordes bajo la forma de onda, salta a cualquier sección o renombra, arrastra y divide secciones a tu gusto. Si transportas, los acordes te siguen."
       },
       "covers": [
         "Automatic key and tempo detection, with a chord lane that shows the chords ahead"
@@ -123,14 +123,14 @@
     {
       "id": "lanes",
       "title": "See where every part plays",
-      "body": "Each stem gets its own coloured lane in the waveform. Click anywhere to jump there, and the loop shades the bars you are drilling.",
+      "body": "Each stem gets its own coloured lane in the waveform. Click anywhere to jump there, the loop shades the bars you are drilling, and the View menu hides any panel you do not need.",
       "ca": {
         "title": "Mira on sona cada instrument",
-        "body": "Cada stem té el seu carril de color a la forma d'ona. Clica on vulguis per saltar-hi i el loop ombreja els compassos que estàs treballant."
+        "body": "Cada stem té el seu carril de color a la forma d'ona. Clica on vulguis per saltar-hi, el loop ombreja els compassos que treballes i el menú Visualització amaga qualsevol panell que no necessitis."
       },
       "es": {
         "title": "Mira dónde suena cada parte",
-        "body": "Cada stem tiene su carril de color en la forma de onda. Haz clic donde quieras para saltar ahí y el loop sombrea los compases que estás practicando."
+        "body": "Cada stem tiene su carril de color en la forma de onda. Haz clic donde quieras para saltar ahí, el loop sombrea los compases que practicas y el menú Ver oculta cualquier panel que no necesites."
       },
       "covers": [
         "Stacked waveform with a colored lane per stem, click-to-seek, and loop shading"
@@ -173,14 +173,14 @@
     {
       "id": "keys",
       "title": "Hands stay on the instrument",
-      "body": "Play, loop, mute a stem, change speed and pitch, start the metronome and jump around from the keyboard, so you can keep hold of your guitar or sticks while you practise.",
+      "body": "Play, loop, mute a stem, change speed and pitch, start the metronome and jump around from the keyboard. On Linux, the AppImage also runs stemma --tui for a full keyboard interface in the terminal, and stemma separate for batch splits.",
       "ca": {
         "title": "Les mans, a l'instrument",
-        "body": "Reprodueix, fes un loop, silencia un stem, canvia velocitat i pitch, engega el metrònom i mou-te per la cançó des del teclat, sense deixar anar la guitarra ni les baquetes."
+        "body": "Reprodueix, fes un loop, silencia un stem, canvia velocitat i pitch, engega el metrònom i mou-te des del teclat. A Linux, l'AppImage també executa stemma --tui per a una interfície de teclat al terminal, i stemma separate per separar cançons per lots."
       },
       "es": {
         "title": "Las manos en el instrumento",
-        "body": "Reproduce, haz un loop, silencia un stem, cambia velocidad y pitch, arranca el metrónomo y muévete por la canción desde el teclado, sin soltar la guitarra ni las baquetas."
+        "body": "Reproduce, haz un loop, silencia un stem, cambia velocidad y pitch, arranca el metrónomo y muévete desde el teclado. En Linux, la AppImage también ejecuta stemma --tui para una interfaz de teclado en la terminal, y stemma separate para separar canciones por lotes."
       },
       "covers": [
         "Keyboard shortcuts for the whole practice loop"

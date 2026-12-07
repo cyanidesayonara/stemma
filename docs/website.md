@@ -39,8 +39,9 @@ python scripts/site_palette.py
 
 `tests/test_site.py` fails while it is stale, and fails on any literal colour
 in `style.css`, `demo.js` or `site.js`. The page follows the system theme
-until the visitor picks one with the sun button, and the logo is the app's
-`logo_arpeggio_{dark,light}.svg` wordmark.
+until the visitor picks one with the sun button. The logo is an inline SVG of
+the app's arpeggio wordmark; clicking it plays `assets/audio/arpeggio.wav`
+with the app's letter animation.
 
 ## Copy and screenshots
 
@@ -111,12 +112,17 @@ and Page Up move 15, and Home and End go to the start and the end.
 |---|---|---|---|---|
 | Makes-Shift Salvation | HoliznaCC0 | Indie rock | CC0 1.0 | [Free Music Archive](https://freemusicarchive.org/music/holiznacc0/makeshift-salvation/makes-shift-salvation) |
 | Blue Part II | JCrews (jimmy233) feat. Adisa McKenzie | Soul | CC BY 3.0 | [ccMixter](https://ccmixter.org/files/jimmy233/58818) |
+| Summer Trip | Mark Neumann (Tigoolio) | Funky hip-hop | CC BY 3.0 | [ccMixter](https://ccmixter.org/files/Tigoolio/46263) |
+| Myxtery | Pitx (drums by misterC) | Spanish guitar groove | CC BY 3.0 | [ccMixter](https://ccmixter.org/files/Pitx/13318) |
 | Free Music and Free Beer | Admiral Bob (admiralbob77) feat. SackJo22 | Blues | CC BY 3.0 | [ccMixter](https://ccmixter.org/files/admiralbob77/38104) |
 | Girls Like You | Stefan Kartenberg (JeffSpeed68) feat. Thespinwires | Garage rock | CC BY 3.0 | [ccMixter](https://ccmixter.org/files/JeffSpeed68/44932) |
 | Let It In | Josh Woodward | Funk rock | CC BY 4.0 | [joshwoodward.com](https://joshwoodward.com/song/LetItIn) |
 | Where You Are Now | AlexBeroza feat. WolfFly | Hard rock | CC BY 3.0 | [ccMixter](https://ccmixter.org/files/AlexBeroza/33065) |
 
-The list mirrors `SONGS` in `scripts/make_demo_songs.py`.
+The list mirrors `SONGS` in `scripts/make_demo_songs.py`. Summer Trip and
+Myxtery are instrumental six-stem separations that keep only their audible
+stems (`keep` in `SONGS`); their committed clips came from the portfolio
+demo, so a rerun picks its own clip for them.
 
 Only licences that allow derivative works without a non-commercial clause
 qualify (CC0, CC BY); `tests/test_site.py` enforces that, the credit the
