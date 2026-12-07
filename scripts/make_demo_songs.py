@@ -1,6 +1,6 @@
 """Make the website's mixer-demo songs from stemma's own separations.
 
-Each song in ``SONGS`` is a free-to-use track (CC0 or CC BY) with vocals,
+Each song in ``SONGS`` is a free-to-use track (CC0 or CC BY),
 separated by stemma itself into six stems (the htdemucs_6s model) or four
 (htdemucs), so the demo plays what the app really produces. For each one
 this script:
@@ -17,7 +17,9 @@ this script:
 ``STEMS_DIR`` holds one folder per song, named like its ``folder`` below,
 with the WAVs the app writes when it separates: ``vocals``, ``drums``,
 ``bass`` and ``other``, plus ``guitar`` and ``piano`` for six stems.
-The sources and their licences are in ``SONGS`` and on the page.
+A song's ``keep`` lists the stems the demo plays, when it drops some the
+model leaves near silent (an instrumental has no vocals). The sources and
+their licences are in ``SONGS`` and on the page.
 """
 
 from __future__ import annotations
@@ -42,9 +44,13 @@ CLIP_SECONDS = 40.0
 PEAKS = 480          # waveform overview points per stem
 EDGE_FADE = 0.02     # seconds faded at each end of a clip
 
-# Two songs in six stems, then four in four. ccMixter tracks are credited
-# with the attribution name each page sets (handle in brackets) and the
-# singer whose a cappella they build on, as the licence asks.
+# Eight demo songs: two six-stem with vocals, two instrumental six-stem
+# separations that keep only their audible stems, and four four-stem.
+# Summer Trip and Myxtery came over from the portfolio demo's clips
+# (clip_start 0 in songs.json); a rerun picks a clip of its own.
+# ccMixter tracks are credited with the attribution name each page sets
+# (handle in brackets) and the singer whose a cappella they build on, as
+# the licence asks.
 SONGS = [
     {
         "id": "makes-shift-salvation",
@@ -69,6 +75,32 @@ SONGS = [
         "licence_url": "https://creativecommons.org/licenses/by/3.0/",
         "source": "https://ccmixter.org/files/jimmy233/58818",
         "start": 192.0,
+    },
+    {
+        "id": "summer-trip",
+        "folder": "tigoolio-summer-trip",
+        "title": "Summer Trip",
+        "artist": "Mark Neumann",
+        "credit_as": "Mark Neumann (Tigoolio)",
+        "genre": "Funky hip-hop",
+        "licence": "CC BY 3.0",
+        "licence_url": "https://creativecommons.org/licenses/by/3.0/",
+        "source": "https://ccmixter.org/files/Tigoolio/46263",
+        "start": None,
+        "keep": ("drums", "bass", "other", "piano"),
+    },
+    {
+        "id": "myxtery",
+        "folder": "pitx-myxtery",
+        "title": "Myxtery",
+        "artist": "Pitx",
+        "credit_as": "Pitx (drums by misterC)",
+        "genre": "Spanish guitar groove",
+        "licence": "CC BY 3.0",
+        "licence_url": "https://creativecommons.org/licenses/by/3.0/",
+        "source": "https://ccmixter.org/files/Pitx/13318",
+        "start": None,
+        "keep": ("drums", "guitar"),
     },
     {
         "id": "free-music-and-free-beer",
@@ -126,13 +158,20 @@ def beat_model() -> str | None:
     return path if os.path.isfile(path) else None
 
 
-def load_stems(folder: Path) -> tuple[dict[str, np.ndarray], int]:
+def load_stems(folder: Path, keep: tuple[str, ...] | None = None,
+               ) -> tuple[dict[str, np.ndarray], int]:
+    """The stems the app wrote to *folder*, limited to *keep* if given."""
     stems = {}
     rate = 0
     present = [n for n in STEMS if (folder / f"{n}.wav").is_file()]
     if present not in (list(STEMS[:4]), list(STEMS)):
         raise SystemExit(f"{folder}: expected the 4 or 6 stems the app "
                          f"writes, found {present or 'none'}")
+    if keep is not None:
+        missing = [n for n in keep if n not in present]
+        if missing:
+            raise SystemExit(f"{folder}: no {', '.join(missing)} to keep")
+        present = [n for n in present if n in keep]
     for name in present:
         data, rate = sf.read(folder / f"{name}.wav", dtype="float32",
                              always_2d=True)
@@ -199,7 +238,7 @@ def overview(clip: dict[str, np.ndarray]) -> dict[str, list[int]]:
 
 
 def make_song(song: dict, stems_dir: Path) -> dict:
-    stems, rate = load_stems(stems_dir / song["folder"])
+    stems, rate = load_stems(stems_dir / song["folder"], song.get("keep"))
     model = beat_model()
     if model is None:
         raise SystemExit("beat_this.onnx is missing: run a detection in "
