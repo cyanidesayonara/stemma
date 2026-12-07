@@ -77,8 +77,6 @@ LOCALE_FOR_LANG = {"ca": "ca-ES", "es": "es-ES"}
 STATIC_ASSETS = {
     "assets/icons/icon_256.png": "img/icon.png",
     "assets/icons/icon_32.png": "img/favicon.png",
-    "assets/icons/logo_arpeggio_dark.svg": "img/logo-dark.svg",
-    "assets/icons/logo_arpeggio_light.svg": "img/logo-light.svg",
     "assets/audio/arpeggio.wav": "audio/arpeggio.wav",
 }
 

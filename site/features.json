@@ -173,14 +173,14 @@
     {
       "id": "keys",
       "title": "Hands stay on the instrument",
-      "body": "Play, loop, mute a stem, change speed and pitch, start the metronome and jump around from the keyboard. Prefer a terminal? Run stemma --tui for a full keyboard interface, or script batch splits with stemma separate on Windows and Linux.",
+      "body": "Play, loop, mute a stem, change speed and pitch, start the metronome and jump around from the keyboard. On Linux, the AppImage also runs stemma --tui for a full keyboard interface in the terminal, and stemma separate for batch splits.",
       "ca": {
         "title": "Les mans, a l'instrument",
-        "body": "Reprodueix, fes un loop, silencia un stem, canvia velocitat i pitch, engega el metrònom i mou-te des del teclat. Prefereixes el terminal? Executa stemma --tui o separa cançons per lots amb stemma separate a Windows i Linux."
+        "body": "Reprodueix, fes un loop, silencia un stem, canvia velocitat i pitch, engega el metrònom i mou-te des del teclat. A Linux, l'AppImage també executa stemma --tui per a una interfície de teclat al terminal, i stemma separate per separar cançons per lots."
       },
       "es": {
         "title": "Las manos en el instrumento",
-        "body": "Reproduce, haz un loop, silencia un stem, cambia velocidad y pitch, arranca el metrónomo y muévete desde el teclado. ¿Prefieres la terminal? Ejecuta stemma --tui o separa canciones por lotes con stemma separate en Windows y Linux."
+        "body": "Reproduce, haz un loop, silencia un stem, cambia velocidad y pitch, arranca el metrónomo y muévete desde el teclado. En Linux, la AppImage también ejecuta stemma --tui para una interfaz de teclado en la terminal, y stemma separate para separar canciones por lotes."
       },
       "covers": [
         "Keyboard shortcuts for the whole practice loop"

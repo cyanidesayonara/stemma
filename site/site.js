@@ -5,11 +5,6 @@
 
   var root = document.documentElement;
   var button = document.querySelector("button.theme");
-  var logo = document.querySelector("img.logo");
-  var source = document.querySelector(".mark source");
-  // the script picks the logo from here on, so the <picture> fallback for
-  // visitors without JavaScript steps aside
-  if (source) { source.remove(); }
   var system = window.matchMedia("(prefers-color-scheme: light)");
 
   function current() {
@@ -20,7 +15,6 @@
 
   function show() {
     var theme = current();
-    if (logo) { logo.src = logo.getAttribute("data-" + theme); }
     if (button) {
       var other = theme === "dark" ? "light" : "dark";
       var label = button.getAttribute("data-label-" + other)
@@ -66,25 +60,35 @@
   cards.forEach(function (card) { seen.observe(card); });
 })();
 
-/* Clicking the arpeggio logo replays the app's Am7 jingle and letter glow. */
+/* Clicking the arpeggio logo replays the app's Am7 jingle and letter glow.
+   As in the app, the sound starts first and the letters follow it by
+   LAG_MS (LOGO_AUDIO_VISUAL_LAG_MS), so they land on the notes. */
 (function () {
   "use strict";
 
+  var LAG_MS = 48;
   var mark = document.querySelector("button.mark");
   if (!mark) { return; }
   var src = mark.getAttribute("data-tune");
   var audio = null;
   var timer = null;
+  var start = null;
 
-  mark.addEventListener("click", function () {
-    if (src) {
+  // fetched once the visitor heads for the logo, so a first click
+  // does not wait on the download
+  function load() {
+    if (!audio && src) {
       try {
-        if (!audio) { audio = new Audio(src); }
-        audio.currentTime = 0;
-        var p = audio.play();
-        if (p && p.catch) { p.catch(function () {}); }
-      } catch (e) {}
+        audio = new Audio(src);
+        audio.preload = "auto";
+      } catch (e) { audio = null; }
     }
+    return audio;
+  }
+  mark.addEventListener("pointerenter", load);
+  mark.addEventListener("focus", load);
+
+  function animate() {
     mark.classList.remove("playing");
     void mark.offsetWidth;
     mark.classList.add("playing");
@@ -93,5 +97,29 @@
       mark.classList.remove("playing");
       timer = null;
     }, 1950);
+  }
+
+  mark.addEventListener("click", function () {
+    if (start) { clearTimeout(start); start = null; }
+    var tune = load();
+    if (!tune) { animate(); return; }
+    var begun = false;
+    function go() {
+      if (begun) { return; }
+      begun = true;
+      tune.removeEventListener("playing", go);
+      start = setTimeout(function () { start = null; animate(); }, LAG_MS);
+    }
+    tune.addEventListener("playing", go);
+    try {
+      tune.currentTime = 0;
+      var p = tune.play();
+      // blocked or failed sound: the letters still play
+      if (p && p.catch) { p.catch(go); }
+    } catch (e) { go(); }
+    // a replay that is already playing may fire no new "playing" event
+    if (!tune.paused && tune.readyState >= 3) { go(); }
+    // a slow network does not hold the letters back for long
+    setTimeout(go, 400);
   });
 })();
