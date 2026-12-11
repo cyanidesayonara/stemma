@@ -31,7 +31,7 @@ import scripts.check_ytdlp_lock_age as lock_age_script
 _ROOT = Path(__file__).resolve().parent.parent
 
 # Packages pinned to exactly the locked version.
-_LOCKED_EXACT = ("PySide6",)
+_LOCKED_EXACT = ("PySide6", "onnxruntime-windowsml")
 # Packages whose range must stay on the locked minor version.
 _LOCKED_MINOR = ("librosa", "yt-dlp-ejs")
 
@@ -83,6 +83,20 @@ def test_requirement_pins_the_locked_version(name):
         f"requirements.txt {requirement} must be {name}=={locked}, the "
         f"version requirements-release.txt ships. Move both together."
     )
+
+
+def test_onnxruntime_distributions_do_not_collide():
+    """Each platform installs exactly one ``onnxruntime`` import package."""
+    requirements = _floating_requirements()
+    lock = (_ROOT / "requirements-release.txt").read_text()
+    assert "onnxruntime-directml" not in requirements
+    assert not re.search(r"^onnxruntime-directml==", lock, re.MULTILINE)
+    windows = {"sys_platform": "win32"}
+    linux = {"sys_platform": "linux"}
+    assert requirements["onnxruntime-windowsml"].marker.evaluate(windows)
+    assert not requirements["onnxruntime-windowsml"].marker.evaluate(linux)
+    assert requirements["onnxruntime"].marker.evaluate(linux)
+    assert not requirements["onnxruntime"].marker.evaluate(windows)
 
 
 @pytest.mark.parametrize("name", _LOCKED_MINOR)
