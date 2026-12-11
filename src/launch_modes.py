@@ -9,6 +9,11 @@ CLI helpers, and only a process that asked for them should pay for it.
 # (the GUI, ``separate``, ``--tui``) holds it.
 SINGLE_INSTANCE_KEY = "stemma_single_instance_v1"
 
+# Set to "1" to skip the modal startup notices (no audio output, data folder
+# reset, library recovered) when no one is there to dismiss them. The test
+# suite sets it; GitHub Actions is detected through CI=true instead.
+NO_STARTUP_DIALOGS_ENV = "STEMMA_NO_STARTUP_DIALOGS"
+
 PORTAUDIO_MISSING = (
     "PortAudio is not installed, so stemma cannot play audio.\n"
     "On Debian/Ubuntu, install it with:\n"
