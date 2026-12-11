@@ -169,16 +169,20 @@ def test_release_locks_pin_the_same_versions():
 
     The Linux lock is compiled on Linux, seeded from the Windows lock
     (docs/DEVELOPMENT.md), so every package both locks share has one
-    version, and onnxruntime matches onnxruntime-directml.
+    version. ONNX Runtime is the deliberate exception: Windows ships
+    onnxruntime-windowsml and Linux mainline onnxruntime, each at the
+    version requirements.txt pins.
     """
     windows = _lock_pins("requirements-release.txt")
     linux = _lock_pins("requirements-release-linux.txt")
-    assert "onnxruntime-directml" not in linux
+    assert "onnxruntime-windowsml" not in linux
     assert "onnxruntime" not in windows
-    assert linux["onnxruntime"] == windows["onnxruntime-directml"]
+    assert f"=={linux['onnxruntime']}" == str(
+        _requirement("onnxruntime").specifier
+    ), "requirements-release-linux.txt must pin requirements.txt's onnxruntime"
     windows_only = windows.keys() - linux.keys()
     assert windows_only <= {
-        "colorama", "onnxruntime-directml", "pefile", "pywin32-ctypes",
+        "colorama", "onnxruntime-windowsml", "pefile", "pywin32-ctypes",
     }, f"Missing from the Linux lock: {sorted(windows_only)}"
     for name in ("pyinstaller", "pyside6", "yt-dlp", "yt-dlp-ejs"):
         assert name in linux, f"{name} is not pinned in the Linux lock"

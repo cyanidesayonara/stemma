@@ -74,7 +74,10 @@ compiled from `requirements-release-linux.in` (the Windows inputs plus
 `requirements-tui.txt`). pip-compile resolves `onnxruntime` and the
 Windows-only packages where it runs, so compile it on Linux with Python
 3.12, after the Windows lock. Every package the two share must have the
-same version, which `tests/test_dependency_locks.py` checks:
+same version, which `tests/test_dependency_locks.py` checks. ONNX Runtime
+is the exception: the Windows lock pins `onnxruntime-windowsml` and the
+Linux lock mainline `onnxruntime`, each at its `requirements.txt` version,
+so moving the Linux one takes `--upgrade-package "onnxruntime==X.Y.Z"`:
 
 ```bash
 python3.12 -m venv .venv-release-linux

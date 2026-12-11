@@ -405,7 +405,9 @@ stemma/
   still run `scripts/sync_release_version.ps1` before packaging.
 - Runtime/build dependencies are locked with hashes for Python 3.12, in
   `requirements-release.txt` (Windows) and `requirements-release-linux.txt`
-  (Linux AppImage). Packages the two share are on the same version.
+  (Linux AppImage). Packages the two share are on the same version; ONNX
+  Runtime differs by design (`onnxruntime-windowsml` on Windows, mainline
+  `onnxruntime` on Linux).
 - Model downloads are pinned and checksum-verified, and so are the release
   tools fetched at build time (QuickJS-ng, `appimagetool` and its runtime,
   `butler`). Every GitHub Action is pinned to a commit SHA.
