@@ -7,8 +7,8 @@ Pushing a version tag matching `v*` triggers `.github/workflows/release.yml`:
 1. **Sync versions** -- `scripts/sync_release_version.ps1` sets `src/version.py` and `msix/AppxManifest.xml` Identity `Version` from the tag (`v3.0.0` becomes app `3.0.0` and MSIX `3.0.0.0`; prerelease tags `vX.Y.Z-(alpha|beta|rc).N` with `N` in `1..99` map to MSIX fourth-part revisions `100+N`, `200+N`, and `300+N`, so `v3.1.0-beta.1` becomes app `3.1.0` and MSIX `3.1.0.201`). Partner Center reserves the fourth MSIX version segment for Store use and requires `.0` on Store submissions, so prerelease MSIX packages are for sideload testing only; because Windows compares all four parts numerically (`3.1.0.201 > 3.1.0.0`), a sideloaded prerelease MSIX must be uninstalled before installing the stable `X.Y.Z.0` MSIX. The repository files describe the current branch build; tag synchronization remains the guard that makes packaged bits match the release tag.
 2. **Validate Store listing** -- after dependency install, `scripts/validate_store_release.py` and `scripts/build_store_listing.py --check` run against the synced `src/version.py` (semver from the tag; prerelease suffixes already stripped by sync). Each command's exit code is checked so a failed validation cannot be masked by a later success. The release fails if listing metadata, assets, or generated outputs are invalid or out of date.
 3. **Fast tests** -- same pytest slice as CI (`not slow`, `not hardware`).
-4. **PyInstaller** -- `dist/stemma/` plus `stemma.zip` and `stemma.msix`.
-5. **GitHub Release** -- attaches `stemma.zip` and `stemma.msix`.
+4. **PyInstaller** -- `dist/stemma/`, then `stemma.exe` code-signed through SignPath when configured (see "Code signing" below), then `stemma.zip` and `stemma.msix`.
+5. **GitHub Release** -- attaches `stemma.zip` and `SHA256SUMS.txt` (and, from the Linux job, the AppImage and `SHA256SUMS-linux.txt`). `stemma.msix` is not a release asset: it is the Store upload, unsigned until the Store signs it, so Windows would refuse to install it. The run keeps it as the `stemma-msix` workflow artifact for 90 days, and `partner-center-submit.yml` downloads it from there.
 
 CI (`.github/workflows/ci.yml`) also runs on `v*` tag pushes so a tag-only release still gets a test run.
 
@@ -40,14 +40,15 @@ with the [Microsoft Store CLI](https://learn.microsoft.com/en-us/windows/apps/pu
 (`msstore`), which supports MSIX products. Modes:
 
 - **`configure`** -- credentials check only (`msstore reconfigure` + `msstore info`)
-- **`update_draft`** -- download `stemma.msix` from the release tag, stage it
+- **`update_draft`** -- download `stemma.msix` (the `stemma-msix` artifact
+  of the tag's successful Release run; it expires after 90 days), stage it
   with `msstore publish --noCommit`, then merge listing fields from
   `store/listing.yaml`, stage them with `submission updateMetadata`, and
   verify them via the submission API. A failed upload or metadata update
   fails the run.
 - **`update_metadata`** -- the listing only: ensure a pending draft exists
-  (creating one from the release MSIX if needed), then stage and verify the
-  listing as above
+  (creating one from the release MSIX if needed, which fails once the
+  artifact has expired), then stage and verify the listing as above
 - **`submit`** -- commit the staged draft (`msstore submission publish`),
   which ingests the package and starts certification
 - **`get_draft`** -- print the submission status, then the staged draft
@@ -127,13 +128,13 @@ automation does not submit it.
 
 ## Manual Store upload (fallback)
 
-After the GitHub Release exists, download `stemma.msix` (or use the direct URL below) and upload it in [Partner Center](https://partner.microsoft.com/dashboard) under your app submission packages.
-
-Public download URL pattern (public repo):
-
-`https://github.com/<owner>/<repo>/releases/download/<tag>/stemma.msix`
-
-Example: `https://github.com/cyanidesayonara/stemma/releases/download/v3.2.0/stemma.msix`
+Download the `stemma-msix` artifact from the tag's Release run (Actions >
+Release > the run > Artifacts, or
+`gh run download <run-id> --name stemma-msix`) and upload `stemma.msix` in
+[Partner Center](https://partner.microsoft.com/dashboard) under your app
+submission packages. The artifact is kept for 90 days; after that, ship a new
+release (or rebuild the MSIX locally from the tag, see `DEVELOPMENT.md`).
+Releases up to v3.6.0 also have `stemma.msix` as a release asset.
 
 ## Keeping the upload link private
 
@@ -191,3 +192,40 @@ accepted too), and skip cleanly when either is missing.
 
 There is no separate Winget package. The Microsoft Store build is already
 installable with `winget install 9P2W12L8F381` (the `msstore` source).
+
+## Code signing (SignPath)
+
+`stemma.exe` in `stemma.zip` (GitHub and itch.io) is signed through the
+[SignPath Foundation](https://signpath.org/) free open source program once it
+is configured; until then the release skips signing with a notice and the exe
+ships unsigned (SmartScreen warns). The Store MSIX needs none of this: the
+Store signs it.
+
+- SignPath Foundation signs only the project's own binary, so only
+  `stemma.exe` goes to SignPath; the bundled Qt, ONNX Runtime, and Python
+  DLLs keep their own vendors' signatures (or none).
+- The release job uploads `stemma.exe` as a short-lived artifact, the
+  `signpath/github-action-submit-signing-request` action submits it and
+  waits up to 20 minutes, the job checks `Get-AuthenticodeSignature` is
+  `Valid`, puts the signed exe back in `dist/stemma/`, and then runs the
+  frozen diagnostics on it. A release-signing request needs a manual approval
+  in SignPath while the run waits; an unapproved or failed request fails the
+  release rather than shipping unsigned.
+- Configuration (repository settings): secret `SIGNPATH_API_TOKEN` and
+  variable `SIGNPATH_ORGANIZATION_ID` turn signing on. Optional variables
+  `SIGNPATH_PROJECT_SLUG` (default `stemma`), `SIGNPATH_SIGNING_POLICY_SLUG`
+  (default `release-signing`), and `SIGNPATH_ARTIFACT_CONFIGURATION_SLUG`
+  (default `stemma-exe`) match the names in SignPath. The artifact
+  configuration takes a `version` parameter (the job passes the X.Y.Z from
+  `src/version.py`) and enforces it, with product name `stemma`, against the
+  exe's version resource, which `stemma.spec` writes from `src/version.py`.
+
+## Linux desktop metadata
+
+`packaging/linux/io.github.cyanidesayonara.stemma.desktop` and
+`io.github.cyanidesayonara.stemma.metainfo.xml` (AppStream) describe the app
+to Linux software centers; the AppImage carries both, and a Flathub package
+uses them as they are. Add a `<release>` entry at the top of the metainfo for
+every version: `tests/test_linux_packaging.py` fails the release when the
+newest entry is not `src/version.py`. Check it with
+`appstreamcli validate packaging/linux/io.github.cyanidesayonara.stemma.metainfo.xml`.

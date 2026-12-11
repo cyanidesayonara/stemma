@@ -1,9 +1,11 @@
 [Desktop Entry]
 Type=Application
 Name=stemma
+GenericName=Stem Separation Player
 Comment=Desktop music player with AI stem separation for instrument practice
 Exec=stemma
-Icon=stemma
+Icon=io.github.cyanidesayonara.stemma
 Categories=AudioVideo;Audio;Music;
+Keywords=stems;separation;vocals;karaoke;practice;loop;instrument;
 Terminal=false
 StartupWMClass=stemma
