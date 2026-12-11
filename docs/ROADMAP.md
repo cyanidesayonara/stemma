@@ -1,6 +1,6 @@
 # Roadmap
 
-Latest stable release: **v3.6.0**.
+Latest stable release: **v3.7.0**.
 
 This document is intentionally short. GitHub issues hold acceptance criteria,
 discussion, and live status; `../CHANGELOG.md` records only shipped releases.
@@ -128,6 +128,16 @@ scope or date. Each upcoming version has a GitHub milestone.
   from View or right-click, with single-row card room loan
   ([#321](https://github.com/cyanidesayonara/stemma/pull/321)).
 - [#328: acceptance pass and release checklist](https://github.com/cyanidesayonara/stemma/issues/328).
+
+## v3.7 -- Linux reach and Windows signing (shipped)
+
+- [#335](https://github.com/cyanidesayonara/stemma/pull/335): the Linux
+  release builds on Ubuntu 22.04 from a hash-locked set, with a glibc 2.35
+  floor, so the AppImage runs on Ubuntu 22.04 and Debian 12.
+- [#338](https://github.com/cyanidesayonara/stemma/pull/338) and
+  [#339](https://github.com/cyanidesayonara/stemma/pull/339): AppStream
+  metadata for Flathub, SignPath signing for the Windows zip once configured,
+  and the unsigned MSIX removed from the GitHub Release.
 
 ## Upcoming
 

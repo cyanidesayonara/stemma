@@ -11,7 +11,7 @@ mute/solo any stem, and play along with your instrument.
 
 Local-only. No cloud, no subscriptions, no command line needed by the end user.
 
-Latest stable release: **v3.6.0**. See "Current Status" below.
+Latest stable release: **v3.7.0**. See "Current Status" below.
 
 Canonical documents:
 
@@ -100,9 +100,9 @@ rationale and subsystem boundaries.
 
 ## Current Status
 
-Set with the v3.6.0 release prep on 2026-12-07:
+Set with the v3.7.0 release prep on 2026-12-11:
 
-- Latest stable: **v3.6.0** (per-stem pan and three-band EQ, [#310](https://github.com/cyanidesayonara/stemma/issues/310); editable song sections, [#309](https://github.com/cyanidesayonara/stemma/issues/309); View-menu panel hiding, [#320](https://github.com/cyanidesayonara/stemma/issues/320); Linux desktop AppImage, [#308](https://github.com/cyanidesayonara/stemma/issues/308); terminal UI and headless `separate` CLI, [#315](https://github.com/cyanidesayonara/stemma/issues/315)).
+- Latest stable: **v3.7.0** (Linux AppImage on Ubuntu 22.04 and Debian 12, [#335](https://github.com/cyanidesayonara/stemma/pull/335); AppStream metadata for Flathub, [#338](https://github.com/cyanidesayonara/stemma/pull/338); SignPath code signing wired for the Windows zip, inactive until the secret is set, [#338](https://github.com/cyanidesayonara/stemma/pull/338)). The unsigned MSIX is no longer a release download.
 - The Spanish and Catalan Store listing text in `store/listing.yaml` is not live: the Partner Center product has only an English listing, and `merge_submission_listing_metadata` skips languages the draft lacks. Add those languages in Partner Center, then restage with `update_metadata`.
 - Release checklist and the human acceptance pass: [#328](https://github.com/cyanidesayonara/stemma/issues/328)
 - Next: evaluate [#311](https://github.com/cyanidesayonara/stemma/issues/311) (Android app); see `docs/ROADMAP.md`

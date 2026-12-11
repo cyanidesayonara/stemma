@@ -1,5 +1,5 @@
 # Informational only. Release authority is the git tag / synced version.py.
-listing_version: "3.6.0"
+listing_version: "3.7.0"
 
 # Live Microsoft Store product identity (apps.microsoft.com).
 # Snapshot of published copy before the 2.6.0 submission:
@@ -282,6 +282,15 @@ whats_new:
     Also in this release: Linux desktop AppImage support, a terminal UI
     (--tui) and headless separate command for source and Linux runs, and an
     updated YouTube import stack.
+  "3.7.0": |
+    What's new in version 3.7.0
+
+    The Linux AppImage now runs on Ubuntu 22.04 and Debian 12, and newer,
+    and it carries the desktop information a Linux software center needs.
+
+    On Windows, install from the Microsoft Store or use the portable zip.
+    The zip is ready for code signing. Until that is switched on,
+    SmartScreen can still warn on first launch.
 
 translations:
   ca-ES:
@@ -425,6 +434,16 @@ translations:
         També en aquesta versió: suport d'escriptori per a Linux (AppImage),
         interfície de terminal (--tui) i ordre headless separate, i
         actualització de la importació de YouTube.
+      "3.7.0": |
+        Novetats a la versió 3.7.0
+
+        L'AppImage de Linux ara funciona a Ubuntu 22.04, Debian 12 i versions
+        posteriors, i porta la informació d'escriptori que necessita un centre
+        de programari.
+
+        A Windows, instal·la des del Microsoft Store o fes servir el zip
+        portàtil. El zip està preparat per a la signatura de codi. Fins que
+        no s'activi, SmartScreen pot avisar a la primera execució.
     captions:
       01_practice.png: "Silencia la teva part i toca amb la banda"
       02_loop_trainer.png: "Alenteix, transposa i fes un loop dels compassos difícils"
@@ -573,6 +592,16 @@ translations:
         También en esta versión: soporte de escritorio para Linux (AppImage),
         interfaz de terminal (--tui) y comando headless separate, y
         actualización de la importación de YouTube.
+      "3.7.0": |
+        Novedades en la versión 3.7.0
+
+        La AppImage de Linux ahora funciona en Ubuntu 22.04, Debian 12 y
+        versiones posteriores, y lleva la información de escritorio que
+        necesita un centro de software.
+
+        En Windows, instala desde Microsoft Store o usa el zip portable. El
+        zip está preparado para la firma de código. Hasta que se active,
+        SmartScreen puede avisar en el primer arranque.
     captions:
       01_practice.png: "Silencia tu parte y toca con la banda"
       02_loop_trainer.png: "Ralentiza, transporta y haz un loop de los compases difíciles"

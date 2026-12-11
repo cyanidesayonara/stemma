@@ -4,7 +4,7 @@ Generated from `store/listing.yaml`. Edit the YAML, then run
 `python scripts/build_store_listing.py` to regenerate this file.
 Do not edit this markdown by hand.
 
-This copy reflects listing content for version **3.6.0**.
+This copy reflects listing content for version **3.7.0**.
 
 Public Store listing: https://apps.microsoft.com/detail/9p2w12l8f381 (product id `9P2W12L8F381`).
 
@@ -49,15 +49,11 @@ Built for Windows, with keyboard shortcuts for the whole practice loop that work
 
 ## What's new in this version
 
-What's new in version 3.6.0
+What's new in version 3.7.0
 
-Per-stem pan and three-band EQ: click Pan/EQ on any stem or take row to pan it left or right and shape low, mid, and high frequencies (+/-12 dB) live while it plays, with smooth click-free transitions. Settings are remembered per song and applied in Export Mix.
+The Linux AppImage now runs on Ubuntu 22.04 and Debian 12, and newer, and it carries the desktop information a Linux software center needs.
 
-Editable song sections: right-click any section in the ruler to rename, split, merge, or reset it, and drag the line between two sections to move it to the nearest bar line. Edits are saved per song and used when naming saved loops.
-
-Hide panels you do not need: toggle the Key, Chord and Tempo strip and each practice card from the View menu or by right-clicking a title, and use View > Show All to bring them back. All three practice cards now fit on one row at 1366x768 without extra scrolling.
-
-Also in this release: Linux desktop AppImage support, a terminal UI (--tui) and headless separate command for source and Linux runs, and an updated YouTube import stack.
+On Windows, install from the Microsoft Store or use the portable zip. The zip is ready for code signing. Until that is switched on, SmartScreen can still warn on first launch.
 
 ---
 
@@ -114,15 +110,11 @@ Fet per a Windows, amb dreceres de teclat per a tot el flux de pràctica que fun
 
 ### What's new in this version (ca-ES)
 
-Novetats a la versió 3.6.0
+Novetats a la versió 3.7.0
 
-Panoràmica i EQ de tres bandes per stem: fes clic a Pan/EQ a qualsevol stem o presa per moure'l a esquerra o dreta i ajustar greus, mitjos i aguts (+/-12 dB) en directe, sense clics. Els ajustos es guarden per cançó i s'apliquen en exportar la mescla.
+L'AppImage de Linux ara funciona a Ubuntu 22.04, Debian 12 i versions posteriors, i porta la informació d'escriptori que necessita un centre de programari.
 
-Seccions editables: fes clic dret sobre una secció del regle per canviar-ne el nom, dividir-la, fusionar-la o restablir-la, i arrossega la línia entre dues seccions per moure-la al compàs més proper.
-
-Amaga els panells que no fas servir: mostra o amaga la barra de tonalitat, acord i tempo i cada targeta de pràctica des del menú View o amb clic dret al títol. View > Show All ho torna a mostrar tot.
-
-També en aquesta versió: suport d'escriptori per a Linux (AppImage), interfície de terminal (--tui) i ordre headless separate, i actualització de la importació de YouTube.
+A Windows, instal·la des del Microsoft Store o fes servir el zip portàtil. El zip està preparat per a la signatura de codi. Fins que no s'activi, SmartScreen pot avisar a la primera execució.
 
 ### Product features (ca-ES)
 
@@ -175,15 +167,11 @@ Hecho para Windows, con atajos de teclado para todo el flujo de práctica que fu
 
 ### What's new in this version (es-ES)
 
-Novedades en la versión 3.6.0
+Novedades en la versión 3.7.0
 
-Panorámica y EQ de tres bandas por stem: haz clic en Pan/EQ en cualquier stem o toma para moverlo a izquierda o derecha y ajustar graves, medios y agudos (+/-12 dB) en directo, sin clics. Los ajustes se guardan por canción y se aplican al exportar la mezcla.
+La AppImage de Linux ahora funciona en Ubuntu 22.04, Debian 12 y versiones posteriores, y lleva la información de escritorio que necesita un centro de software.
 
-Secciones editables: haz clic derecho en cualquier sección de la regla para renombrarla, dividirla, fusionarla o restablecerla, y arrastra la línea entre dos secciones para moverla al compás más cercano.
-
-Oculta los paneles que no uses: muestra u oculta la barra de tonalidad, acorde y tempo y cada tarjeta de práctica desde el menú View o haciendo clic derecho en su título. View > Show All lo muestra todo de nuevo.
-
-También en esta versión: soporte de escritorio para Linux (AppImage), interfaz de terminal (--tui) y comando headless separate, y actualización de la importación de YouTube.
+En Windows, instala desde Microsoft Store o usa el zip portable. El zip está preparado para la firma de código. Hasta que se active, SmartScreen puede avisar en el primer arranque.
 
 ### Product features (es-ES)
 

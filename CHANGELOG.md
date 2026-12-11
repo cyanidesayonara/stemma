@@ -9,6 +9,22 @@ Release publication on GitHub is authoritative. Source code present on
 `main` or a feature branch is not considered shipped until a release is
 published.
 
+## [v3.7.0](https://github.com/cyanidesayonara/stemma/releases/tag/v3.7.0) - 2026-12-11
+
+- Linux AppImage builds on Ubuntu 22.04 from a hash-locked dependency set,
+  and a glibc 2.35 check keeps it runnable on Ubuntu 22.04 and Debian 12
+  (#335). The AppImage tools and the itch.io butler download are pinned.
+- AppStream metadata and an app-ID desktop entry, carried in the AppImage,
+  for Flathub and other Linux software centers (#338).
+- The Windows zip can be code-signed through SignPath Foundation's free
+  program once the repository secret is set. Until then the exe ships
+  unsigned and SmartScreen can still warn (#338, #339).
+- The unsigned MSIX is no longer a GitHub Release download. Install from
+  the Microsoft Store, or use the portable zip. The Store submission still
+  takes the package from the Release run (#338, #339).
+- Website refresh for v3.6: eight demo songs, the arpeggio logo, and
+  light-mode contrast (#333).
+
 ## [v3.6.0](https://github.com/cyanidesayonara/stemma/releases/tag/v3.6.0) - 2026-12-07
 
 - Per-stem pan and three-band EQ (#310, #319). Each stem and recording-take
