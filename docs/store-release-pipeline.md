@@ -48,8 +48,9 @@ with the [Microsoft Store CLI](https://learn.microsoft.com/en-us/windows/apps/pu
   verify them via the submission API. A failed upload or metadata update
   fails the run.
 - **`update_metadata`** -- the listing only: ensure a pending draft exists
-  (creating one from the release MSIX if needed, which fails once the
-  artifact has expired), then stage and verify the listing as above
+  (creating one from the release MSIX if needed, which fails only when
+  neither the workflow artifact nor, for releases through v3.6.0, the
+  release asset is available), then stage and verify the listing as above
 - **`submit`** -- commit the staged draft (`msstore submission publish`),
   which ingests the package and starts certification
 - **`get_draft`** -- print the submission status, then the staged draft
