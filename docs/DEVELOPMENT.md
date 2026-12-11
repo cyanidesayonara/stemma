@@ -9,7 +9,10 @@ documented in `store-release-pipeline.md`.
 - Windows 10 or 11
 - Python 3.14 for normal local development
 - Python 3.12 for CI and release-lock generation
-- No PyTorch. ONNX inference uses the `onnxruntime-directml` distribution.
+- No PyTorch. ONNX inference uses the `onnxruntime-windowsml` distribution
+  on Windows (DirectML and CPU providers) and mainline `onnxruntime` on
+  Linux. Both install the `onnxruntime` import package, so never install
+  two of them, or `onnxruntime-directml`, in the same environment.
 
 Use a virtual environment. Keep runtime and development dependencies
 separate so packaging does not accidentally depend on test-only packages.
