@@ -11,7 +11,8 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 30
+    # Code signing waits for a manual approval in SignPath (up to 20 minutes).
+    timeout-minutes: 60
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -68,6 +69,59 @@ jobs:
           $files = (Get-ChildItem "dist/stemma" -Recurse).Count
           Write-Output "Total files in bundle: $files"
 
+      # SignPath Foundation signs only the project's own binary (stemma.exe),
+      # never the bundled third-party DLLs. See docs/store-release-pipeline.md.
+      - name: Check code signing configuration
+        id: signing
+        shell: pwsh
+        env:
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:SIGNPATH_API_TOKEN) -or [string]::IsNullOrWhiteSpace($env:SIGNPATH_ORGANIZATION_ID)) {
+            Write-Output "::notice::Skipping code signing: SIGNPATH_API_TOKEN or SIGNPATH_ORGANIZATION_ID is not configured. stemma.exe ships unsigned."
+            "enabled=false" >> $env:GITHUB_OUTPUT
+          } else {
+            "enabled=true" >> $env:GITHUB_OUTPUT
+          }
+
+      - name: Upload unsigned executable for signing
+        if: steps.signing.outputs.enabled == 'true'
+        id: unsigned-exe
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: stemma-exe-unsigned
+          path: dist/stemma/stemma.exe
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Sign executable (SignPath)
+        if: steps.signing.outputs.enabled == 'true'
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'stemma' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG || 'stemma-exe' }}
+          github-artifact-id: ${{ steps.unsigned-exe.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 1200
+          output-artifact-directory: dist/signed
+
+      - name: Replace executable with the signed one
+        if: steps.signing.outputs.enabled == 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $signed = "dist/signed/stemma.exe"
+          $signature = Get-AuthenticodeSignature $signed
+          if ($signature.Status -ne 'Valid') {
+            throw "Signed stemma.exe has signature status $($signature.Status): $($signature.StatusMessage)"
+          }
+          Write-Output "Signed by: $($signature.SignerCertificate.Subject)"
+          Copy-Item $signed "dist/stemma/stemma.exe" -Force
+
       - name: Validate frozen diagnostics
         shell: pwsh
         run: |
@@ -108,10 +162,21 @@ jobs:
         shell: pwsh
         run: .\scripts\build_msix.ps1 -Output "dist/stemma.msix"
 
+      # The MSIX is only the Microsoft Store upload (the Store signs it), so it
+      # is a workflow artifact, not a release asset: Windows will not install
+      # an unsigned MSIX. partner-center-submit.yml downloads it from this run.
+      - name: Upload MSIX for the Store submission
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: stemma-msix
+          path: dist/stemma.msix
+          if-no-files-found: error
+          retention-days: 90
+
       - name: Create release checksums
         shell: pwsh
         run: |
-          $entries = foreach ($path in @("dist/stemma.zip", "dist/stemma.msix")) {
+          $entries = foreach ($path in @("dist/stemma.zip")) {
             $hash = (Get-FileHash -Algorithm SHA256 $path).Hash.ToLowerInvariant()
             "$hash  $([System.IO.Path]::GetFileName($path))"
           }
@@ -123,7 +188,6 @@ jobs:
         with:
           files: |
             dist/stemma.zip
-            dist/stemma.msix
             dist/SHA256SUMS.txt
           generate_release_notes: true
           draft: false

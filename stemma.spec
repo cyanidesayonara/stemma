@@ -7,6 +7,7 @@ Windows and bundled into an AppImage on Linux.
 """
 
 import os
+import re
 import sys
 
 from PyInstaller.utils.hooks import collect_all
@@ -50,6 +51,43 @@ if not os.path.isfile(_qjs_exe):
         "Run 'python scripts/fetch_js_runtime.py' first."
     )
 qjs_binaries = [(_qjs_exe, "js_runtime")]
+
+
+def _windows_version_info():
+    """Version resource for stemma.exe, from src/version.py.
+
+    SignPath's artifact configuration enforces the product name and version
+    of the signed exe, so both must be present and match the release.
+    """
+    if sys.platform != "win32":
+        return None
+    # Deferred: the module is only needed (and only meaningful) on Windows.
+    from PyInstaller.utils.win32 import versioninfo as vi
+
+    with open(os.path.join("src", "version.py"), encoding="utf-8") as fh:
+        match = re.search(r'__version__\s*=\s*"(\d+)\.(\d+)\.(\d+)"', fh.read())
+    if match is None:
+        raise ValueError("src/version.py has no X.Y.Z __version__")
+    numbers = tuple(int(part) for part in match.groups()) + (0,)
+    version = ".".join(match.groups())
+    strings = [
+        vi.StringStruct("CompanyName", "Santtu Nykänen"),
+        vi.StringStruct("FileDescription", "stemma"),
+        vi.StringStruct("FileVersion", version),
+        vi.StringStruct("InternalName", "stemma"),
+        vi.StringStruct("LegalCopyright", "Copyright (c) 2026 Santtu Nykänen. MIT License."),
+        vi.StringStruct("OriginalFilename", "stemma.exe"),
+        vi.StringStruct("ProductName", "stemma"),
+        vi.StringStruct("ProductVersion", version),
+    ]
+    return vi.VSVersionInfo(
+        ffi=vi.FixedFileInfo(filevers=numbers, prodvers=numbers),
+        kids=[
+            vi.StringFileInfo([vi.StringTable("040904B0", strings)]),
+            vi.VarFileInfo([vi.VarStruct("Translation", [0x0409, 1200])]),
+        ],
+    )
+
 
 # -- Analysis -----------------------------------------------------------------
 
@@ -139,6 +177,7 @@ exe = EXE(
     upx=False,
     console=False,
     icon="assets/icons/stemma.ico" if sys.platform == "win32" else "assets/icons/icon_256.png",
+    version=_windows_version_info(),
 )
 
 coll = COLLECT(

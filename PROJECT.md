@@ -26,7 +26,7 @@ future scope lives in `docs/ROADMAP.md`.
 | **Platform** | Windows and Linux desktop | Windows GUI; Linux AppImage (GUI + `--tui` terminal UI) |
 | **Acceleration** | DirectML when supported | Every model selects DirectML on Windows (HTDemucs and SCNet via a cached `.dml.onnx` sidecar) or reports CPU fallback |
 | **Stems** | 2-stem, 4-stem, and 6-stem models | Selected per import: standard and fast 4-stem, 6-stem, fast and high-quality 2-stem |
-| **Distribution** | Microsoft Store (primary); portable `stemma.zip`, `stemma.msix`, and Linux `stemma-x86_64.AppImage` on GitHub Releases and itch.io | Models download on first run |
+| **Distribution** | Microsoft Store (primary); portable `stemma.zip` and Linux `stemma-x86_64.AppImage` on GitHub Releases and itch.io | Models download on first run |
 | **Python** | 3.14 local, 3.12 CI/release | See `docs/DEVELOPMENT.md` |
 
 ---
@@ -43,7 +43,7 @@ future scope lives in `docs/ROADMAP.md`.
 | **Audio Processing** | `numpy` | Efficient buffer manipulation |
 | **Export** | `soundfile` (WAV), `lameenc` (MP3) | Individual stems or custom mix |
 | **YouTube Import** | `yt-dlp` + `ffmpeg` | Download audio from YouTube URLs |
-| **Packaging** | PyInstaller | One-folder (COLLECT) build shipped as `stemma.zip` + `stemma.msix` |
+| **Packaging** | PyInstaller | One-folder (COLLECT) build shipped as `stemma.zip`; `stemma.msix` is the Store upload, kept as a Release workflow artifact |
 | **Time/pitch processing** | `src/stretch.py` (numpy phase vocoder + `soxr`) | Real-time on the mix, like DAWs and practice apps: changes apply within a frame, nothing is pre-rendered; librosa's vocoder plus identity phase locking, so the mix keeps its level (#227); speed and pitch in one pass |
 
 ### Why HTDemucs v4?
