@@ -66,6 +66,32 @@ python -m pip install --require-hashes -r requirements-release.txt
 Review dependency and hash changes before committing the regenerated lock.
 Do not hand-edit transitive pins.
 
+The Linux AppImage has its own lock, `requirements-release-linux.txt`,
+compiled from `requirements-release-linux.in` (the Windows inputs plus
+`requirements-tui.txt`). pip-compile resolves `onnxruntime` and the
+Windows-only packages where it runs, so compile it on Linux with Python
+3.12, after the Windows lock. Seeding it with the Windows lock keeps every
+package the two share on the same version, which
+`tests/test_dependency_locks.py` checks:
+
+```bash
+python3.12 -m venv .venv-release-linux
+. .venv-release-linux/bin/activate
+python -m pip install --upgrade pip
+python -m pip install "pip-tools>=7.6.0"
+cp requirements-release.txt requirements-release-linux.txt
+python -m piptools compile --allow-unsafe --generate-hashes --index-url=https://pypi.org/simple --output-file=requirements-release-linux.txt --strip-extras requirements-release-linux.in
+python -m pip install --require-hashes -r requirements-release-linux.txt
+```
+
+The Linux release job builds on `ubuntu-22.04` so the AppImage runs on
+glibc 2.35 and newer (Ubuntu 22.04, Debian 12), and
+`scripts/check_glibc_floor.py` fails the build if any bundled file needs a
+newer glibc. `scripts/build_appimage.sh` pins `appimagetool` and the type2
+runtime to tagged releases with their SHA-256, and the release workflow
+pins `butler` the same way. To move one, take the new release's asset, run
+`sha256sum` on it, and update the version and checksum together.
+
 ## Keeping YouTube import working
 
 YouTube changes how it serves video every few weeks, and `yt-dlp` follows
@@ -113,9 +139,12 @@ eventually stops importing from YouTube. The lock was created on
    - Run the "Refresh yt-dlp lock (manual)" workflow from `main` (see
      "Automated checks"). It opens its own pull request, to merge before
      the release prep PR.
+     A second job compiles the Linux lock on Linux, on the same branch.
    - Or run `python scripts/refresh_ytdlp_lock.py` on Windows with Python
-     3.12 and pip-tools, inside the release prep PR. It refuses an older
-     yt-dlp than the locked one unless given `--allow-downgrade`.
+     3.12 and pip-tools, inside the release prep PR, then
+     `python scripts/refresh_ytdlp_lock.py --lock linux --yt-dlp YYYY.M.D`
+     on Linux. It refuses an older yt-dlp than the locked one unless given
+     `--allow-downgrade`.
 
    By hand:
    1. Find the newest `yt-dlp` on PyPI. Its `default` extra names the
@@ -129,6 +158,10 @@ eventually stops importing from YouTube. The lock was created on
       ```powershell
       python -m piptools compile --allow-unsafe --generate-hashes --index-url=https://pypi.org/simple --output-file=requirements-release.txt --strip-extras --upgrade-package "yt-dlp==YYYY.M.D" --upgrade-package "yt-dlp-ejs==X.Y.Z" requirements-release.in
       ```
+
+      Then compile `requirements-release-linux.txt` from
+      `requirements-release-linux.in` on Linux with the same two
+      `--upgrade-package` flags.
 
    4. If the `yt-dlp-ejs` release notes ask for a newer QuickJS-ng, or
       `yt-dlp` drops support for the current one, update
@@ -203,9 +236,11 @@ warn. They never fail the job (#260).
     versions pinned.
   - The workflow checks that the new lock installs and that
     `tests/test_dependency_locks.py` passes. It then pushes
-    `chore/refresh-yt-dlp-<version>`, opens a pull request, and starts CI
-    on the branch with `workflow_dispatch`, since a push made with
-    `GITHUB_TOKEN` starts no workflow itself.
+    `chore/refresh-yt-dlp-<version>` and opens a pull request.
+  - A second job, on `ubuntu-22.04`, compiles the Linux lock with the
+    same two versions, checks it the same way, and pushes it to that
+    branch. It then starts CI on the branch with `workflow_dispatch`,
+    since a push made with `GITHUB_TOKEN` starts no workflow itself.
   - If the repository does not allow Actions to open pull requests, the
     run summary links to the compare page instead.
   - QuickJS-ng is not touched. The pull request lists what is left to

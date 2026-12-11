@@ -402,10 +402,16 @@ stemma/
 
 - Source and manifest versions describe the current branch build. Tag builds
   still run `scripts/sync_release_version.ps1` before packaging.
-- Runtime/build dependencies are locked with hashes for Windows/Python 3.12.
-- Model downloads are pinned and checksum-verified.
-- Release builds run Ruff, fast tests, PyInstaller, frozen diagnostics, MSIX
-  packaging, and checksum generation.
+- Runtime/build dependencies are locked with hashes for Python 3.12, in
+  `requirements-release.txt` (Windows) and `requirements-release-linux.txt`
+  (Linux AppImage). Packages the two share are on the same version.
+- Model downloads are pinned and checksum-verified, and so are the release
+  tools fetched at build time (QuickJS-ng, `appimagetool` and its runtime,
+  `butler`). Every GitHub Action is pinned to a commit SHA.
+- Both release builds run Ruff, fast tests, PyInstaller, and frozen
+  diagnostics before packaging (MSIX and ZIP; AppImage), then generate
+  checksums. The AppImage is built on `ubuntu-22.04` and checked to need no
+  glibc newer than 2.35.
 - A GitHub Release is the authority for what shipped; code present on `main`
   is not by itself a release claim.
 
