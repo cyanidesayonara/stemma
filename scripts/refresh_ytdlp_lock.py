@@ -1,16 +1,18 @@
 """Refresh the release lock's yt-dlp and the yt-dlp-ejs it expects.
 
 Step 1 of "Keeping YouTube import working" in docs/DEVELOPMENT.md, run by
-the "Refresh yt-dlp lock" workflow (#260) and usable by hand on Windows
-with Python 3.12 and pip-tools:
+the "Refresh yt-dlp lock" workflow (#260) and usable by hand with Python
+3.12 and pip-tools, on Windows for requirements-release.txt and on Linux
+for requirements-release-linux.txt (``--lock linux``):
 
     python scripts/refresh_ytdlp_lock.py [--yt-dlp 2026.11.20] [--dry-run]
+        [--lock {windows,linux}]
 
 It takes the newest yt-dlp from PyPI (or the given version) and reads the
 exact yt-dlp-ejs version from that release's ``default`` extra, which
 pip-compile cannot see. If that yt-dlp-ejs is outside the requirements.txt
-range, the range moves to its minor version. Then it recompiles
-requirements-release.txt with both pinned. QuickJS-ng is not touched:
+range, the range moves to its minor version. Then it recompiles the
+lock with both pinned. QuickJS-ng is not touched:
 check the yt-dlp-ejs release notes for that.
 """
 
@@ -41,6 +43,8 @@ from scripts.check_ytdlp_lock_age import ejs_pin, locked_version  # noqa: E402
 REQUIREMENTS = ROOT / "requirements.txt"
 LOCK = ROOT / "requirements-release.txt"
 LOCK_INPUT = "requirements-release.in"
+LINUX_LOCK = ROOT / "requirements-release-linux.txt"
+LINUX_LOCK_INPUT = "requirements-release-linux.in"
 PYPI_URL = "https://pypi.org/pypi/yt-dlp/{path}json"
 
 
@@ -125,25 +129,39 @@ def move_ejs_range(requirements_text: str, ejs: str) -> tuple[str, bool]:
     return pattern.sub(line, requirements_text, count=1), True
 
 
-def compile_command(yt_dlp: str, ejs: str) -> list[str]:
+def lock_files(platform: str) -> tuple[Path, str]:
+    """The lock and its pip-compile input for *platform*.
+
+    Each lock is compiled on its own platform: pip-compile resolves the
+    environment markers (onnxruntime-directml or onnxruntime) where it runs.
+    """
+    if platform == "linux":
+        return LINUX_LOCK, LINUX_LOCK_INPUT
+    return LOCK, LOCK_INPUT
+
+
+def compile_command(yt_dlp: str, ejs: str,
+                    platform: str = "windows") -> list[str]:
     """The pip-compile command of docs/DEVELOPMENT.md, both pins given."""
+    lock, lock_input = lock_files(platform)
     return [
         sys.executable, "-m", "piptools", "compile", "--allow-unsafe",
         "--generate-hashes", "--index-url=https://pypi.org/simple",
-        "--output-file=requirements-release.txt", "--strip-extras",
+        f"--output-file={lock.name}", "--strip-extras",
         "--upgrade-package", f"yt-dlp=={yt_dlp}",
         "--upgrade-package", f"yt-dlp-ejs=={ejs}",
-        LOCK_INPUT,
+        lock_input,
     ]
 
 
-def plan(version: str | None, fetch=None) -> Refresh:
+def plan(version: str | None, fetch=None,
+         platform: str = "windows") -> Refresh:
     """Work out the target versions without changing any file.
 
     *fetch* defaults to fetch_release, looked up at call time.
     """
     release = (fetch or fetch_release)(version)
-    lock_text = LOCK.read_text(encoding="utf-8")
+    lock_text = lock_files(platform)[0].read_text(encoding="utf-8")
     requirements_text = REQUIREMENTS.read_text(encoding="utf-8")
     ejs = expected_ejs(release)
     _, range_moved = move_ejs_range(requirements_text, ejs)
@@ -178,10 +196,14 @@ def main(argv: list[str] | None = None) -> int:
                         help="print the plan without changing files")
     parser.add_argument("--allow-downgrade", action="store_true",
                         help="allow a yt-dlp older than the locked one")
+    parser.add_argument("--lock", choices=("windows", "linux"),
+                        default="windows",
+                        help="which release lock to refresh, compiled on "
+                             "that platform (default: windows)")
     args = parser.parse_args(argv)
 
     try:
-        refresh = plan(parse_version(args.version))
+        refresh = plan(parse_version(args.version), platform=args.lock)
     except (OSError, ValueError, KeyError) as exc:
         print(f"::error title=yt-dlp lock refresh::{exc}")
         return 1
@@ -208,7 +230,8 @@ def main(argv: list[str] | None = None) -> int:
         # LF, as the repository stores it, also on a Windows runner.
         REQUIREMENTS.write_text(text, encoding="utf-8", newline="\n")
     result = subprocess.run(
-        compile_command(refresh.yt_dlp, refresh.ejs), cwd=ROOT, check=False,
+        compile_command(refresh.yt_dlp, refresh.ejs, args.lock),
+        cwd=ROOT, check=False,
     )
     if result.returncode != 0:
         print("::error title=yt-dlp lock refresh::pip-compile failed")

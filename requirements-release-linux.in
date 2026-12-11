@@ -1,0 +1,6 @@
+# Regenerate on Linux with Python 3.12:
+# See docs/DEVELOPMENT.md for the canonical pip-compile command.
+# The Windows lock's inputs, plus the terminal UI that only the AppImage
+# bundles.
+-r requirements-release.in
+-r requirements-tui.txt

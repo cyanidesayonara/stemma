@@ -9,8 +9,9 @@ PySide6 6.12 narrowed ``QStyle.sizeFromContents(CT_SpinBox)`` by 16 px, which
 broke widget snapshots while the shipped build was unchanged, and a
 minor-version cap still let installs float to 6.11.3. So PySide6 is pinned
 exactly and librosa is capped at the locked minor version (issue #154). The
-workflow tests also verify the CI lock install order and Partner Center
-workflow environment/input-handling guards.
+workflow tests also verify the CI lock install order, that the Windows and
+Linux locks agree, that actions and downloaded tools are pinned, and the
+Partner Center workflow environment/input-handling guards.
 """
 
 from __future__ import annotations
@@ -60,6 +61,18 @@ def _locked_version(name: str) -> Version:
     )
     assert match, f"{name} is not pinned in requirements-release.txt"
     return Version(match.group(1))
+
+
+def _lock_pins(filename: str) -> dict[str, str]:
+    """Every ``name==version`` pin in a pip-compile lock."""
+    text = (_ROOT / filename).read_text(encoding="utf-8")
+    return dict(re.findall(r"^([a-z0-9._-]+)==(\S+)", text, re.MULTILINE))
+
+
+def _workflow(name: str) -> dict:
+    return yaml.safe_load(
+        (_ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+    )
 
 
 @pytest.mark.parametrize("name", _LOCKED_EXACT)
@@ -134,6 +147,120 @@ def test_ci_workflow_installs_release_lock_then_dev_extras():
         assert "-r requirements.txt" not in run_script, (
             f"{job_name} must not install unlocked requirements.txt"
         )
+
+
+def test_release_locks_pin_the_same_versions():
+    """The AppImage ships what the Windows build ships, platform aside.
+
+    The Linux lock is compiled on Linux, seeded from the Windows lock
+    (docs/DEVELOPMENT.md), so every package both locks share has one
+    version, and onnxruntime matches onnxruntime-directml.
+    """
+    windows = _lock_pins("requirements-release.txt")
+    linux = _lock_pins("requirements-release-linux.txt")
+    assert "onnxruntime-directml" not in linux
+    assert "onnxruntime" not in windows
+    assert linux["onnxruntime"] == windows["onnxruntime-directml"]
+    windows_only = windows.keys() - linux.keys()
+    assert windows_only <= {
+        "colorama", "onnxruntime-directml", "pefile", "pywin32-ctypes",
+    }, f"Missing from the Linux lock: {sorted(windows_only)}"
+    for name in ("pyinstaller", "pyside6", "yt-dlp", "yt-dlp-ejs"):
+        assert name in linux, f"{name} is not pinned in the Linux lock"
+    drift = {
+        name: (windows[name], linux[name])
+        for name in windows.keys() & linux.keys()
+        if windows[name] != linux[name]
+    }
+    assert not drift, (
+        f"The release locks disagree (Windows, Linux): {drift}. Recompile "
+        "requirements-release-linux.txt from the Windows lock."
+    )
+
+
+def test_ci_linux_job_installs_linux_lock_then_dev_extras():
+    job = _workflow("ci.yml")["jobs"]["test-linux"]
+    assert job["runs-on"] == _workflow("release.yml")["jobs"]["build-linux"][
+        "runs-on"
+    ]
+    install = next(
+        step for step in job["steps"]
+        if step.get("name") == "Install dependencies"
+    )["run"]
+    release_cmd = (
+        "pip install --require-hashes -r requirements-release-linux.txt"
+    )
+    dev_cmd = "pip install -r requirements-dev.txt"
+    assert release_cmd in install
+    assert install.index(release_cmd) < install.index(dev_cmd)
+    assert "-r requirements.txt" not in install
+
+
+def test_linux_release_job_installs_the_lock_and_tests_before_packaging():
+    job = _workflow("release.yml")["jobs"]["build-linux"]
+    assert job["runs-on"] == "ubuntu-22.04"
+    steps = job["steps"]
+    names = [step.get("name", "") for step in steps]
+    install = steps[names.index("Install dependencies")]["run"]
+    assert install.strip() == (
+        "python -m pip install --require-hashes -r "
+        "requirements-release-linux.txt"
+    )
+    tests = steps[names.index("Run fast tests")]
+    assert 'pytest -m "not slow and not hardware"' in tests["run"]
+    assert names.index("Run Ruff") < names.index("Build executable")
+    assert names.index("Start headless PulseAudio") < names.index(
+        "Run fast tests"
+    )
+    assert names.index("Run fast tests") < names.index("Build executable")
+    glibc = steps[names.index("Check the glibc floor")]["run"]
+    assert "scripts/check_glibc_floor.py build/AppDir --max 2.35" in glibc
+    assert names.index("Build AppImage") < names.index("Check the glibc floor")
+    assert names.index("Check the glibc floor") < names.index(
+        "Attach Linux assets to GitHub Release"
+    )
+
+
+def test_workflows_pin_every_action_to_a_commit():
+    """A tag can be moved; a commit cannot. Release jobs hold secrets."""
+    for path in sorted((_ROOT / ".github" / "workflows").glob("*.yml")):
+        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+        for job_name, job in workflow["jobs"].items():
+            for step in job.get("steps", []):
+                uses = step.get("uses")
+                if uses is None or uses.startswith("./"):
+                    continue
+                assert re.fullmatch(r"[\w.-]+/[\w./-]+@[0-9a-f]{40}", uses), (
+                    f"{path.name} {job_name}: {uses} is not pinned to a "
+                    "commit SHA"
+                )
+
+
+def test_release_downloads_are_pinned_and_checksummed():
+    release = (_ROOT / ".github" / "workflows" / "release.yml").read_text(
+        encoding="utf-8",
+    )
+    appimage = (_ROOT / "scripts" / "build_appimage.sh").read_text(
+        encoding="utf-8",
+    )
+    for text in (release, appimage):
+        assert "/LATEST/" not in text
+        assert "/continuous/" not in text
+    jobs = _workflow("release.yml")["jobs"]
+    for job_name, step_name in (
+        ("build", "Publish to itch.io"),
+        ("build-linux", "Publish Linux to itch.io"),
+    ):
+        step = next(
+            s for s in jobs[job_name]["steps"] if s.get("name") == step_name
+        )
+        assert re.fullmatch(r"\d+\.\d+\.\d+", step["env"]["BUTLER_VERSION"])
+        assert re.fullmatch(r"[0-9a-f]{64}", step["env"]["BUTLER_SHA256"])
+        assert "BUTLER_SHA256" in step["run"]
+    for name in ("APPIMAGETOOL", "RUNTIME"):
+        assert re.search(rf'^{name}_SHA256="[0-9a-f]{{64}}"$', appimage,
+                         re.MULTILINE)
+    assert '--runtime-file "${RUNTIME_FILE}"' in appimage
 
 
 def test_partner_center_workflow_uses_store_environment_and_env_tag():
@@ -224,7 +351,12 @@ def test_linux_build_bundles_and_checks_the_terminal_ui():
     )
     steps = workflow["jobs"]["build-linux"]["steps"]
     install = next(s for s in steps if s.get("name") == "Install dependencies")
-    assert "-r requirements-tui.txt" in install["run"]
+    assert "-r requirements-release-linux.txt" in install["run"]
+    assert "-r requirements-tui.txt" in (
+        _ROOT / "requirements-release-linux.in"
+    ).read_text(encoding="utf-8")
+    assert "textual" in _lock_pins("requirements-release-linux.txt")
+    assert "textual" not in _lock_pins("requirements-release.txt")
     diag = next(
         s for s in steps if s.get("name") == "Validate frozen diagnostics"
     )
@@ -282,6 +414,23 @@ def test_ytdlp_lock_refresh_workflow_is_wired():
     runs = "\n".join(str(step.get("run", "")) for step in job["steps"])
     assert "scripts/refresh_ytdlp_lock.py" in runs
     assert "pip install --require-hashes -r requirements-release.txt" in runs
-    assert "gh workflow run ci.yml" in runs
+    assert "gh workflow run ci.yml" not in runs
+    # pwsh steps exit with $LASTEXITCODE, so a refused gh pr create would
+    # fail the job and skip refresh-linux unless the step exits 0 itself.
+    push = next(step for step in job["steps"] if step.get("id") == "push")
+    assert push["run"].rstrip().endswith("exit 0")
+    assert job["outputs"]["branch"] == "${{ steps.push.outputs.branch }}"
+
+    # The Linux lock is compiled on Linux, on the same branch, before CI.
+    linux = workflow["jobs"]["refresh-linux"]
+    assert linux["needs"] == "refresh"
+    assert linux["runs-on"].startswith("ubuntu-")
+    linux_runs = "\n".join(str(step.get("run", "")) for step in linux["steps"])
+    assert "scripts/refresh_ytdlp_lock.py --lock linux" in linux_runs
+    assert ("pip install --require-hashes -r requirements-release-linux.txt"
+            in linux_runs)
+    assert "pytest tests/test_dependency_locks.py" in linux_runs
+    assert "--deselect" not in linux_runs
+    assert "gh workflow run ci.yml" in linux_runs
     # Inputs reach the scripts through env:, never interpolated into them.
     assert not re.search(r"\$\{\{\s*(?:github\.event\.)?inputs\.", runs)

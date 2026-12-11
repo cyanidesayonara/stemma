@@ -74,6 +74,41 @@ def test_compile_command_pins_both_versions():
     assert "yt-dlp==2026.11.20" in command
     assert "yt-dlp-ejs==0.8.1" in command
     assert command[-1] == "requirements-release.in"
+    assert "--output-file=requirements-release.txt" in command
+
+
+def test_linux_compile_command_writes_the_linux_lock():
+    command = refresh_script.compile_command("2026.11.20", "0.8.1", "linux")
+    assert "--output-file=requirements-release-linux.txt" in command
+    assert "yt-dlp==2026.11.20" in command
+    assert "yt-dlp-ejs==0.8.1" in command
+    assert command[-1] == "requirements-release-linux.in"
+
+
+def test_linux_refresh_reads_and_compiles_the_linux_lock(repo, monkeypatch,
+                                                         tmp_path):
+    linux_lock = tmp_path / "requirements-release-linux.txt"
+    linux_lock.write_text(_LOCK.replace("2026.10.26", "2026.9.1"),
+                          encoding="utf-8")
+    monkeypatch.setattr(refresh_script, "LINUX_LOCK", linux_lock)
+    refresh = refresh_script.plan(
+        None, fetch=lambda _v: _release("2026.11.20", "0.8.1"),
+        platform="linux",
+    )
+    assert refresh.old_yt_dlp == "2026.9.1"
+
+    monkeypatch.setattr(
+        refresh_script, "fetch_release",
+        lambda _v: _release("2026.11.20", "0.8.1"),
+    )
+    ran = []
+    monkeypatch.setattr(
+        refresh_script.subprocess, "run",
+        lambda command, **_k: ran.append(command)
+        or SimpleNamespace(returncode=0),
+    )
+    assert refresh_script.main(["--lock", "linux"]) == 0
+    assert ran[0][-1] == "requirements-release-linux.in"
 
 
 def test_plan_reports_the_change(repo):

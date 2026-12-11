@@ -132,7 +132,7 @@ jobs:
       - name: Notify portfolio-site
         if: success()
         continue-on-error: true
-        uses: peter-evans/repository-dispatch@v3
+        uses: peter-evans/repository-dispatch@ff45666b9427631e3450c54a1bcbee4d9ff4d7c0 # v3.0.0
         with:
           token: ${{ secrets.PORTFOLIO_SYNC_TOKEN }}
           repository: cyanidesayonara/portfolio-site
@@ -146,6 +146,9 @@ jobs:
         env:
           BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
           ITCH_TARGET: ${{ vars.ITCH_TARGET }}
+          # butler gets the API key, so it is pinned to a version and checksum.
+          BUTLER_VERSION: "15.32.0"
+          BUTLER_SHA256: "5902c488b86bb3518ca00bf4e706d7687f229e3f0f28653cd943348ea9ec8878"
         run: |
           if ([string]::IsNullOrWhiteSpace($env:BUTLER_API_KEY) -or [string]::IsNullOrWhiteSpace($env:ITCH_TARGET)) {
             Write-Output "Skipping itch.io publish: BUTLER_API_KEY or ITCH_TARGET is not configured."
@@ -156,13 +159,20 @@ jobs:
           $target = ($env:ITCH_TARGET.Trim() -creplace '^(https?://)?([^./]+)\.itch\.io/', '$2/').TrimEnd('/')
           $butlerZip = Join-Path $env:RUNNER_TEMP "butler.zip"
           $butlerDir = Join-Path $env:RUNNER_TEMP "butler"
-          Invoke-WebRequest -Uri "https://broth.itch.zone/butler/windows-amd64/LATEST/archive/default" -OutFile $butlerZip
+          Invoke-WebRequest -Uri "https://broth.itch.zone/butler/windows-amd64/$($env:BUTLER_VERSION)/archive/default" -OutFile $butlerZip
+          $actual = (Get-FileHash -Algorithm SHA256 $butlerZip).Hash.ToLowerInvariant()
+          if ($actual -ne $env:BUTLER_SHA256) {
+            throw "butler $($env:BUTLER_VERSION) checksum mismatch: $actual"
+          }
           Expand-Archive -Path $butlerZip -DestinationPath $butlerDir -Force
           & (Join-Path $butlerDir "butler.exe") push "dist/stemma.zip" "$($target):windows" --userversion $version
 
   build-linux:
     needs: build
-    runs-on: ubuntu-latest
+    # The oldest hosted runner: the AppImage needs at least the glibc it was
+    # built against. 22.04's 2.35 covers Ubuntu 22.04 and Debian 12, and
+    # "Check the glibc floor" holds it there.
+    runs-on: ubuntu-22.04
     timeout-minutes: 30
 
     steps:
@@ -179,18 +189,27 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: |
-            requirements.txt
-            requirements-tui.txt
+          cache-dependency-path: requirements-release-linux.txt
 
       - name: Sync version from tag
         shell: pwsh
         run: ./scripts/sync_release_version.ps1 -Tag "${{ github.ref_name }}"
 
       - name: Install dependencies
+        run: python -m pip install --require-hashes -r requirements-release-linux.txt
+
+      - name: Run Ruff
+        run: python -m ruff check .
+
+      - name: Start headless PulseAudio
         run: |
-          python -m pip install -r requirements.txt -r requirements-tui.txt
-          python -m pip install pyinstaller
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=dummy || true
+
+      - name: Run fast tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: pytest -m "not slow and not hardware" -v --tb=short --timeout=120
 
       - name: Fetch bundled JS runtime (QuickJS-ng)
         run: python scripts/fetch_js_runtime.py --platform linux
@@ -202,8 +221,6 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
-          pulseaudio --start --exit-idle-time=-1
-          pactl load-module module-null-sink sink_name=dummy || true
           ./dist/stemma/stemma --diagnostics-file dist/frozen-diagnostics-linux.txt
           cat dist/frozen-diagnostics-linux.txt
           grep -qE 'stemma version: [0-9]+\.[0-9]+\.[0-9]+' dist/frozen-diagnostics-linux.txt
@@ -216,6 +233,10 @@ jobs:
 
       - name: Build AppImage
         run: bash scripts/build_appimage.sh
+
+      - name: Check the glibc floor
+        # The AppDir, so the libportaudio copied from the runner counts too.
+        run: python scripts/check_glibc_floor.py build/AppDir --max 2.35
 
       - name: Create Linux release checksum
         run: |
@@ -236,6 +257,8 @@ jobs:
         env:
           BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
           ITCH_TARGET: ${{ vars.ITCH_TARGET }}
+          BUTLER_VERSION: "15.32.0"
+          BUTLER_SHA256: "2335971394ef6596f95ded0833e85ee28755e13761716ef4c91d6b11f69162f5"
         run: |
           if [ -z "${BUTLER_API_KEY:-}" ] || [ -z "${ITCH_TARGET:-}" ]; then
             echo "Skipping Linux itch.io publish: BUTLER_API_KEY or ITCH_TARGET is not configured."
@@ -243,7 +266,8 @@ jobs:
           fi
           version="${GITHUB_REF_NAME#v}"
           curl -fsSL -o "${RUNNER_TEMP}/butler.zip" \
-            "https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default"
+            "https://broth.itch.zone/butler/linux-amd64/${BUTLER_VERSION}/archive/default"
+          echo "${BUTLER_SHA256}  ${RUNNER_TEMP}/butler.zip" | sha256sum --check
           unzip -o "${RUNNER_TEMP}/butler.zip" -d "${RUNNER_TEMP}/butler"
           chmod +x "${RUNNER_TEMP}/butler/butler"
           # butler wants user/game; accept the page form user.itch.io/game too.

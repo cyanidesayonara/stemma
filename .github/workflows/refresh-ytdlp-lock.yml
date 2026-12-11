@@ -2,6 +2,8 @@
 # branch, then open a pull request and run CI on it (#260). This is step 1
 # of "Keeping YouTube import working" in docs/DEVELOPMENT.md. The lock is
 # Windows/Python 3.12 specific, so it is compiled here, not by Dependabot.
+# The Linux lock (requirements-release-linux.txt) is compiled on Linux by
+# the second job, on the same branch, with the same two versions.
 #
 # Actions may not be allowed to open pull requests in this repository
 # ("Allow GitHub Actions to create and approve pull requests"). If not, the
@@ -29,6 +31,10 @@ jobs:
       contents: write
       pull-requests: write
       actions: write
+    outputs:
+      changed: ${{ steps.refresh.outputs.changed }}
+      yt_dlp: ${{ steps.refresh.outputs.yt_dlp }}
+      branch: ${{ steps.push.outputs.branch }}
     env:
       YT_DLP_VERSION: ${{ inputs.yt_dlp_version }}
       GH_TOKEN: ${{ github.token }}
@@ -66,10 +72,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m pip install -r requirements-dev.txt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python -m pytest tests/test_dependency_locks.py -q
+          # The Linux lock catches up in refresh-linux, which runs this test.
+          python -m pytest tests/test_dependency_locks.py -q --deselect tests/test_dependency_locks.py::test_release_locks_pin_the_same_versions
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Push a branch, open a pull request, and run CI
+      - name: Push a branch and open a pull request
+        id: push
         if: steps.refresh.outputs.changed == 'true'
         env:
           OLD_YT_DLP: ${{ steps.refresh.outputs.old_yt_dlp }}
@@ -93,6 +101,7 @@ jobs:
             echo "::error title=yt-dlp lock refresh::Could not push $branch. Does it already exist?"
             exit 1
           }
+          "branch=$branch" >> $env:GITHUB_OUTPUT
 
           $range = if ($env:RANGE_MOVED -eq "true") { "The yt-dlp-ejs range in requirements.txt moves to the new minor version." } else { "requirements.txt is unchanged." }
           $body = @"
@@ -115,7 +124,53 @@ jobs:
             echo "::warning title=yt-dlp lock refresh::Actions may not open pull requests here. Open it from $compare"
             "Open the pull request: $compare" >> $env:GITHUB_STEP_SUMMARY
           }
+          # The runner exits with the last native exit code, and a refused
+          # gh pr create is handled above, not a failure.
+          exit 0
 
-          gh workflow run ci.yml --ref $branch
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          "CI started on $branch." >> $env:GITHUB_STEP_SUMMARY
+  refresh-linux:
+    needs: refresh
+    if: needs.refresh.outputs.changed == 'true'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: write
+    env:
+      YT_DLP_VERSION: ${{ needs.refresh.outputs.yt_dlp }}
+      BRANCH: ${{ needs.refresh.outputs.branch }}
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ needs.refresh.outputs.branch }}
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+
+      - name: Install pip-tools
+        run: python -m pip install "pip-tools>=7.6.0,<8" packaging
+
+      - name: Refresh the Linux lock
+        # The refresh job already refused an unrequested downgrade.
+        run: python scripts/refresh_ytdlp_lock.py --lock linux --allow-downgrade --yt-dlp "$YT_DLP_VERSION"
+
+      - name: Check the new lock installs
+        run: |
+          python -m pip install --require-hashes -r requirements-release-linux.txt
+          python -m pip install -r requirements-dev.txt
+          python -m pytest tests/test_dependency_locks.py -q
+
+      - name: Push to the branch and run CI
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add requirements-release-linux.txt
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: refresh the Linux yt-dlp lock to $YT_DLP_VERSION" -m "Part of #260."
+            git push origin "HEAD:$BRANCH"
+          fi
+          gh workflow run ci.yml --ref "$BRANCH"
+          echo "CI started on $BRANCH." >> "$GITHUB_STEP_SUMMARY"

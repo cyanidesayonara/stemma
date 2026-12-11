@@ -60,7 +60,8 @@ jobs:
 
   test-linux:
     if: ${{ !github.event.pull_request.draft }}
-    runs-on: ubuntu-latest
+    # The runner the AppImage is built on (release.yml).
+    runs-on: ubuntu-22.04
     timeout-minutes: 15
 
     steps:
@@ -78,13 +79,14 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: |
-            requirements.txt
+            requirements-release-linux.txt
             requirements-dev.txt
             requirements-tui.txt
 
       - name: Install dependencies
+        # The AppImage's hash-pinned lock, as on Windows, then dev tools.
         run: |
-          python -m pip install -r requirements.txt
+          python -m pip install --require-hashes -r requirements-release-linux.txt
           python -m pip install -r requirements-dev.txt
 
       - name: Run Ruff
