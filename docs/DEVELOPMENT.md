@@ -70,19 +70,24 @@ The Linux AppImage has its own lock, `requirements-release-linux.txt`,
 compiled from `requirements-release-linux.in` (the Windows inputs plus
 `requirements-tui.txt`). pip-compile resolves `onnxruntime` and the
 Windows-only packages where it runs, so compile it on Linux with Python
-3.12, after the Windows lock. Seeding it with the Windows lock keeps every
-package the two share on the same version, which
-`tests/test_dependency_locks.py` checks:
+3.12, after the Windows lock. Every package the two share must have the
+same version, which `tests/test_dependency_locks.py` checks:
 
 ```bash
 python3.12 -m venv .venv-release-linux
 . .venv-release-linux/bin/activate
 python -m pip install --upgrade pip
-python -m pip install "pip-tools>=7.6.0"
-cp requirements-release.txt requirements-release-linux.txt
-python -m piptools compile --allow-unsafe --generate-hashes --index-url=https://pypi.org/simple --output-file=requirements-release-linux.txt --strip-extras requirements-release-linux.in
+python -m pip install "pip-tools>=7.6.0,<8"
+python -m piptools compile --allow-unsafe --generate-hashes --index-url=https://pypi.org/simple --output-file=requirements-release-linux.txt --strip-extras --upgrade-package "NAME==X.Y.Z" requirements-release-linux.in
 python -m pip install --require-hashes -r requirements-release-linux.txt
 ```
+
+pip-compile keeps the pins already in the output file, so pass one
+`--upgrade-package` for each shared package whose version moved in the
+Windows lock (the test names them). To build the Linux lock from scratch,
+copy `requirements-release.txt` over it first and compile without
+`--upgrade-package`; the Linux-only packages then resolve to their newest
+allowed versions.
 
 The Linux release job builds on `ubuntu-22.04` so the AppImage runs on
 glibc 2.35 and newer (Ubuntu 22.04, Debian 12), and

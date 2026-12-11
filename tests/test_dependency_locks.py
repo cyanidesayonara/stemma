@@ -161,6 +161,10 @@ def test_release_locks_pin_the_same_versions():
     assert "onnxruntime-directml" not in linux
     assert "onnxruntime" not in windows
     assert linux["onnxruntime"] == windows["onnxruntime-directml"]
+    windows_only = windows.keys() - linux.keys()
+    assert windows_only <= {
+        "colorama", "onnxruntime-directml", "pefile", "pywin32-ctypes",
+    }, f"Missing from the Linux lock: {sorted(windows_only)}"
     for name in ("pyinstaller", "pyside6", "yt-dlp", "yt-dlp-ejs"):
         assert name in linux, f"{name} is not pinned in the Linux lock"
     drift = {
@@ -411,6 +415,11 @@ def test_ytdlp_lock_refresh_workflow_is_wired():
     assert "scripts/refresh_ytdlp_lock.py" in runs
     assert "pip install --require-hashes -r requirements-release.txt" in runs
     assert "gh workflow run ci.yml" not in runs
+    # pwsh steps exit with $LASTEXITCODE, so a refused gh pr create would
+    # fail the job and skip refresh-linux unless the step exits 0 itself.
+    push = next(step for step in job["steps"] if step.get("id") == "push")
+    assert push["run"].rstrip().endswith("exit 0")
+    assert job["outputs"]["branch"] == "${{ steps.push.outputs.branch }}"
 
     # The Linux lock is compiled on Linux, on the same branch, before CI.
     linux = workflow["jobs"]["refresh-linux"]

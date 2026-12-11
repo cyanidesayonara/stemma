@@ -124,6 +124,9 @@ jobs:
             echo "::warning title=yt-dlp lock refresh::Actions may not open pull requests here. Open it from $compare"
             "Open the pull request: $compare" >> $env:GITHUB_STEP_SUMMARY
           }
+          # The runner exits with the last native exit code, and a refused
+          # gh pr create is handled above, not a failure.
+          exit 0
 
   refresh-linux:
     needs: refresh

@@ -1,4 +1,4 @@
-# Regenerate on Linux (ubuntu-latest) with Python 3.12:
+# Regenerate on Linux with Python 3.12:
 # See docs/DEVELOPMENT.md for the canonical pip-compile command.
 # The Windows lock's inputs, plus the terminal UI that only the AppImage
 # bundles.
