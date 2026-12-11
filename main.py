@@ -118,6 +118,8 @@ def main() -> int:
     qapp = QApplication(sys.argv)
     qapp.setApplicationName("stemma")
     qapp.setApplicationVersion(__version__)
+    # Wayland matches the window to packaging/linux/<id>.desktop by this name.
+    qapp.setDesktopFileName("io.github.cyanidesayonara.stemma")
 
     single_lock = QSharedMemory(SINGLE_INSTANCE_KEY)
     if not single_lock.create(1):
