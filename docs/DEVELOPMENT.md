@@ -379,8 +379,9 @@ the progress signals of all four separation workers (HTDemucs, MDX,
 SCNet, and RoFormer) separately report whether a particular session
 selected `DirectML GPU` or `CPU fallback`. Diagnostics resolve HTDemucs
 and SCNet models through their cached `.dml.onnx` DirectML sidecar and
-skip listing `*.dml.onnx` as duplicate entries. The Linux build reports
-`CPUExecutionProvider` only.
+skip listing `*.dml.onnx` as duplicate entries. On Linux every cached
+model selects `CPUExecutionProvider`; the available-provider list also
+shows `AzureExecutionProvider`.
 
 ## Terminal UI and command line
 

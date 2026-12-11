@@ -417,9 +417,8 @@ class TestPruneCannotBlockStartup:
 class TestRecoveryNotice:
 
     def _show(self, monkeypatch, library):
-        from src.ui import main_window
-
         from src.launch_modes import NO_STARTUP_DIALOGS_ENV
+        from src.ui import main_window
 
         monkeypatch.delenv("CI", raising=False)
         monkeypatch.delenv(NO_STARTUP_DIALOGS_ENV, raising=False)
