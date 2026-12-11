@@ -78,8 +78,13 @@ jobs:
           SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
           SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
         run: |
-          if ([string]::IsNullOrWhiteSpace($env:SIGNPATH_API_TOKEN) -or [string]::IsNullOrWhiteSpace($env:SIGNPATH_ORGANIZATION_ID)) {
-            Write-Output "::notice::Skipping code signing: SIGNPATH_API_TOKEN or SIGNPATH_ORGANIZATION_ID is not configured. stemma.exe ships unsigned."
+          $hasToken = -not [string]::IsNullOrWhiteSpace($env:SIGNPATH_API_TOKEN)
+          $hasOrg = -not [string]::IsNullOrWhiteSpace($env:SIGNPATH_ORGANIZATION_ID)
+          if ($hasToken -ne $hasOrg) {
+            throw "Code signing is half configured: set both the SIGNPATH_API_TOKEN secret and the SIGNPATH_ORGANIZATION_ID variable, or neither."
+          }
+          if (-not $hasToken) {
+            Write-Output "::notice::Skipping code signing: SIGNPATH_API_TOKEN and SIGNPATH_ORGANIZATION_ID are not configured. stemma.exe ships unsigned."
             "enabled=false" >> $env:GITHUB_OUTPUT
           } else {
             "enabled=true" >> $env:GITHUB_OUTPUT

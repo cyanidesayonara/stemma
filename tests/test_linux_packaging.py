@@ -1,6 +1,7 @@
 """Tests for the Linux desktop entry and AppStream metainfo (Flathub, AppImage)."""
 
 import configparser
+import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -11,6 +12,10 @@ APP_ID = "io.github.cyanidesayonara.stemma"
 LINUX_DIR = REPO_ROOT / "packaging" / "linux"
 METAINFO = LINUX_DIR / f"{APP_ID}.metainfo.xml"
 DESKTOP = LINUX_DIR / f"{APP_ID}.desktop"
+SCREENSHOT_URL = re.compile(
+    r"https://raw\.githubusercontent\.com/cyanidesayonara/stemma/"
+    r"v(?P<tag>\d+\.\d+\.\d+)/(?P<path>assets/store_listing/screenshots/[\w.-]+\.png)"
+)
 
 
 def _metainfo() -> ET.Element:
@@ -45,9 +50,13 @@ def test_newest_metainfo_release_is_app_version() -> None:
 def test_metainfo_screenshots_exist_in_repository() -> None:
     images = [img.text or "" for img in _metainfo().iter("image")]
     assert images
+    app_version = tuple(int(part) for part in __version__.split("."))
     for url in images:
-        relative = url.split("/stemma/", 1)[1].split("/", 1)[1]
-        assert (REPO_ROOT / relative).is_file(), url
+        match = SCREENSHOT_URL.fullmatch(url)
+        assert match, url
+        tag_version = tuple(int(part) for part in match["tag"].split("."))
+        assert tag_version <= app_version, f"{url} names an unreleased tag"
+        assert (REPO_ROOT / match["path"]).is_file(), url
 
 
 def test_desktop_entry_uses_app_id_icon() -> None:

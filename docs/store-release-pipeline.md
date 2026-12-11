@@ -41,7 +41,8 @@ with the [Microsoft Store CLI](https://learn.microsoft.com/en-us/windows/apps/pu
 
 - **`configure`** -- credentials check only (`msstore reconfigure` + `msstore info`)
 - **`update_draft`** -- download `stemma.msix` (the `stemma-msix` artifact
-  of the tag's successful Release run; it expires after 90 days), stage it
+  of the tag's Release run, which expires after 90 days; for releases up to
+  v3.6.0, the release asset), stage it
   with `msstore publish --noCommit`, then merge listing fields from
   `store/listing.yaml`, stage them with `submission updateMetadata`, and
   verify them via the submission API. A failed upload or metadata update
@@ -212,7 +213,8 @@ Store signs it.
   in SignPath while the run waits; an unapproved or failed request fails the
   release rather than shipping unsigned.
 - Configuration (repository settings): secret `SIGNPATH_API_TOKEN` and
-  variable `SIGNPATH_ORGANIZATION_ID` turn signing on. Optional variables
+  variable `SIGNPATH_ORGANIZATION_ID` turn signing on; with only one of
+  them set, the release fails rather than shipping unsigned. Optional variables
   `SIGNPATH_PROJECT_SLUG` (default `stemma`), `SIGNPATH_SIGNING_POLICY_SLUG`
   (default `release-signing`), and `SIGNPATH_ARTIFACT_CONFIGURATION_SLUG`
   (default `stemma-exe`) match the names in SignPath. The artifact
