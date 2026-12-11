@@ -83,6 +83,9 @@ jobs:
             "enabled=false" >> $env:GITHUB_OUTPUT
           } else {
             "enabled=true" >> $env:GITHUB_OUTPUT
+            # The exe's ProductVersion, which SignPath's artifact configuration enforces
+            $version = (Select-String -Path "src/version.py" -Pattern '__version__\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+            "version=$version" >> $env:GITHUB_OUTPUT
           }
 
       - name: Upload unsigned executable for signing
@@ -105,6 +108,8 @@ jobs:
           signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
           artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG || 'stemma-exe' }}
           github-artifact-id: ${{ steps.unsigned-exe.outputs.artifact-id }}
+          parameters: |
+            version: "${{ steps.signing.outputs.version }}"
           wait-for-completion: true
           wait-for-completion-timeout-in-seconds: 1200
           output-artifact-directory: dist/signed

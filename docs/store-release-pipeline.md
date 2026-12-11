@@ -215,7 +215,10 @@ Store signs it.
   variable `SIGNPATH_ORGANIZATION_ID` turn signing on. Optional variables
   `SIGNPATH_PROJECT_SLUG` (default `stemma`), `SIGNPATH_SIGNING_POLICY_SLUG`
   (default `release-signing`), and `SIGNPATH_ARTIFACT_CONFIGURATION_SLUG`
-  (default `stemma-exe`) match the names in SignPath.
+  (default `stemma-exe`) match the names in SignPath. The artifact
+  configuration takes a `version` parameter (the job passes the X.Y.Z from
+  `src/version.py`) and enforces it, with product name `stemma`, against the
+  exe's version resource, which `stemma.spec` writes from `src/version.py`.
 
 ## Linux desktop metadata
 
