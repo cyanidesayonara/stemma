@@ -5,7 +5,7 @@ Latest stable release: **v3.6.0**.
 This document is intentionally short. GitHub issues hold acceptance criteria,
 discussion, and live status; `../CHANGELOG.md` records only shipped releases.
 Version groupings below describe the intended sequence, not a promise of
-scope or date. Each upcoming version has a GitHub milestone.
+scope or date.
 
 ## v2.6 -- stability and release hardening (shipped)
 
@@ -129,12 +129,20 @@ scope or date. Each upcoming version has a GitHub milestone.
   ([#321](https://github.com/cyanidesayonara/stemma/pull/321)).
 - [#328: acceptance pass and release checklist](https://github.com/cyanidesayonara/stemma/issues/328).
 
-## Upcoming
+## v3.7 -- consolidation (next)
+
+No new features. Fixes, release hardening, and a release with a real
+acceptance pass, at a slower cadence.
 
 - [#326: player pane clips horizontally at 900x600 with 1.5x text scale](https://github.com/cyanidesayonara/stemma/issues/326)
+- [#308: Linux desktop release (AppImage)](https://github.com/cyanidesayonara/stemma/issues/308)
+  -- the real-desktop check still open from v3.6 (PipeWire/PulseAudio
+  playback and recording, Qt theming and DPI, CPU separation).
 
-## Research and cross-release tracks
+## Deferred
 
 - [#311: standalone Android app (on-device separation)](https://github.com/cyanidesayonara/stemma/issues/311)
-  — separate repository (`stemma-android`) using Kotlin, Jetpack Compose,
-  Oboe, and ONNX Runtime Mobile with SCNet Small and MDX-Net.
+  and its plan and feasibility spike
+  ([#334](https://github.com/cyanidesayonara/stemma/issues/334)) -- dropped
+  for now, not planned. The plan in #334 stays as the starting
+  point if Android is picked up again.

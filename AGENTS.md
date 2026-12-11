@@ -28,7 +28,8 @@ Canonical documents:
 
 - Python 3.14 (local dev; GitHub Actions CI uses 3.12 per `.github/workflows/ci.yml`)
 - PySide6 (Qt 6) for GUI
-- ONNX Runtime DirectML for inference; no PyTorch
+- ONNX Runtime for inference; no PyTorch. Windows uses the
+  `onnxruntime-directml` distribution, Linux plain `onnxruntime` (CPU only)
 - MDX-Net and Mel-Band RoFormer two-stem, HTDemucs v4 four/six-stem, and
   SCNet Small four-stem separation select DirectML when available and
   report CPU fallback
@@ -76,7 +77,8 @@ Canonical documents:
   the Linux build only), on the same backend
 - `tests/`: fast tests plus explicitly marked slow-model and hardware tests
 
-Runtime data defaults to `%LOCALAPPDATA%\stemma`, with one-time migration
+Runtime data defaults to `%LOCALAPPDATA%\stemma` on Windows and
+`~/.local/share/stemma` on Linux, with one-time migration
 from the legacy repository `data/` directory. See `PROJECT.md` for design
 rationale and subsystem boundaries.
 
@@ -105,7 +107,7 @@ Set with the v3.6.0 release prep on 2026-12-07:
 - Latest stable: **v3.6.0** (per-stem pan and three-band EQ, [#310](https://github.com/cyanidesayonara/stemma/issues/310); editable song sections, [#309](https://github.com/cyanidesayonara/stemma/issues/309); View-menu panel hiding, [#320](https://github.com/cyanidesayonara/stemma/issues/320); Linux desktop AppImage, [#308](https://github.com/cyanidesayonara/stemma/issues/308); terminal UI and headless `separate` CLI, [#315](https://github.com/cyanidesayonara/stemma/issues/315)).
 - The Spanish and Catalan Store listing text in `store/listing.yaml` is not live: the Partner Center product has only an English listing, and `merge_submission_listing_metadata` skips languages the draft lacks. Add those languages in Partner Center, then restage with `update_metadata`.
 - Release checklist and the human acceptance pass: [#328](https://github.com/cyanidesayonara/stemma/issues/328)
-- Next: evaluate [#311](https://github.com/cyanidesayonara/stemma/issues/311) (Android app); see `docs/ROADMAP.md`
+- Next: v3.7, a consolidation release with no new features (fixes, release hardening, and a real acceptance pass); see `docs/ROADMAP.md`. The Android app ([#311](https://github.com/cyanidesayonara/stemma/issues/311)) is dropped for now.
 
 Use `docs/ROADMAP.md` for future scope and `CHANGELOG.md` for shipped
 releases. Do not infer release status from code already present on a branch.
@@ -119,8 +121,12 @@ python -m pytest -m "not slow and not hardware"
 python main.py --diagnostics
 ```
 
-See `docs/DEVELOPMENT.md` for focused, slow-model, hardware, lock-generation,
-packaging, and release commands.
+On Linux, set `export QT_QPA_PLATFORM=offscreen` instead. The test suite
+keeps modal startup notices shut on its own (`STEMMA_NO_STARTUP_DIALOGS`),
+so it runs on a machine with no audio device without `CI=true`.
+
+See `docs/DEVELOPMENT.md` for Linux setup and for focused, slow-model,
+hardware, lock-generation, packaging, and release commands.
 
 ## Going easy on GitHub
 
