@@ -91,6 +91,7 @@ def test_onnxruntime_distributions_do_not_collide():
     lock = (_ROOT / "requirements-release.txt").read_text()
     assert "onnxruntime-directml" not in requirements
     assert not re.search(r"^onnxruntime-directml==", lock, re.MULTILINE)
+    assert not re.search(r"^onnxruntime==", lock, re.MULTILINE)
     windows = {"sys_platform": "win32"}
     linux = {"sys_platform": "linux"}
     assert requirements["onnxruntime-windowsml"].marker.evaluate(windows)
