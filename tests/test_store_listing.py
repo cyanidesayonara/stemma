@@ -828,3 +828,16 @@ def test_merge_script_prints_a_line_per_unstaged_translation(
     ) in printed
     assert "es-ES not staged" not in printed
     assert secret not in printed
+
+
+@pytest.mark.parametrize("version, key", [
+    ("3.6", "packageUrl"),
+    ("3.6.0", "packageUrl"),
+    ("3.6.1", "packageArtifact"),
+    ("3.10.0", "packageArtifact"),
+    ("3.7.0-rc.1", "packageArtifact"),
+    ("3.7.0rc1", "packageArtifact"),
+])
+def test_package_source_reads_the_version_numbers(version, key) -> None:
+    package = render_skeleton(_data(), release_version=version)["packages"][0]
+    assert key in package

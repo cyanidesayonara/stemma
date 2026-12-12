@@ -430,7 +430,11 @@ _LAST_MSIX_RELEASE_ASSET = (3, 6, 0)
 
 def _package_source(release_version: str, repository: str) -> dict:
     """Where Partner Center's MSIX for *release_version* comes from."""
-    parts = tuple(int(part) for part in release_version.split(".")[:3])
+    # Numbers only: a pre-release suffix ("3.7.0-rc.1") must not raise.
+    match = re.match(r"(\d+)\.(\d+)(?:\.(\d+))?", release_version)
+    if match is None:
+        raise ValueError(f"not a release version: {release_version!r}")
+    parts = tuple(int(part or 0) for part in match.groups())
     if parts <= _LAST_MSIX_RELEASE_ASSET:
         return {
             "packageUrl": (
