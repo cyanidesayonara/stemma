@@ -209,9 +209,9 @@ class PracticeRack(QWidget):
             self.count_in_repeats_toggled.emit
         )
         count_in.addWidget(self._count_in_repeats)
-        # Without this the spare card width is distributed between the label
-        # and its controls, stranding them at opposite ends of the row.
-        count_in.addStretch()
+        # The metronome volume joins this row (it sets the count-in clicks
+        # too), then a stretch: see the metronome card below.
+        self._count_in_row = count_in
 
         # Key, chord, and tempo read as one strip under the waveform instead
         # of being split across two unrelated control rows.
@@ -451,7 +451,15 @@ class PracticeRack(QWidget):
         self._metronome_volume_slider.mouseDoubleClickEvent = (
             lambda _: self._metronome_volume_slider.setValue(100)
         )
-        metronome.addWidget(self._metronome_volume_slider)
+        # The volume sits on the Count-in row. On the metronome row it made
+        # that row alone wider than the player at 150 % text in the minimum
+        # window, which clipped the whole practice area (#326).
+        # Labelled, or beside the count-in controls it reads as theirs.
+        self._count_in_row.addSpacing(scaled_px(12))
+        self._metronome_volume_label = QLabel("Vol:")
+        self._metronome_volume_label.setToolTip("Metronome and count-in volume")
+        self._count_in_row.addWidget(self._metronome_volume_label)
+        self._count_in_row.addWidget(self._metronome_volume_slider)
 
         self._metronome_volume_combo = QComboBox()
         make_display_combo(self._metronome_volume_combo)
@@ -465,7 +473,17 @@ class PracticeRack(QWidget):
         self._metronome_volume_combo.activated.connect(
             self._on_metronome_volume_preset
         )
-        metronome.addWidget(self._metronome_volume_combo)
+        self._count_in_row.addWidget(self._metronome_volume_combo)
+        # Without this the spare card width is distributed between the label
+        # and its controls, stranding them at opposite ends of the row.
+        self._count_in_row.addStretch()
+        # Tab through the Count-in row in the order it reads.
+        QWidget.setTabOrder(
+            self._count_in_repeats, self._metronome_volume_slider,
+        )
+        QWidget.setTabOrder(
+            self._metronome_volume_slider, self._metronome_volume_combo,
+        )
 
         metronome.addStretch()
         metronome_body.addLayout(metronome)
@@ -478,7 +496,7 @@ class PracticeRack(QWidget):
         # combined width, so it can never be narrowed enough to wrap them:
         # when a scrollbar appears, or loop points widen the loop card, the
         # rack overflows its scroll area and is clipped instead. The explicit
-        # minimum set in _reflow_cards keeps the wrapped layout whole.
+        # minimum set in _reflow_cards keeps the stacked layout whole.
         # Vertically the rack never grows past its content: once the waveform
         # reaches its cap, spare height opens above the mixer instead of
         # stretching the cards.
@@ -569,25 +587,40 @@ class PracticeRack(QWidget):
         )
         return max(top, cards[2].minimumSizeHint().width())
 
+    def _stacked_card_width(self) -> int:
+        """Width needed with every shown card on its own row."""
+        return max(
+            (
+                self._cards[key].minimumSizeHint().width()
+                for key in self._visible_cards()
+            ),
+            default=0,
+        )
+
     def _reflow_cards(self) -> None:
-        """Stand the cards in one row, or wrap to two when width is short.
+        """Stand the cards in one row, wrap them, or stack them.
 
         Side by side the three cards need roughly 1140px. The window's
         minimum is 900px wide, which leaves the rack far less than that, and
         without wrapping the metronome card's labels and buttons are clipped
-        to fragments. Wrapped, the widest row is the metronome card alone,
-        which fits comfortably at the minimum window size.
+        to fragments. Wrapped, the third card sits under the first two; at a
+        large text size even those two are wider than the player, so below
+        that width every card gets a row of its own (#326).
         """
-        floor = self._wrapped_card_width()
+        floor = self._stacked_card_width()
         if self.minimumWidth() != floor:
             self.setMinimumWidth(floor)
 
         shown = self._visible_cards()
-        wide = self.width() >= self._required_card_width()
+        width = self.width()
+        wide = width >= self._required_card_width()
+        stacked = not wide and (
+            len(shown) < 3 or width < self._wrapped_card_width()
+        )
         self.cards_reflowed.emit()
-        if (wide, shown) == self._card_layout:
+        if (wide, stacked, shown) == self._card_layout:
             return
-        self._card_layout = (wide, shown)
+        self._card_layout = (wide, stacked, shown)
         self._cards_wide = wide
 
         grid = self._cards_grid
@@ -603,14 +636,14 @@ class PracticeRack(QWidget):
             if wide:
                 grid.addWidget(self._cards[key], 0, index)
                 grid.setColumnStretch(index, _CARD_STRETCH[key])
-            elif len(shown) == 3 and index < 2:
-                grid.addWidget(self._cards[key], 0, index)
-                grid.setColumnStretch(index, _CARD_STRETCH[key])
-            elif len(shown) == 3:
-                grid.addWidget(self._cards[key], 1, 0, 1, 2)
-            else:
+            elif stacked:
                 grid.addWidget(self._cards[key], index, 0)
                 grid.setColumnStretch(0, 1)
+            elif index < 2:
+                grid.addWidget(self._cards[key], 0, index)
+                grid.setColumnStretch(index, _CARD_STRETCH[key])
+            else:
+                grid.addWidget(self._cards[key], 1, 0, 1, 2)
 
     @property
     def side_by_side_shortfall(self) -> int:
@@ -633,7 +666,7 @@ class PracticeRack(QWidget):
 
     def last_tab_widget(self) -> QWidget:
         """Return the last focusable control in the practice cards."""
-        return self._count_in_repeats
+        return self._metronome_volume_combo
 
     def _emit_speed_changed(self, _index: int) -> None:
         speed = self._speed_combo.currentData()
