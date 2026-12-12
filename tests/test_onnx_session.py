@@ -3,6 +3,9 @@
 import sys
 from types import SimpleNamespace
 
+import onnxruntime
+import pytest
+
 
 class _SessionOptions:
     def __init__(self):
@@ -132,3 +135,15 @@ def test_cpu_only_session_never_tries_directml(monkeypatch, tmp_path):
         ["CPUExecutionProvider"],
     ]
 
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="DirectML is Windows-only")
+def test_installed_windows_runtime_ships_the_directml_provider():
+    """The real Windows wheel must have DirectML compiled in.
+
+    Every other test fakes the provider list, so a wheel without DirectML
+    would pass them all while every user silently ran on the CPU.
+    ``get_available_providers`` lists compiled-in providers, so this holds
+    on a runner with no GPU.
+    """
+    assert "DmlExecutionProvider" in onnxruntime.get_available_providers()
