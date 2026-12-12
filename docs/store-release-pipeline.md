@@ -89,7 +89,10 @@ python scripts/build_partner_center_payloads.py --tag v3.2.0
 ```
 
 Writes `store/payloads/product-update.json` and `store/payloads/metadata-update.json`
-(gitignored) for a local look at what the workflow stages.
+(gitignored) for a local look at what the workflow stages. The package entry
+names where the MSIX comes from: a `packageUrl` to the release asset up to
+v3.6.0, and a `packageArtifact` (the tag's `stemma-msix` Release run
+artifact) after it. `msstore` uploads the downloaded file either way.
 
 ## Screenshots
 

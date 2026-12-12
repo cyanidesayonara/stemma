@@ -35,7 +35,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--repository",
         default="cyanidesayonara/stemma",
-        help="GitHub owner/repo for the MSIX packageUrl",
+        help="GitHub owner/repo for the MSIX packageUrl (releases up to v3.6.0)",
     )
     args = parser.parse_args(argv)
 
