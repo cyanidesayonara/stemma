@@ -11,9 +11,10 @@ documented in `store-release-pipeline.md`.
   CPU there
 - Python 3.14 for normal local development
 - Python 3.12 for CI and release-lock generation
-- No PyTorch. ONNX inference uses the `onnxruntime-directml` distribution
-  on Windows and plain `onnxruntime` elsewhere (markers in
-  `requirements.txt`).
+- No PyTorch. ONNX inference uses the `onnxruntime-windowsml` distribution
+  on Windows (DirectML and CPU providers) and mainline `onnxruntime` on
+  Linux. Both install the `onnxruntime` import package, so never install
+  two of them, or `onnxruntime-directml`, in the same environment.
 
 Use a virtual environment. Keep runtime and development dependencies
 separate so packaging does not accidentally depend on test-only packages.
@@ -28,6 +29,16 @@ py -3.14 -m venv .venv
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 python -m pip install -r requirements-dev.txt
+```
+
+A venv made before the move to `onnxruntime-windowsml` still has
+`onnxruntime-directml`. Both own the same `onnxruntime` package folder, so
+uninstalling one after installing the other deletes files the other needs.
+Remove the old runtime once, before installing the requirements:
+
+```powershell
+python -m pip uninstall -y onnxruntime-directml onnxruntime
+python -m pip install -r requirements.txt
 ```
 
 Linux (Debian or Ubuntu; PortAudio is needed for playback, and the Qt
@@ -95,7 +106,10 @@ compiled from `requirements-release-linux.in` (the Windows inputs plus
 `requirements-tui.txt`). pip-compile resolves `onnxruntime` and the
 Windows-only packages where it runs, so compile it on Linux with Python
 3.12, after the Windows lock. Every package the two share must have the
-same version, which `tests/test_dependency_locks.py` checks:
+same version, which `tests/test_dependency_locks.py` checks. ONNX Runtime
+is the exception: the Windows lock pins `onnxruntime-windowsml` and the
+Linux lock mainline `onnxruntime`, each at its `requirements.txt` version,
+so moving the Linux one takes `--upgrade-package "onnxruntime==X.Y.Z"`:
 
 ```bash
 python3.12 -m venv .venv-release-linux

@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Add a <release> entry for every version: Flathub shows it, and
+     tests/test_linux_packaging.py checks the newest one is src/version.py. -->
+<component type="desktop-application">
+  <id>io.github.cyanidesayonara.stemma</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>stemma</name>
+  <summary>Split songs into stems and play along with the band</summary>
+  <developer id="io.github.cyanidesayonara">
+    <name>Santtu Nykänen</name>
+  </developer>
+  <description>
+    <p>
+      stemma turns any song into a practice tool. Import a track and stemma
+      separates it into vocals, drums, bass, guitar, piano, and everything
+      else, so you can mute the part you play and perform it yourself.
+    </p>
+    <ul>
+      <li>Two, four, or six stems, with per-stem volume, mute, solo, pan, and EQ</li>
+      <li>Slow down without changing pitch, transpose, and loop the hard bars</li>
+      <li>Loop Trainer steps the speed up on every repeat until you reach full tempo</li>
+      <li>Tempo, key, and a chord lane under the waveform, with editable song sections</li>
+      <li>Metronome, count-in, and recorded takes over the stems</li>
+      <li>Library with tags, setlists, and a play queue; export a mix, a stem, or a loop</li>
+    </ul>
+    <p>
+      Separation runs on your own computer. Nothing is uploaded and there is
+      no account or subscription. The separation models download once, on
+      first use.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.cyanidesayonara.stemma.desktop</launchable>
+  <icon type="stock">io.github.cyanidesayonara.stemma</icon>
+  <url type="homepage">https://cyanidesayonara.github.io/stemma/</url>
+  <url type="bugtracker">https://github.com/cyanidesayonara/stemma/issues</url>
+  <url type="vcs-browser">https://github.com/cyanidesayonara/stemma</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Stem lanes with the detected key, tempo, and chords</caption>
+      <image>https://raw.githubusercontent.com/cyanidesayonara/stemma/v3.6.0/assets/store_listing/screenshots/03_detected.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Separate a song into 2, 4, or 6 stems</caption>
+      <image>https://raw.githubusercontent.com/cyanidesayonara/stemma/v3.6.0/assets/store_listing/screenshots/04_import.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Record takes over the stems and line them up</caption>
+      <image>https://raw.githubusercontent.com/cyanidesayonara/stemma/v3.6.0/assets/store_listing/screenshots/05_takes.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Setlists and a play queue</caption>
+      <image>https://raw.githubusercontent.com/cyanidesayonara/stemma/v3.6.0/assets/store_listing/screenshots/06_setlists.png</image>
+    </screenshot>
+  </screenshots>
+  <categories>
+    <category>AudioVideo</category>
+    <category>Audio</category>
+    <category>Music</category>
+  </categories>
+  <keywords>
+    <keyword>stems</keyword>
+    <keyword>stem separation</keyword>
+    <keyword>vocal remover</keyword>
+    <keyword>practice</keyword>
+    <keyword>loop</keyword>
+  </keywords>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="3.6.0" date="2026-12-07">
+      <url type="details">https://github.com/cyanidesayonara/stemma/releases/tag/v3.6.0</url>
+      <description>
+        <p>Per-stem pan and three-band EQ, editable song sections, hideable panels, the Linux AppImage, and a terminal UI.</p>
+      </description>
+    </release>
+    <release version="3.5.0" date="2026-12-04">
+      <url type="details">https://github.com/cyanidesayonara/stemma/releases/tag/v3.5.0</url>
+    </release>
+  </releases>
+</component>

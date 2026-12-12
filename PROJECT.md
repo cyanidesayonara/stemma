@@ -25,8 +25,9 @@ future scope lives in `docs/ROADMAP.md`.
 | **Name** | stemma (always lowercase) | |
 | **Platform** | Windows and Linux desktop | Windows GUI; Linux AppImage (GUI + `--tui` terminal UI) |
 | **Acceleration** | DirectML when supported | Every model selects DirectML on Windows (HTDemucs and SCNet via a cached `.dml.onnx` sidecar) or reports CPU fallback |
+| **Inference runtime** | `onnxruntime-windowsml` on Windows, mainline `onnxruntime` on Linux | `onnxruntime-directml` stopped releasing at 1.24.4 (March 2026) and Microsoft keeps DirectML in sustained engineering. `onnxruntime-windowsml` is the maintained build of the same runtime: it bundles the same `DirectML.dll` and `DmlExecutionProvider`, needs no Windows App SDK for the DirectML and CPU providers, and keeps the `.dml.onnx` patcher necessary. Windows ML vendor execution providers (Windows 11 24H2+) are not used. |
 | **Stems** | 2-stem, 4-stem, and 6-stem models | Selected per import: standard and fast 4-stem, 6-stem, fast and high-quality 2-stem |
-| **Distribution** | Microsoft Store (primary); portable `stemma.zip`, `stemma.msix`, and Linux `stemma-x86_64.AppImage` on GitHub Releases and itch.io | Models download on first run |
+| **Distribution** | Microsoft Store (primary); portable `stemma.zip` and Linux `stemma-x86_64.AppImage` on GitHub Releases and itch.io | Models download on first run |
 | **Python** | 3.14 local, 3.12 CI/release | See `docs/DEVELOPMENT.md` |
 
 ---
@@ -37,13 +38,13 @@ future scope lives in `docs/ROADMAP.md`.
 |---|---|---|
 | **Language** | Python 3.12 for CI and releases (3.14 works for local development) | Rich audio ecosystem |
 | **GUI** | PySide6 (Qt 6) | Modern look, powerful widgets, LGPL |
-| **Inference** | ONNX Runtime DirectML | No PyTorch; shared DirectML-first session setup with CPU fallback |
+| **Inference** | ONNX Runtime (`onnxruntime-windowsml` on Windows, `onnxruntime` on Linux) | No PyTorch; shared DirectML-first session setup with CPU fallback |
 | **Stem Models** | HTDemucs v4, MDX-Net, SCNet Small, and Mel-Band RoFormer ONNX | Downloaded and checksum-verified on first use |
 | **Audio Playback** | `sounddevice` + `soundfile` | Callback-based multi-track mixing via NumPy |
 | **Audio Processing** | `numpy` | Efficient buffer manipulation |
 | **Export** | `soundfile` (WAV), `lameenc` (MP3) | Individual stems or custom mix |
 | **YouTube Import** | `yt-dlp` + `ffmpeg` | Download audio from YouTube URLs |
-| **Packaging** | PyInstaller | One-folder (COLLECT) build shipped as `stemma.zip` + `stemma.msix` |
+| **Packaging** | PyInstaller | One-folder (COLLECT) build shipped as `stemma.zip`; `stemma.msix` is the Store upload, kept as a Release workflow artifact |
 | **Time/pitch processing** | `src/stretch.py` (numpy phase vocoder + `soxr`) | Real-time on the mix, like DAWs and practice apps: changes apply within a frame, nothing is pre-rendered; librosa's vocoder plus identity phase locking, so the mix keeps its level (#227); speed and pitch in one pass |
 
 ### Why HTDemucs v4?
@@ -404,7 +405,9 @@ stemma/
   still run `scripts/sync_release_version.ps1` before packaging.
 - Runtime/build dependencies are locked with hashes for Python 3.12, in
   `requirements-release.txt` (Windows) and `requirements-release-linux.txt`
-  (Linux AppImage). Packages the two share are on the same version.
+  (Linux AppImage). Packages the two share are on the same version; ONNX
+  Runtime differs by design (`onnxruntime-windowsml` on Windows, mainline
+  `onnxruntime` on Linux).
 - Model downloads are pinned and checksum-verified, and so are the release
   tools fetched at build time (QuickJS-ng, `appimagetool` and its runtime,
   `butler`). Every GitHub Action is pinned to a commit SHA.

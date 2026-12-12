@@ -52,10 +52,13 @@ if [ -n "${PORTAUDIO_LIB}" ] && [ -f "${PORTAUDIO_LIB}" ]; then
     cp -L "${PORTAUDIO_LIB}" "${APP_DIR}/usr/bin/libportaudio.so.2"
 fi
 
-cp "${ROOT_DIR}/packaging/linux/stemma.desktop" "${APP_DIR}/stemma.desktop"
-cp "${ROOT_DIR}/packaging/linux/stemma.desktop" "${APP_DIR}/usr/share/applications/stemma.desktop"
-cp "${ROOT_DIR}/assets/icons/icon_256.png" "${APP_DIR}/stemma.png"
-cp "${ROOT_DIR}/assets/icons/icon_256.png" "${APP_DIR}/usr/share/icons/hicolor/256x256/apps/stemma.png"
+APP_ID="io.github.cyanidesayonara.stemma"
+mkdir -p "${APP_DIR}/usr/share/metainfo"
+cp "${ROOT_DIR}/packaging/linux/${APP_ID}.desktop" "${APP_DIR}/${APP_ID}.desktop"
+cp "${ROOT_DIR}/packaging/linux/${APP_ID}.desktop" "${APP_DIR}/usr/share/applications/${APP_ID}.desktop"
+cp "${ROOT_DIR}/packaging/linux/${APP_ID}.metainfo.xml" "${APP_DIR}/usr/share/metainfo/${APP_ID}.appdata.xml"
+cp "${ROOT_DIR}/assets/icons/icon_256.png" "${APP_DIR}/${APP_ID}.png"
+cp "${ROOT_DIR}/assets/icons/icon_256.png" "${APP_DIR}/usr/share/icons/hicolor/256x256/apps/${APP_ID}.png"
 
 cat > "${APP_DIR}/AppRun" <<'EOF'
 #!/usr/bin/env bash

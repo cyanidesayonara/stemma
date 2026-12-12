@@ -28,8 +28,9 @@ Canonical documents:
 
 - Python 3.14 (local dev; GitHub Actions CI uses 3.12 per `.github/workflows/ci.yml`)
 - PySide6 (Qt 6) for GUI
-- ONNX Runtime for inference; no PyTorch. Windows uses the
-  `onnxruntime-directml` distribution, Linux plain `onnxruntime` (CPU only)
+- ONNX Runtime for inference; no PyTorch. Windows uses `onnxruntime-windowsml`
+ (DirectML and CPU providers; it replaced `onnxruntime-directml`, which
+ stopped releasing at 1.24.4); Linux uses mainline `onnxruntime` (CPU)
 - MDX-Net and Mel-Band RoFormer two-stem, HTDemucs v4 four/six-stem, and
   SCNet Small four-stem separation select DirectML when available and
   report CPU fallback

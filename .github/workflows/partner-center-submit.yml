@@ -36,6 +36,9 @@ jobs:
     if: github.ref == 'refs/heads/main'
     environment: store
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
     env:
       PRODUCT_ID: ${{ secrets.PARTNER_CENTER_PRODUCT_ID }}
       TAG: ${{ inputs.tag }}
@@ -74,13 +77,44 @@ jobs:
           path: store/payloads/
           if-no-files-found: error
 
-      - name: Download release MSIX
+      # The MSIX is an artifact of the tag's Release run (kept 90 days), not a
+      # release asset; releases up to v3.6.0 still have it as an asset.
+      # update_metadata only needs it to create a missing draft.
+      - name: Download the Release run's MSIX
         if: ${{ inputs.mode == 'update_draft' || inputs.mode == 'update_metadata' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          url="https://github.com/${{ github.repository }}/releases/download/${TAG}/stemma.msix"
-          curl -fsSL -o stemma.msix "$url"
-          ls -lh stemma.msix
+          # The Windows job uploads the artifact before it publishes the
+          # release, so only trust an MSIX for a tag whose release exists.
+          released=false
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName >/dev/null 2>&1; then
+            released=true
+          fi
+          # Any completed run: the Windows job uploads the artifact before the
+          # Linux job starts, so a Linux failure still leaves a good MSIX.
+          run_id=""
+          if [ "$released" = true ]; then
+            run_id="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml \
+              --branch "$TAG" --event push --status completed --limit 1 \
+              --json databaseId --jq '.[0].databaseId // empty')"
+          fi
+          if [ "$released" != true ]; then
+            echo "::warning::${TAG} has no GitHub Release; not using any MSIX built for it."
+          fi
+          if [ -n "$run_id" ] && gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name stemma-msix --dir .; then
+            echo "Using the stemma-msix artifact of Release run ${run_id}."
+          elif [ "$released" = true ] && curl -fsSL -o stemma.msix "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/stemma.msix"; then
+            echo "Using the stemma.msix release asset of ${TAG}."
+          elif [ "$MODE" = "update_metadata" ]; then
+            rm -f stemma.msix
+            echo "::warning::No MSIX for ${TAG}; fine unless a new draft has to be created."
+          else
+            echo "::error::No stemma-msix artifact or release asset for ${TAG} (artifacts expire after 90 days). Release a new version, or upload the MSIX by hand (docs/store-release-pipeline.md)."
+            exit 1
+          fi
+          if [ -f stemma.msix ]; then ls -lh stemma.msix; fi
 
       - name: Set up Linux credential storage
         run: |
@@ -118,6 +152,10 @@ jobs:
             echo "Pending draft already exists."
             echo "created=false" >> "$GITHUB_OUTPUT"
             exit 0
+          fi
+          if [ ! -f stemma.msix ]; then
+            echo "::error::No pending draft, and no MSIX for ${TAG} to create one from. Run update_draft for a released tag whose stemma-msix artifact has not expired, or whose release still has a stemma.msix asset."
+            exit 1
           fi
           echo "::notice::No pending draft (for example after certification). Creating one from release MSIX."
           # never --verbose: it logs the draft's write-capable upload link
