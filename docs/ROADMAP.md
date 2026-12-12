@@ -1,6 +1,6 @@
 # Roadmap
 
-Latest stable release: **v3.6.0**.
+Latest stable release: **v3.7.0**.
 
 This document is intentionally short. GitHub issues hold acceptance criteria,
 discussion, and live status; `../CHANGELOG.md` records only shipped releases.
@@ -129,15 +129,31 @@ scope or date.
   ([#321](https://github.com/cyanidesayonara/stemma/pull/321)).
 - [#328: acceptance pass and release checklist](https://github.com/cyanidesayonara/stemma/issues/328).
 
-## v3.7 -- consolidation (next)
+## v3.7 -- consolidation (shipped)
 
-No new features. Fixes, release hardening, and a release with a real
-acceptance pass, at a slower cadence.
+No new features: fixes, release hardening, and a release with a real
+acceptance pass ([#342](https://github.com/cyanidesayonara/stemma/issues/342)).
 
-- [#326: player pane clips horizontally at 900x600 with 1.5x text scale](https://github.com/cyanidesayonara/stemma/issues/326)
+- [#326](https://github.com/cyanidesayonara/stemma/issues/326): the player
+  fits a 900x600 window at 150% text
+  ([#341](https://github.com/cyanidesayonara/stemma/pull/341)).
+- [#336](https://github.com/cyanidesayonara/stemma/pull/336): Windows moves
+  to `onnxruntime-windowsml` (DirectML), Linux to `onnxruntime` 1.32.0.
+- [#335](https://github.com/cyanidesayonara/stemma/pull/335): the Linux
+  release builds on Ubuntu 22.04 from a hash-locked set, with a glibc 2.35
+  floor.
+- [#338](https://github.com/cyanidesayonara/stemma/pull/338) and
+  [#339](https://github.com/cyanidesayonara/stemma/pull/339): AppStream
+  metadata for Flathub, SignPath signing for `stemma.exe` once configured,
+  and the unsigned MSIX removed from the GitHub Release.
+- [#337](https://github.com/cyanidesayonara/stemma/pull/337): startup
+  notices stay shut in tests, and Linux development setup is documented.
+
+## Upcoming
+
 - [#308: Linux desktop release (AppImage)](https://github.com/cyanidesayonara/stemma/issues/308)
-  -- the real-desktop check still open from v3.6 (PipeWire/PulseAudio
-  playback and recording, Qt theming and DPI, CPU separation).
+  -- the real-desktop check (PipeWire/PulseAudio playback and recording,
+  Qt theming and DPI, CPU separation), part of the v3.7 acceptance pass.
 
 ## Deferred
 
