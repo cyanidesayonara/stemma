@@ -417,9 +417,11 @@ class TestPruneCannotBlockStartup:
 class TestRecoveryNotice:
 
     def _show(self, monkeypatch, library):
+        from src.launch_modes import NO_STARTUP_DIALOGS_ENV
         from src.ui import main_window
 
         monkeypatch.delenv("CI", raising=False)
+        monkeypatch.delenv(NO_STARTUP_DIALOGS_ENV, raising=False)
         box = MagicMock()
         monkeypatch.setattr(main_window, "QMessageBox", box)
         stub = MagicMock()

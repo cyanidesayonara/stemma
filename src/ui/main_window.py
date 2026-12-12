@@ -73,6 +73,7 @@ from src.data_paths import consume_data_dir_reset_notice
 from src.batch_export import BatchExportItem, BatchExportWorker
 from src.exporter import ExportWorker, StemExporter, audible_stems
 from src.import_messages import MSG_MODEL_DAMAGED, format_import_error
+from src.launch_modes import NO_STARTUP_DIALOGS_ENV
 from src.library import LibraryRecovery, Setlist, SongLibrary
 from src.play_queue import PlayQueue
 from src.separation_queue import SeparationQueue
@@ -165,9 +166,12 @@ def loop_export_frames(
 _AUDIO_EXTENSIONS = frozenset({".mp3", ".wav", ".flac"})
 
 
-def _skip_modal_startup_dialogs_on_ci() -> bool:
-    """True when modal QMessageBox would block with no user (e.g. GitHub Actions)."""
-    return os.environ.get("CI") == "true"
+def _skip_modal_startup_dialogs() -> bool:
+    """True when a modal QMessageBox would block with no user to dismiss it."""
+    return (
+        os.environ.get("CI") == "true"
+        or os.environ.get(NO_STARTUP_DIALOGS_ENV) == "1"
+    )
 
 
 def _is_audio_path(path: str) -> bool:
@@ -357,7 +361,7 @@ class MainWindow(QMainWindow):
 
     def _maybe_show_data_dir_reset_notice(self) -> None:
         """Tell the user if startup fell back from an invalid custom data path."""
-        if _skip_modal_startup_dialogs_on_ci():
+        if _skip_modal_startup_dialogs():
             return
         msg = consume_data_dir_reset_notice(self._settings)
         if msg:
@@ -365,7 +369,7 @@ class MainWindow(QMainWindow):
 
     def _maybe_show_library_recovery_notice(self) -> None:
         """Tell the user once if startup had to recover the library index."""
-        if _skip_modal_startup_dialogs_on_ci():
+        if _skip_modal_startup_dialogs():
             return
         recovery = getattr(self._library, "recovery", None)
         if isinstance(recovery, LibraryRecovery):
@@ -373,9 +377,10 @@ class MainWindow(QMainWindow):
 
     def _maybe_warn_no_audio_output(self) -> None:
         """Warn once at startup if PortAudio reports no output devices."""
-        # Headless CI (e.g. GitHub Actions) often has no output devices; a
-        # modal dialog would block the process until dismissed and hangs tests.
-        if _skip_modal_startup_dialogs_on_ci():
+        # Headless CI and test machines often have no output devices; a
+        # modal dialog would block the process until dismissed and hangs
+        # tests, including a later one when a test leaves its window behind.
+        if _skip_modal_startup_dialogs():
             return
         valid = output_device_indices_with_output()
         if valid is not None and len(valid) == 0:

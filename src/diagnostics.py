@@ -13,10 +13,10 @@ def collect_model_providers() -> list[tuple[str, str]]:
 
     ``get_available_providers()`` reports only what the *runtime* was built
     with. It cannot tell you whether a given model initialises on the GPU:
-    HTDemucs models run via a cached ``.dml.onnx`` DirectML sidecar when
-    DirectML is available, and ``create_onnx_session`` falls back to CPU if
-    GPU initialisation fails while the runtime still advertises
-    DmlExecutionProvider throughout.
+    HTDemucs and SCNet models run via a cached ``.dml.onnx`` DirectML
+    sidecar when DirectML is available, and ``create_onnx_session`` falls
+    back to CPU if GPU initialisation fails while the runtime still
+    advertises DmlExecutionProvider throughout.
 
     A release smoke check therefore has to build a session per model and
     ask which provider it landed on. That is the only claim worth making,
