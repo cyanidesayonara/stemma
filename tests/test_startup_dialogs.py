@@ -51,3 +51,46 @@ def test_ci_still_skips_the_warning(no_output_devices, monkeypatch):
     main_window.MainWindow._maybe_warn_no_audio_output(MagicMock())
 
     no_output_devices.warning.assert_not_called()
+
+
+@pytest.fixture
+def pending_notices(monkeypatch):
+    """A window with a data-folder reset and a library recovery to report."""
+    monkeypatch.delenv("CI", raising=False)
+    monkeypatch.setattr(
+        main_window, "consume_data_dir_reset_notice", lambda _settings: "reset",
+    )
+    box = MagicMock()
+    monkeypatch.setattr(main_window, "QMessageBox", box)
+    window = MagicMock()
+    window._library.recovery = MagicMock(spec=main_window.LibraryRecovery)
+    return window, box
+
+
+_OTHER_NOTICES = [
+    ("_maybe_show_data_dir_reset_notice", "information"),
+    ("_maybe_show_library_recovery_notice", "warning"),
+]
+
+
+@pytest.mark.parametrize(("method", "box_call"), _OTHER_NOTICES)
+def test_other_startup_notices_are_skipped_when_dialogs_are_off(
+    pending_notices, method, box_call,
+):
+    window, box = pending_notices
+
+    getattr(main_window.MainWindow, method)(window)
+
+    getattr(box, box_call).assert_not_called()
+
+
+@pytest.mark.parametrize(("method", "box_call"), _OTHER_NOTICES)
+def test_other_startup_notices_show_for_a_user(
+    pending_notices, monkeypatch, method, box_call,
+):
+    window, box = pending_notices
+    monkeypatch.delenv(NO_STARTUP_DIALOGS_ENV, raising=False)
+
+    getattr(main_window.MainWindow, method)(window)
+
+    getattr(box, box_call).assert_called_once()
