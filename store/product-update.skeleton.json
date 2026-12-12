@@ -1,7 +1,11 @@
 {
   "packages": [
     {
-      "packageUrl": "https://github.com/cyanidesayonara/stemma/releases/download/v3.7.0/stemma.msix",
+      "packageArtifact": {
+        "workflow": "release.yml",
+        "tag": "v3.7.0",
+        "name": "stemma-msix"
+      },
       "languages": [
         "en-us"
       ],
