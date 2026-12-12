@@ -1,5 +1,5 @@
 # Informational only. Release authority is the git tag / synced version.py.
-listing_version: "3.6.0"
+listing_version: "3.7.0"
 
 # Live Microsoft Store product identity (apps.microsoft.com).
 # Snapshot of published copy before the 2.6.0 submission:
@@ -282,7 +282,14 @@ whats_new:
     Also in this release: Linux desktop AppImage support, a terminal UI
     (--tui) and headless separate command for source and Linux runs, and an
     updated YouTube import stack.
+  "3.7.0": |
+    What's new in version 3.7.0
 
+    The player now fits the smallest window when Windows "Make text bigger"
+    is turned up: the practice cards stack one per row, and the metronome
+    volume sits on the Count-in row.
+
+    GPU separation runs on an updated ONNX Runtime with DirectML.
 translations:
   ca-ES:
     short_description: |
@@ -425,6 +432,15 @@ translations:
         També en aquesta versió: suport d'escriptori per a Linux (AppImage),
         interfície de terminal (--tui) i ordre headless separate, i
         actualització de la importació de YouTube.
+      "3.7.0": |
+        Novetats a la versió 3.7.0
+
+        El reproductor ara cap a la finestra més petita quan la mida del
+        text de Windows està augmentada: les targetes de pràctica s'apilen
+        una per fila, i el volum del metrònom és a la fila del compte enrere.
+
+        La separació per GPU funciona amb un ONNX Runtime actualitzat amb
+        DirectML.
     captions:
       01_practice.png: "Silencia la teva part i toca amb la banda"
       02_loop_trainer.png: "Alenteix, transposa i fes un loop dels compassos difícils"
@@ -573,6 +589,16 @@ translations:
         También en esta versión: soporte de escritorio para Linux (AppImage),
         interfaz de terminal (--tui) y comando headless separate, y
         actualización de la importación de YouTube.
+      "3.7.0": |
+        Novedades en la versión 3.7.0
+
+        El reproductor ahora cabe en la ventana más pequeña cuando el tamaño
+        del texto de Windows está aumentado: las tarjetas de práctica se
+        apilan una por fila, y el volumen del metrónomo está en la fila de la
+        cuenta atrás.
+
+        La separación por GPU funciona con un ONNX Runtime actualizado con
+        DirectML.
     captions:
       01_practice.png: "Silencia tu parte y toca con la banda"
       02_loop_trainer.png: "Ralentiza, transporta y haz un loop de los compases difíciles"

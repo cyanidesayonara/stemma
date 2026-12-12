@@ -4,7 +4,7 @@ Generated from `store/listing.yaml`. Edit the YAML, then run
 `python scripts/build_store_listing.py` to regenerate this file.
 Do not edit this markdown by hand.
 
-This copy reflects listing content for version **3.6.0**.
+This copy reflects listing content for version **3.7.0**.
 
 Public Store listing: https://apps.microsoft.com/detail/9p2w12l8f381 (product id `9P2W12L8F381`).
 
@@ -49,15 +49,11 @@ Built for Windows, with keyboard shortcuts for the whole practice loop that work
 
 ## What's new in this version
 
-What's new in version 3.6.0
+What's new in version 3.7.0
 
-Per-stem pan and three-band EQ: click Pan/EQ on any stem or take row to pan it left or right and shape low, mid, and high frequencies (+/-12 dB) live while it plays, with smooth click-free transitions. Settings are remembered per song and applied in Export Mix.
+The player now fits the smallest window when Windows "Make text bigger" is turned up: the practice cards stack one per row, and the metronome volume sits on the Count-in row.
 
-Editable song sections: right-click any section in the ruler to rename, split, merge, or reset it, and drag the line between two sections to move it to the nearest bar line. Edits are saved per song and used when naming saved loops.
-
-Hide panels you do not need: toggle the Key, Chord and Tempo strip and each practice card from the View menu or by right-clicking a title, and use View > Show All to bring them back. All three practice cards now fit on one row at 1366x768 without extra scrolling.
-
-Also in this release: Linux desktop AppImage support, a terminal UI (--tui) and headless separate command for source and Linux runs, and an updated YouTube import stack.
+GPU separation runs on an updated ONNX Runtime with DirectML.
 
 ---
 
@@ -114,15 +110,11 @@ Fet per a Windows, amb dreceres de teclat per a tot el flux de pràctica que fun
 
 ### What's new in this version (ca-ES)
 
-Novetats a la versió 3.6.0
+Novetats a la versió 3.7.0
 
-Panoràmica i EQ de tres bandes per stem: fes clic a Pan/EQ a qualsevol stem o presa per moure'l a esquerra o dreta i ajustar greus, mitjos i aguts (+/-12 dB) en directe, sense clics. Els ajustos es guarden per cançó i s'apliquen en exportar la mescla.
+El reproductor ara cap a la finestra més petita quan la mida del text de Windows està augmentada: les targetes de pràctica s'apilen una per fila, i el volum del metrònom és a la fila del compte enrere.
 
-Seccions editables: fes clic dret sobre una secció del regle per canviar-ne el nom, dividir-la, fusionar-la o restablir-la, i arrossega la línia entre dues seccions per moure-la al compàs més proper.
-
-Amaga els panells que no fas servir: mostra o amaga la barra de tonalitat, acord i tempo i cada targeta de pràctica des del menú View o amb clic dret al títol. View > Show All ho torna a mostrar tot.
-
-També en aquesta versió: suport d'escriptori per a Linux (AppImage), interfície de terminal (--tui) i ordre headless separate, i actualització de la importació de YouTube.
+La separació per GPU funciona amb un ONNX Runtime actualitzat amb DirectML.
 
 ### Product features (ca-ES)
 
@@ -175,15 +167,11 @@ Hecho para Windows, con atajos de teclado para todo el flujo de práctica que fu
 
 ### What's new in this version (es-ES)
 
-Novedades en la versión 3.6.0
+Novedades en la versión 3.7.0
 
-Panorámica y EQ de tres bandas por stem: haz clic en Pan/EQ en cualquier stem o toma para moverlo a izquierda o derecha y ajustar graves, medios y agudos (+/-12 dB) en directo, sin clics. Los ajustes se guardan por canción y se aplican al exportar la mezcla.
+El reproductor ahora cabe en la ventana más pequeña cuando el tamaño del texto de Windows está aumentado: las tarjetas de práctica se apilan una por fila, y el volumen del metrónomo está en la fila de la cuenta atrás.
 
-Secciones editables: haz clic derecho en cualquier sección de la regla para renombrarla, dividirla, fusionarla o restablecerla, y arrastra la línea entre dos secciones para moverla al compás más cercano.
-
-Oculta los paneles que no uses: muestra u oculta la barra de tonalidad, acorde y tempo y cada tarjeta de práctica desde el menú View o haciendo clic derecho en su título. View > Show All lo muestra todo de nuevo.
-
-También en esta versión: soporte de escritorio para Linux (AppImage), interfaz de terminal (--tui) y comando headless separate, y actualización de la importación de YouTube.
+La separación por GPU funciona con un ONNX Runtime actualizado con DirectML.
 
 ### Product features (es-ES)
 

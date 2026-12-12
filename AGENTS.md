@@ -11,7 +11,7 @@ mute/solo any stem, and play along with your instrument.
 
 Local-only. No cloud, no subscriptions, no command line needed by the end user.
 
-Latest stable release: **v3.6.0**. See "Current Status" below.
+Latest stable release: **v3.7.0**. See "Current Status" below.
 
 Canonical documents:
 
@@ -105,12 +105,12 @@ rationale and subsystem boundaries.
 
 ## Current Status
 
-Set with the v3.6.0 release prep on 2026-12-07; next steps updated 2026-12-11:
+Set with the v3.7.0 release prep on 2026-12-12:
 
-- Latest stable: **v3.6.0** (per-stem pan and three-band EQ, [#310](https://github.com/cyanidesayonara/stemma/issues/310); editable song sections, [#309](https://github.com/cyanidesayonara/stemma/issues/309); View-menu panel hiding, [#320](https://github.com/cyanidesayonara/stemma/issues/320); Linux desktop AppImage, [#308](https://github.com/cyanidesayonara/stemma/issues/308); terminal UI and headless `separate` CLI, [#315](https://github.com/cyanidesayonara/stemma/issues/315)).
+- Latest stable: **v3.7.0**, a consolidation release: the player fits the minimum window at 150% text ([#326](https://github.com/cyanidesayonara/stemma/issues/326)); ONNX Runtime moved to `onnxruntime-windowsml` on Windows, still DirectML ([#336](https://github.com/cyanidesayonara/stemma/pull/336)); the Linux AppImage builds on Ubuntu 22.04 from a hash-locked set with a glibc 2.35 floor ([#335](https://github.com/cyanidesayonara/stemma/pull/335)); AppStream metadata for Flathub ([#338](https://github.com/cyanidesayonara/stemma/pull/338)); the unsigned MSIX is no longer a release download ([#338](https://github.com/cyanidesayonara/stemma/pull/338), [#339](https://github.com/cyanidesayonara/stemma/pull/339)). SignPath signing of `stemma.exe` is wired but inactive until its secret and variable are set.
 - The Spanish and Catalan Store listing text in `store/listing.yaml` is not live: the Partner Center product has only an English listing, and `merge_submission_listing_metadata` skips languages the draft lacks. Add those languages in Partner Center, then restage with `update_metadata`.
-- Release checklist and the human acceptance pass: [#328](https://github.com/cyanidesayonara/stemma/issues/328)
-- Next: v3.7, a consolidation release with no new features (fixes, release hardening, and a real acceptance pass); see `docs/ROADMAP.md`. The Android app ([#311](https://github.com/cyanidesayonara/stemma/issues/311)) is dropped for now.
+- Release checklist and the human acceptance pass: [#342](https://github.com/cyanidesayonara/stemma/issues/342)
+- Next: nothing is scheduled after v3.7; see `docs/ROADMAP.md`. The Android app ([#311](https://github.com/cyanidesayonara/stemma/issues/311)) is dropped for now.
 
 Use `docs/ROADMAP.md` for future scope and `CHANGELOG.md` for shipped
 releases. Do not infer release status from code already present on a branch.
