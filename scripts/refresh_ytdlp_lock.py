@@ -133,7 +133,7 @@ def lock_files(platform: str) -> tuple[Path, str]:
     """The lock and its pip-compile input for *platform*.
 
     Each lock is compiled on its own platform: pip-compile resolves the
-    environment markers (onnxruntime-directml or onnxruntime) where it runs.
+    environment markers (onnxruntime-windowsml or onnxruntime) where it runs.
     """
     if platform == "linux":
         return LINUX_LOCK, LINUX_LOCK_INPUT

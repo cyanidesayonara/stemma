@@ -31,7 +31,7 @@ import scripts.check_ytdlp_lock_age as lock_age_script
 _ROOT = Path(__file__).resolve().parent.parent
 
 # Packages pinned to exactly the locked version.
-_LOCKED_EXACT = ("PySide6",)
+_LOCKED_EXACT = ("PySide6", "onnxruntime-windowsml")
 # Packages whose range must stay on the locked minor version.
 _LOCKED_MINOR = ("librosa", "yt-dlp-ejs")
 
@@ -83,6 +83,21 @@ def test_requirement_pins_the_locked_version(name):
         f"requirements.txt {requirement} must be {name}=={locked}, the "
         f"version requirements-release.txt ships. Move both together."
     )
+
+
+def test_onnxruntime_distributions_do_not_collide():
+    """Each platform installs exactly one ``onnxruntime`` import package."""
+    requirements = _floating_requirements()
+    lock = (_ROOT / "requirements-release.txt").read_text()
+    assert "onnxruntime-directml" not in requirements
+    assert not re.search(r"^onnxruntime-directml==", lock, re.MULTILINE)
+    assert not re.search(r"^onnxruntime==", lock, re.MULTILINE)
+    windows = {"sys_platform": "win32"}
+    linux = {"sys_platform": "linux"}
+    assert requirements["onnxruntime-windowsml"].marker.evaluate(windows)
+    assert not requirements["onnxruntime-windowsml"].marker.evaluate(linux)
+    assert requirements["onnxruntime"].marker.evaluate(linux)
+    assert not requirements["onnxruntime"].marker.evaluate(windows)
 
 
 @pytest.mark.parametrize("name", _LOCKED_MINOR)
@@ -154,16 +169,20 @@ def test_release_locks_pin_the_same_versions():
 
     The Linux lock is compiled on Linux, seeded from the Windows lock
     (docs/DEVELOPMENT.md), so every package both locks share has one
-    version, and onnxruntime matches onnxruntime-directml.
+    version. ONNX Runtime is the deliberate exception: Windows ships
+    onnxruntime-windowsml and Linux mainline onnxruntime, each at the
+    version requirements.txt pins.
     """
     windows = _lock_pins("requirements-release.txt")
     linux = _lock_pins("requirements-release-linux.txt")
-    assert "onnxruntime-directml" not in linux
+    assert "onnxruntime-windowsml" not in linux
     assert "onnxruntime" not in windows
-    assert linux["onnxruntime"] == windows["onnxruntime-directml"]
+    assert f"=={linux['onnxruntime']}" == str(
+        _requirement("onnxruntime").specifier
+    ), "requirements-release-linux.txt must pin requirements.txt's onnxruntime"
     windows_only = windows.keys() - linux.keys()
     assert windows_only <= {
-        "colorama", "onnxruntime-directml", "pefile", "pywin32-ctypes",
+        "colorama", "onnxruntime-windowsml", "pefile", "pywin32-ctypes",
     }, f"Missing from the Linux lock: {sorted(windows_only)}"
     for name in ("pyinstaller", "pyside6", "yt-dlp", "yt-dlp-ejs"):
         assert name in linux, f"{name} is not pinned in the Linux lock"
