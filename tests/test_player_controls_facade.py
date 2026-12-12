@@ -222,13 +222,14 @@ def test_practice_cards_compose_in_intended_order(controls):
         controls._tap_btn,
         controls._beat_sync_btn,
         controls._beat_nudge_spin,
-        controls._metronome_vol_slider,
-        controls._metronome_vol_combo,
         controls._count_in_label,
         controls._ci_label,
         controls._count_in_toggle,
         controls._count_in_beats_spin,
         controls._count_in_repeats_cb,
+        # The metronome volume sits on the Count-in row (#326).
+        controls._metronome_vol_slider,
+        controls._metronome_vol_combo,
         # Mixer
         controls._mixer_label,
         controls._stems_frame,

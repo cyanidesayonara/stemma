@@ -233,3 +233,55 @@ def test_transport_logo_gives_way_in_a_narrow_row(qapp):
     assert not bar.logo.isHidden()
     host.close()
     host.deleteLater()
+
+
+
+def _rack_at_scale(qapp, scale):
+    """A PracticeRack built and styled at *scale* text size."""
+    from src.ui.practice_rack import PracticeRack
+    from src.ui.song_info_bar import SongInfoBar
+
+    styles.set_text_scale(scale)
+    qapp.setStyleSheet(styles.get_stylesheet("dark"))
+    rack = PracticeRack(SongInfoBar())
+    rack.setMinimumSize(200, 100)
+    rack.show()
+    qapp.processEvents()
+    return rack
+
+
+def test_rack_can_narrow_to_its_widest_card(qapp, reset_scale):
+    """At 150 % text in a 900 x 600 window, two cards side by side were
+    wider than the player, and the rack's minimum held the scroll area past
+    the viewport, clipping Speed and Pitch and the waveform (#326). The
+    rack's floor is now its widest single card."""
+    try:
+        rack = _rack_at_scale(qapp, 1.5)
+        widest = max(
+            card.minimumSizeHint().width() for card in rack._cards.values()
+        )
+        assert rack.minimumWidth() == widest
+        assert rack.minimumWidth() < rack._wrapped_card_width()
+        rack.close()
+        rack.deleteLater()
+    finally:
+        qapp.setStyleSheet("")
+
+
+def test_cards_stack_in_one_column_when_two_do_not_fit(qapp, reset_scale):
+    """Below the two-over-one width every shown card gets its own row."""
+    try:
+        rack = _rack_at_scale(qapp, 1.5)
+        grid = rack._cards_grid
+        rack.resize(rack.minimumWidth(), 400)
+        qapp.processEvents()
+        rows = [
+            grid.getItemPosition(grid.indexOf(rack._cards[key]))[:2]
+            for key in ("loop", "speed", "metronome")
+        ]
+        assert rows == [(0, 0), (1, 0), (2, 0)]
+        assert not rack.cards_side_by_side
+        rack.close()
+        rack.deleteLater()
+    finally:
+        qapp.setStyleSheet("")

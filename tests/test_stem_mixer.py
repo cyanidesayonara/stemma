@@ -11,7 +11,7 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QApplication, QVBoxLayout, QWidget
 
 from src.ui.player_controls import PlayerControls
-from src.ui.stem_mixer import RecordingStemRow, StemRow
+from src.ui.stem_mixer import RecordingStemRow, StemMixer, StemRow
 from src.ui.styles import DARK_COLORS, get_stylesheet
 
 
@@ -329,3 +329,42 @@ def test_named_button_sizes_have_stylesheet_rules():
 
     for size in (cp.TRANSPORT_BUTTON, cp.ROW_BUTTON, cp.COMPACT_BUTTON):
         assert size in ICON_BUTTON_SIZES
+
+
+def _mixer_player():
+    player = MagicMock()
+    player.muted_stems = set()
+    player.soloed_stems = set()
+    player.volumes = {}
+    return player
+
+
+def test_stem_rows_reserve_the_take_slot_only_beside_takes(app):
+    """The empty take slot kept stem rows aligned with take rows, but with
+    no takes it only widened the mixer: at 150 % text that alone pushed the
+    player past a 900 x 600 window (#326)."""
+    mixer = StemMixer(_mixer_player())
+    mixer.set_stem_names(["vocals", "drums"])
+    vocals = mixer.stem_rows["vocals"]
+    assert vocals._take_slot.isHidden()
+
+    mixer.add_recording_row("recording_1", "Take 1")
+    assert not vocals._take_slot.isHidden()
+    assert not mixer.recording_rows["recording_1"]._take_slot.isHidden()
+
+    mixer.remove_recording_row("recording_1")
+    assert vocals._take_slot.isHidden()
+
+    mixer.add_recording_row("recording_2", "Take 2")
+    mixer.clear_recording_rows()
+    assert vocals._take_slot.isHidden()
+
+    # A new song's rows start without takes (set_stem_names clears them).
+    mixer.add_recording_row("recording_3", "Take 3")
+    mixer.set_stem_names(["vocals", "bass"])
+    assert mixer.stem_rows["bass"]._take_slot.isHidden()
+
+
+def test_volume_slider_can_narrow_in_a_small_window(app):
+    row = StemRow("vocals", _mixer_player())
+    assert row._volume_slider.minimumWidth() <= 48

@@ -126,7 +126,9 @@ class StemRow(QWidget):
         self._volume_slider.setValue(100)
         # Grows with the card, capped so the mixer does not sprawl on a wide
         # window; a fixed 120 px left the Stems card mostly empty (#186).
-        self._volume_slider.setMinimumWidth(120)
+        # The minimum is small: at 150 % text in the smallest window a 120 px
+        # floor made each row wider than the player (#326).
+        self._volume_slider.setMinimumWidth(_VOLUME_SLIDER_MIN)
         self._volume_slider.setMaximumWidth(360)
         self._volume_slider.setToolTip(
             f"{display} volume (0-200%, double-click to reset)"
@@ -183,6 +185,11 @@ class StemRow(QWidget):
         # 300px of dead space between a stem's name and its own mute button.
         # The mini waveform used to absorb it before #149 removed it.
         layout.addStretch()
+
+    def set_take_slot_reserved(self, reserved: bool) -> None:
+        """Keep the take slot's width, or give it back when no row has
+        takes to line up with."""
+        self._take_slot.setVisible(reserved)
 
     def _append_control(self, widget: QWidget) -> None:
         """Add a take control to the row's reserved slot."""
@@ -307,6 +314,9 @@ class StemRow(QWidget):
         self._solo_btn.setIcon(make_toggle_icon(
             draw_solo, icon_color, STEM_ICON_SIZE, checked_color=on_accent,
         ))
+
+
+_VOLUME_SLIDER_MIN = 48
 
 
 def _take_controls_width(spacing: int) -> int:
@@ -440,6 +450,7 @@ class StemMixer(QWidget):
         self._recordings_container.setContentsMargins(6, 4, 6, 4)
         self._recordings_container.setSpacing(2)
         layout.addWidget(self._recordings_frame)
+        self.rows_changed.connect(self._reserve_take_slots)
 
     @property
     def stem_rows(self) -> dict[str, StemRow]:
@@ -472,6 +483,13 @@ class StemMixer(QWidget):
         if self._stem_rows:
             return next(reversed(self._stem_rows.values())).last_tab_widget()
         return None
+
+    def _reserve_take_slots(self) -> None:
+        """Stem rows hold the take slot open only while takes are shown,
+        so the rows line up with them; otherwise it is dead width."""
+        reserved = bool(self._recording_rows)
+        for row in self._stem_rows.values():
+            row.set_take_slot_reserved(reserved)
 
     def set_stem_names(self, stem_names: list[str]) -> None:
         """Replace source rows while preserving matching player state."""
