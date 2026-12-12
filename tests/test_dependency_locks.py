@@ -294,6 +294,26 @@ def test_partner_center_workflow_uses_store_environment_and_env_tag():
             )
 
 
+def test_partner_center_takes_an_msix_only_from_a_published_release():
+    """A run whose GitHub Release step failed must not feed the Store.
+
+    The Windows job uploads ``stemma-msix`` before it publishes the release,
+    so a completed run can hold an MSIX for a tag that was never released.
+    """
+    workflow = yaml.safe_load(
+        (_ROOT / ".github" / "workflows" / "partner-center-submit.yml").read_text(
+            encoding="utf-8",
+        )
+    )
+    steps = workflow["jobs"]["submit"]["steps"]
+    script = next(
+        step["run"] for step in steps if "stemma-msix" in step.get("run", "")
+    )
+    release_check = script.index('gh release view "$TAG"')
+    assert release_check < script.index("gh run download")
+    assert release_check < script.index("curl ")
+
+
 def test_youtube_ejs_and_workflows_wired():
     assert "yt-dlp-ejs" in _floating_requirements()
     _locked_version("yt-dlp-ejs")
