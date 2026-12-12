@@ -27,6 +27,16 @@ python -m pip install -r requirements.txt
 python -m pip install -r requirements-dev.txt
 ```
 
+A venv made before the move to `onnxruntime-windowsml` still has
+`onnxruntime-directml`. Both own the same `onnxruntime` package folder, so
+uninstalling one after installing the other deletes files the other needs.
+Remove the old runtime once, before installing the requirements:
+
+```powershell
+python -m pip uninstall -y onnxruntime-directml onnxruntime
+python -m pip install -r requirements.txt
+```
+
 Run the application from the repository root:
 
 ```powershell
