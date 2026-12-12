@@ -78,7 +78,8 @@ Canonical documents:
   the Linux build only), on the same backend
 - `tests/`: fast tests plus explicitly marked slow-model and hardware tests
 
-Runtime data defaults to `%LOCALAPPDATA%\stemma`, with one-time migration
+Runtime data defaults to `%LOCALAPPDATA%\stemma` on Windows and
+`~/.local/share/stemma` on Linux, with one-time migration
 from the legacy repository `data/` directory. See `PROJECT.md` for design
 rationale and subsystem boundaries.
 
@@ -99,15 +100,17 @@ rationale and subsystem boundaries.
 13. **Imports at module scope by default.** Prefer top-of-file imports. Deferred imports inside a function or method are acceptable when there is a concrete reason (for example: faster cold start, avoiding a heavy or rarely used dependency until needed, or optional/platform-specific modules). Add a short comment at the import site when the reason is not obvious.
 14. **Look at UI changes before handing them off.** Any change under `src/ui/` is rendered with `python scripts/render_ui_review.py` and the images inspected at every size and theme before the PR opens. Leave the human acceptance pass for what a render cannot show (see "Verification tiers" in `docs/DEVELOPMENT.md`).
 15. **Visual design and prose (no generic AI/vibecoding tropes):** Keep stemma and `site/` faithful to a clean studio-mixer / outboard-gear aesthetic (silk-screened labels, restrained Catppuccin surfaces, uniform `1px` hairlines, stem-color metering). Avoid telltale AI-slop UI tropes (thick colored left- or top-borders on rounded dark cards, glowing neon borders/dots, generic gradient-text headings, cluttered pill-badge walls) and AI prose tropes (em-dash overuse, generic buzzwords like "delve"/"seamless"/"elevate", "not just X, it's Y").
+16. **Commit identity and no AI attribution (every agent).** Commit as `Santtu Nykänen <cyanidesayonara@gmail.com>`, set in the repository's local git config. Never add a `Co-authored-by` trailer for an AI tool, model, or bot, and no "Generated with" lines or tool links (such as "Open in Cursor" footers) in commit messages or PR bodies; a squash merge copies every branch-commit author and trailer into `main`. Before every push, check `git log --format='%an <%ae> | %cn <%ce>%n%(trailers)' origin/main..HEAD` shows only Santtu, and reword any commit that does not. Never rewrite `main`'s history or move a release tag: moving a tag reruns the release and republishes its assets.
+    - Cloud Agent VMs (Cursor) start with a global identity of `Cursor Agent <cursoragent@cursor.com>` and commit signing on. Before the first commit in a session, run `git config user.name "Santtu Nykänen"`, `git config user.email "cyanidesayonara@gmail.com"`, and `git config commit.gpgsign false` in the repository.
 
 ## Current Status
 
-Set with the v3.6.0 release prep on 2026-12-07:
+Set with the v3.6.0 release prep on 2026-12-07; next steps updated 2026-12-11:
 
 - Latest stable: **v3.6.0** (per-stem pan and three-band EQ, [#310](https://github.com/cyanidesayonara/stemma/issues/310); editable song sections, [#309](https://github.com/cyanidesayonara/stemma/issues/309); View-menu panel hiding, [#320](https://github.com/cyanidesayonara/stemma/issues/320); Linux desktop AppImage, [#308](https://github.com/cyanidesayonara/stemma/issues/308); terminal UI and headless `separate` CLI, [#315](https://github.com/cyanidesayonara/stemma/issues/315)).
 - The Spanish and Catalan Store listing text in `store/listing.yaml` is not live: the Partner Center product has only an English listing, and `merge_submission_listing_metadata` skips languages the draft lacks. Add those languages in Partner Center, then restage with `update_metadata`.
 - Release checklist and the human acceptance pass: [#328](https://github.com/cyanidesayonara/stemma/issues/328)
-- Next: evaluate [#311](https://github.com/cyanidesayonara/stemma/issues/311) (Android app); see `docs/ROADMAP.md`
+- Next: v3.7, a consolidation release with no new features (fixes, release hardening, and a real acceptance pass); see `docs/ROADMAP.md`. The Android app ([#311](https://github.com/cyanidesayonara/stemma/issues/311)) is dropped for now.
 
 Use `docs/ROADMAP.md` for future scope and `CHANGELOG.md` for shipped
 releases. Do not infer release status from code already present on a branch.
@@ -121,8 +124,12 @@ python -m pytest -m "not slow and not hardware"
 python main.py --diagnostics
 ```
 
-See `docs/DEVELOPMENT.md` for focused, slow-model, hardware, lock-generation,
-packaging, and release commands.
+On Linux, set `export QT_QPA_PLATFORM=offscreen` instead. The test suite
+keeps modal startup notices shut on its own (`STEMMA_NO_STARTUP_DIALOGS`),
+so it runs on a machine with no audio device without `CI=true`.
+
+See `docs/DEVELOPMENT.md` for Linux setup and for focused, slow-model,
+hardware, lock-generation, packaging, and release commands.
 
 ## Going easy on GitHub
 
