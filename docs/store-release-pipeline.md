@@ -42,7 +42,8 @@ with the [Microsoft Store CLI](https://learn.microsoft.com/en-us/windows/apps/pu
 - **`configure`** -- credentials check only (`msstore reconfigure` + `msstore info`)
 - **`update_draft`** -- download `stemma.msix` (the `stemma-msix` artifact
   of the tag's Release run, which expires after 90 days; for releases up to
-  v3.6.0, the release asset), stage it
+  v3.6.0, the release asset; only for a tag whose GitHub Release exists,
+  since the artifact is uploaded before the release is), stage it
   with `msstore publish --noCommit`, then merge listing fields from
   `store/listing.yaml`, stage them with `submission updateMetadata`, and
   verify them via the submission API. A failed upload or metadata update
