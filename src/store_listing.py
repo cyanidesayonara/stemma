@@ -423,6 +423,30 @@ Screenshots: `assets/store_listing/screenshots/` (regenerate with
 """
 
 
+# The last release with stemma.msix as a GitHub Release download. Later
+# releases keep it only as the Release run's stemma-msix artifact (#338).
+_LAST_MSIX_RELEASE_ASSET = (3, 6, 0)
+
+
+def _package_source(release_version: str, repository: str) -> dict:
+    """Where Partner Center's MSIX for *release_version* comes from."""
+    parts = tuple(int(part) for part in release_version.split(".")[:3])
+    if parts <= _LAST_MSIX_RELEASE_ASSET:
+        return {
+            "packageUrl": (
+                f"https://github.com/{repository}/releases/"
+                f"download/v{release_version}/stemma.msix"
+            ),
+        }
+    return {
+        "packageArtifact": {
+            "workflow": "release.yml",
+            "tag": f"v{release_version}",
+            "name": "stemma-msix",
+        },
+    }
+
+
 def render_skeleton(data: ListingData, *, release_version: str) -> dict:
     """Render Partner Center product-update skeleton JSON payload."""
     listing: dict = {
@@ -436,10 +460,7 @@ def render_skeleton(data: ListingData, *, release_version: str) -> dict:
     payload: dict = {
         "packages": [
             {
-                "packageUrl": (
-                    "https://github.com/cyanidesayonara/stemma/releases/"
-                    f"download/v{release_version}/stemma.msix"
-                ),
+                **_package_source(release_version, "cyanidesayonara/stemma"),
                 "languages": ["en-us"],
                 "architectures": ["x64"],
                 "installerParameters": "",
@@ -480,10 +501,7 @@ def render_product_update(
     return {
         "packages": [
             {
-                "packageUrl": (
-                    f"https://github.com/{repository}/releases/"
-                    f"download/v{release_version}/stemma.msix"
-                ),
+                **_package_source(release_version, repository),
                 "languages": ["en-us"],
                 "architectures": ["X64"],
                 "installerParameters": "",
