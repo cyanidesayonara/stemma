@@ -42,6 +42,8 @@ from src.ui.styles import (
 from src.ui.stem_tone_popup import StemTonePopup, tone_summary
 
 MAX_RECORDING_TAKES = 2
+# A stem volume slider can narrow this far in a small window (#326).
+_VOLUME_SLIDER_MIN = 48
 
 
 class StemRow(QWidget):
@@ -314,9 +316,6 @@ class StemRow(QWidget):
         self._solo_btn.setIcon(make_toggle_icon(
             draw_solo, icon_color, STEM_ICON_SIZE, checked_color=on_accent,
         ))
-
-
-_VOLUME_SLIDER_MIN = 48
 
 
 def _take_controls_width(spacing: int) -> int:

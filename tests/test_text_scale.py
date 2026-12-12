@@ -235,7 +235,6 @@ def test_transport_logo_gives_way_in_a_narrow_row(qapp):
     host.deleteLater()
 
 
-
 def _rack_at_scale(qapp, scale):
     """A PracticeRack built and styled at *scale* text size."""
     from src.ui.practice_rack import PracticeRack
@@ -285,3 +284,39 @@ def test_cards_stack_in_one_column_when_two_do_not_fit(qapp, reset_scale):
         rack.deleteLater()
     finally:
         qapp.setStyleSheet("")
+
+
+def test_transport_logo_stays_hidden_until_it_really_fits(qapp):
+    """The logo has a fixed size and no size hint (-1), so measuring it by
+    its hint counted only the spacing: the logo came back with 6 px of room,
+    its real width pushed the window's splitter, and the next resize hid it
+    again. At 150 % text that looped about 40 times a second (#341 review).
+    """
+    from PySide6.QtWidgets import QWidget
+
+    from src.ui.transport_bar import TransportBar
+
+    host = QWidget()
+    bar = TransportBar(host)
+    host.resize(1600, 80)
+    host.show()
+    bar.setGeometry(0, 0, 1600, 60)
+    qapp.processEvents()
+    with_logo = bar.layout().minimumSize().width()
+
+    bar.setGeometry(0, 0, with_logo - 40, 60)
+    qapp.processEvents()
+    assert bar.logo.isHidden()
+    without_logo = bar.layout().minimumSize().width()
+    assert without_logo + 20 < with_logo
+
+    # Wider than the controls, but not by the logo's width: stay hidden.
+    bar.setGeometry(0, 0, without_logo + 20, 60)
+    qapp.processEvents()
+    assert bar.logo.isHidden()
+
+    bar.setGeometry(0, 0, with_logo, 60)
+    qapp.processEvents()
+    assert not bar.logo.isHidden()
+    host.close()
+    host.deleteLater()

@@ -158,7 +158,8 @@ class TransportBar(QWidget):
         (#188). The logo is decoration, so it gives way first, and comes
         back once the row has room for it again.
         """
-        logo_room = self._logo.sizeHint().width() + self._row.spacing()
+        # The logo has a fixed size and no size hint (-1): measure its width.
+        logo_room = self._logo.minimumWidth() + self._row.spacing()
         controls = self._row.minimumSize().width()
         if not self._logo.isHidden():
             controls -= logo_room

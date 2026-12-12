@@ -454,7 +454,11 @@ class PracticeRack(QWidget):
         # The volume sits on the Count-in row. On the metronome row it made
         # that row alone wider than the player at 150 % text in the minimum
         # window, which clipped the whole practice area (#326).
+        # Labelled, or beside the count-in controls it reads as theirs.
         self._count_in_row.addSpacing(scaled_px(12))
+        self._metronome_volume_label = QLabel("Vol:")
+        self._metronome_volume_label.setToolTip("Metronome and count-in volume")
+        self._count_in_row.addWidget(self._metronome_volume_label)
         self._count_in_row.addWidget(self._metronome_volume_slider)
 
         self._metronome_volume_combo = QComboBox()
