@@ -28,7 +28,9 @@ Canonical documents:
 
 - Python 3.14 (local dev; GitHub Actions CI uses 3.12 per `.github/workflows/ci.yml`)
 - PySide6 (Qt 6) for GUI
-- ONNX Runtime DirectML for inference; no PyTorch
+- ONNX Runtime for inference; no PyTorch. Windows uses `onnxruntime-windowsml`
+ (DirectML and CPU providers; it replaced `onnxruntime-directml`, which
+ stopped releasing at 1.24.4); Linux uses mainline `onnxruntime` (CPU)
 - MDX-Net and Mel-Band RoFormer two-stem, HTDemucs v4 four/six-stem, and
   SCNet Small four-stem separation select DirectML when available and
   report CPU fallback
@@ -76,7 +78,8 @@ Canonical documents:
   the Linux build only), on the same backend
 - `tests/`: fast tests plus explicitly marked slow-model and hardware tests
 
-Runtime data defaults to `%LOCALAPPDATA%\stemma`, with one-time migration
+Runtime data defaults to `%LOCALAPPDATA%\stemma` on Windows and
+`~/.local/share/stemma` on Linux, with one-time migration
 from the legacy repository `data/` directory. See `PROJECT.md` for design
 rationale and subsystem boundaries.
 
@@ -97,15 +100,17 @@ rationale and subsystem boundaries.
 13. **Imports at module scope by default.** Prefer top-of-file imports. Deferred imports inside a function or method are acceptable when there is a concrete reason (for example: faster cold start, avoiding a heavy or rarely used dependency until needed, or optional/platform-specific modules). Add a short comment at the import site when the reason is not obvious.
 14. **Look at UI changes before handing them off.** Any change under `src/ui/` is rendered with `python scripts/render_ui_review.py` and the images inspected at every size and theme before the PR opens. Leave the human acceptance pass for what a render cannot show (see "Verification tiers" in `docs/DEVELOPMENT.md`).
 15. **Visual design and prose (no generic AI/vibecoding tropes):** Keep stemma and `site/` faithful to a clean studio-mixer / outboard-gear aesthetic (silk-screened labels, restrained Catppuccin surfaces, uniform `1px` hairlines, stem-color metering). Avoid telltale AI-slop UI tropes (thick colored left- or top-borders on rounded dark cards, glowing neon borders/dots, generic gradient-text headings, cluttered pill-badge walls) and AI prose tropes (em-dash overuse, generic buzzwords like "delve"/"seamless"/"elevate", "not just X, it's Y").
+16. **Commit identity and no AI attribution (every agent).** Commit as `Santtu Nykänen <cyanidesayonara@gmail.com>`, set in the repository's local git config. Never add a `Co-authored-by` trailer for an AI tool, model, or bot, and no "Generated with" lines or tool links (such as "Open in Cursor" footers) in commit messages or PR bodies; a squash merge copies every branch-commit author and trailer into `main`. Before every push, check `git log --format='%an <%ae> | %cn <%ce>%n%(trailers)' origin/main..HEAD` shows only Santtu, and reword any commit that does not. Never rewrite `main`'s history or move a release tag: moving a tag reruns the release and republishes its assets.
+    - Cloud Agent VMs (Cursor) start with a global identity of `Cursor Agent <cursoragent@cursor.com>` and commit signing on. Before the first commit in a session, run `git config user.name "Santtu Nykänen"`, `git config user.email "cyanidesayonara@gmail.com"`, and `git config commit.gpgsign false` in the repository.
 
 ## Current Status
 
-Set with the v3.7.0 release prep on 2026-12-11:
+Set with the v3.7.0 release prep on 2026-12-12:
 
-- Latest stable: **v3.7.0** (Linux AppImage on Ubuntu 22.04 and Debian 12, [#335](https://github.com/cyanidesayonara/stemma/pull/335); AppStream metadata for Flathub, [#338](https://github.com/cyanidesayonara/stemma/pull/338); SignPath code signing wired for the Windows zip, inactive until the secret is set, [#338](https://github.com/cyanidesayonara/stemma/pull/338)). The unsigned MSIX is no longer a release download.
+- Latest stable: **v3.7.0**, a consolidation release: the player fits the minimum window at 150% text ([#326](https://github.com/cyanidesayonara/stemma/issues/326)); ONNX Runtime moved to `onnxruntime-windowsml` on Windows, still DirectML ([#336](https://github.com/cyanidesayonara/stemma/pull/336)); the Linux AppImage builds on Ubuntu 22.04 from a hash-locked set with a glibc 2.35 floor ([#335](https://github.com/cyanidesayonara/stemma/pull/335)); AppStream metadata for Flathub ([#338](https://github.com/cyanidesayonara/stemma/pull/338)); the unsigned MSIX is no longer a release download ([#338](https://github.com/cyanidesayonara/stemma/pull/338), [#339](https://github.com/cyanidesayonara/stemma/pull/339)). SignPath signing of `stemma.exe` is wired but inactive until its secret and variable are set.
 - The Spanish and Catalan Store listing text in `store/listing.yaml` is not live: the Partner Center product has only an English listing, and `merge_submission_listing_metadata` skips languages the draft lacks. Add those languages in Partner Center, then restage with `update_metadata`.
-- Release checklist and the human acceptance pass: [#328](https://github.com/cyanidesayonara/stemma/issues/328)
-- Next: evaluate [#311](https://github.com/cyanidesayonara/stemma/issues/311) (Android app); see `docs/ROADMAP.md`
+- Release checklist and the human acceptance pass: [#342](https://github.com/cyanidesayonara/stemma/issues/342)
+- Next: nothing is scheduled after v3.7; see `docs/ROADMAP.md`. The Android app ([#311](https://github.com/cyanidesayonara/stemma/issues/311)) is dropped for now.
 
 Use `docs/ROADMAP.md` for future scope and `CHANGELOG.md` for shipped
 releases. Do not infer release status from code already present on a branch.
@@ -119,8 +124,12 @@ python -m pytest -m "not slow and not hardware"
 python main.py --diagnostics
 ```
 
-See `docs/DEVELOPMENT.md` for focused, slow-model, hardware, lock-generation,
-packaging, and release commands.
+On Linux, set `export QT_QPA_PLATFORM=offscreen` instead. The test suite
+keeps modal startup notices shut on its own (`STEMMA_NO_STARTUP_DIALOGS`),
+so it runs on a machine with no audio device without `CI=true`.
+
+See `docs/DEVELOPMENT.md` for Linux setup and for focused, slow-model,
+hardware, lock-generation, packaging, and release commands.
 
 ## Going easy on GitHub
 

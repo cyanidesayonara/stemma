@@ -7,14 +7,21 @@ documented in `store-release-pipeline.md`.
 ## Supported environments
 
 - Windows 10 or 11
+- Linux x86_64 (the AppImage is built on Ubuntu); separation runs on the
+  CPU there
 - Python 3.14 for normal local development
 - Python 3.12 for CI and release-lock generation
-- No PyTorch. ONNX inference uses the `onnxruntime-directml` distribution.
+- No PyTorch. ONNX inference uses the `onnxruntime-windowsml` distribution
+  on Windows (DirectML and CPU providers) and mainline `onnxruntime` on
+  Linux. Both install the `onnxruntime` import package, so never install
+  two of them, or `onnxruntime-directml`, in the same environment.
 
 Use a virtual environment. Keep runtime and development dependencies
 separate so packaging does not accidentally depend on test-only packages.
 
 ## Setup
+
+Windows:
 
 ```powershell
 py -3.14 -m venv .venv
@@ -24,18 +31,46 @@ python -m pip install -r requirements.txt
 python -m pip install -r requirements-dev.txt
 ```
 
+A venv made before the move to `onnxruntime-windowsml` still has
+`onnxruntime-directml`. Both own the same `onnxruntime` package folder, so
+uninstalling one after installing the other deletes files the other needs.
+Remove the old runtime once, before installing the requirements:
+
+```powershell
+python -m pip uninstall -y onnxruntime-directml onnxruntime
+python -m pip install -r requirements.txt
+```
+
+Linux (Debian or Ubuntu; PortAudio is needed for playback, and the Qt
+libraries for the window and offscreen tests):
+
+```bash
+sudo apt install python3-venv libportaudio2 libsndfile1 libegl1 libgl1 \
+  libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0 libdbus-1-3 libfontconfig1
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
+```
+
+The commands below are written for PowerShell. On Linux, use
+`export NAME=value` for `$env:NAME = "value"`, and `/` in paths.
+
 Run the application from the repository root:
 
 ```powershell
 python main.py
 ```
 
-Runtime data defaults to `%LOCALAPPDATA%\stemma`. A repository-local `data/`
-directory is legacy development data and is migrated only when the user data
-directory is new.
+Runtime data defaults to `%LOCALAPPDATA%\stemma` on Windows and
+`$XDG_DATA_HOME/stemma` (`~/.local/share/stemma`) on Linux. A
+repository-local `data/` directory is legacy development data and is
+migrated only when the user data directory is new.
 
 Settings (theme, session, window, preferences) live in the registry under
-`HKCU\Software\stemma\stemma`. To run from source without touching the
+`HKCU\Software\stemma\stemma` on Windows and in
+`~/.config/stemma/stemma.conf` on Linux. To run from source without touching the
 settings of a stemma you also use day to day, point them at a file:
 
 ```powershell
@@ -71,7 +106,10 @@ compiled from `requirements-release-linux.in` (the Windows inputs plus
 `requirements-tui.txt`). pip-compile resolves `onnxruntime` and the
 Windows-only packages where it runs, so compile it on Linux with Python
 3.12, after the Windows lock. Every package the two share must have the
-same version, which `tests/test_dependency_locks.py` checks:
+same version, which `tests/test_dependency_locks.py` checks. ONNX Runtime
+is the exception: the Windows lock pins `onnxruntime-windowsml` and the
+Linux lock mainline `onnxruntime`, each at its `requirements.txt` version,
+so moving the Linux one takes `--upgrade-package "onnxruntime==X.Y.Z"`:
 
 ```bash
 python3.12 -m venv .venv-release-linux
@@ -117,8 +155,7 @@ with a release. A stemma release freezes three pieces into the package:
   `YouTube JS runtime: quickjs-ng X (yt-dlp-ejs Y)`.
 
 An installed stemma cannot update these on its own, so an old release
-eventually stops importing from YouTube. The lock was created on
-2026-07-31 and bumped once, on 2026-11-19, with no routine between.
+eventually stops importing from YouTube.
 
 ### Decisions
 
@@ -232,8 +269,8 @@ warn. They never fail the job (#260).
 
 - **Lock refresh.** The "Refresh yt-dlp lock (manual)" workflow
   (`.github/workflows/refresh-ytdlp-lock.yml`) runs from `main` on
-  `windows-latest` with Python 3.12, because Dependabot runs on Linux and
-  this lock must be compiled on Windows. Leave the version input empty for
+  `windows-latest` with Python 3.12, because this lock must be compiled on
+  Windows. Leave the version input empty for
   the newest yt-dlp.
   - `scripts/refresh_ytdlp_lock.py` reads the `yt-dlp-ejs` version from
     the release's `default` extra on PyPI. It moves the `requirements.txt`
@@ -258,6 +295,11 @@ Qt tests should use the offscreen platform for deterministic headless runs:
 ```powershell
 $env:QT_QPA_PLATFORM = "offscreen"
 ```
+
+`tests/conftest.py` sets `STEMMA_NO_STARTUP_DIALOGS=1`, so a `MainWindow`
+never opens its modal startup notices (no audio output, data folder reset,
+library recovered) during a run. Without it, a machine with no output
+device aborted the suite unless `CI=true` was set.
 
 Run the complete fast suite used by PR CI:
 
@@ -347,10 +389,13 @@ python main.py --diagnostics
 The release workflow runs the frozen executable with
 `--diagnostics-file`. A valid DirectML release must report
 `DmlExecutionProvider` for cached models when DirectML is available;
-both HTDemucs and MDX worker progress signals separately report whether
-a particular session selected `DirectML GPU` or `CPU fallback`.
-Diagnostics resolve HTDemucs models through their cached `.dml.onnx`
-DirectML sidecar and skip listing `*.dml.onnx` as duplicate entries.
+the progress signals of all four separation workers (HTDemucs, MDX,
+SCNet, and RoFormer) separately report whether a particular session
+selected `DirectML GPU` or `CPU fallback`. Diagnostics resolve HTDemucs
+and SCNet models through their cached `.dml.onnx` DirectML sidecar and
+skip listing `*.dml.onnx` as duplicate entries. On Linux every cached
+model selects `CPUExecutionProvider`; the available-provider list also
+shows `AzureExecutionProvider`.
 
 ## Terminal UI and command line
 

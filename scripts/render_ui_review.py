@@ -39,6 +39,7 @@ import numpy as np  # noqa: E402
 import soundfile as sf  # noqa: E402
 
 from scripts.qt_capture import load_ui_font, pump  # noqa: E402
+from src.launch_modes import NO_STARTUP_DIALOGS_ENV  # noqa: E402
 
 DEFAULT_OUT = os.path.join(_ROOT, "build", "ui-review")
 DEFAULT_SIZES = ((900, 600), (1366, 768), (1920, 1080))
@@ -290,6 +291,7 @@ def start_app(data_dir: str):
     """Create the offscreen QApplication with a private LOCALAPPDATA."""
     os.environ["LOCALAPPDATA"] = data_dir
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    os.environ.setdefault(NO_STARTUP_DIALOGS_ENV, "1")
     # Deferred so importing this module stays light: the tests import its
     # fixture helpers without creating a QApplication or loading src.ui.
     from PySide6.QtWidgets import QApplication

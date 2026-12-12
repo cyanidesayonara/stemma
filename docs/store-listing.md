@@ -51,9 +51,9 @@ Built for Windows, with keyboard shortcuts for the whole practice loop that work
 
 What's new in version 3.7.0
 
-The Linux AppImage now runs on Ubuntu 22.04 and Debian 12, and newer, and it carries the desktop information a Linux software center needs.
+The player now fits the smallest window when Windows "Make text bigger" is turned up: the practice cards stack one per row, and the metronome volume sits on the Count-in row.
 
-On Windows, install from the Microsoft Store or use the portable zip. The zip is ready for code signing. Until that is switched on, SmartScreen can still warn on first launch.
+GPU separation runs on an updated ONNX Runtime with DirectML.
 
 ---
 
@@ -112,9 +112,9 @@ Fet per a Windows, amb dreceres de teclat per a tot el flux de pràctica que fun
 
 Novetats a la versió 3.7.0
 
-L'AppImage de Linux ara funciona a Ubuntu 22.04, Debian 12 i versions posteriors, i porta la informació d'escriptori que necessita un centre de programari.
+El reproductor ara cap a la finestra més petita quan la mida del text de Windows està augmentada: les targetes de pràctica s'apilen una per fila, i el volum del metrònom és a la fila del compte enrere.
 
-A Windows, instal·la des del Microsoft Store o fes servir el zip portàtil. El zip està preparat per a la signatura de codi. Fins que no s'activi, SmartScreen pot avisar a la primera execució.
+La separació per GPU funciona amb un ONNX Runtime actualitzat amb DirectML.
 
 ### Product features (ca-ES)
 
@@ -169,9 +169,9 @@ Hecho para Windows, con atajos de teclado para todo el flujo de práctica que fu
 
 Novedades en la versión 3.7.0
 
-La AppImage de Linux ahora funciona en Ubuntu 22.04, Debian 12 y versiones posteriores, y lleva la información de escritorio que necesita un centro de software.
+El reproductor ahora cabe en la ventana más pequeña cuando el tamaño del texto de Windows está aumentado: las tarjetas de práctica se apilan una por fila, y el volumen del metrónomo está en la fila de la cuenta atrás.
 
-En Windows, instala desde Microsoft Store o usa el zip portable. El zip está preparado para la firma de código. Hasta que se active, SmartScreen puede avisar en el primer arranque.
+La separación por GPU funciona con un ONNX Runtime actualizado con DirectML.
 
 ### Product features (es-ES)
 

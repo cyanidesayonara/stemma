@@ -41,14 +41,17 @@ with the [Microsoft Store CLI](https://learn.microsoft.com/en-us/windows/apps/pu
 
 - **`configure`** -- credentials check only (`msstore reconfigure` + `msstore info`)
 - **`update_draft`** -- download `stemma.msix` (the `stemma-msix` artifact
-  of the tag's successful Release run; it expires after 90 days), stage it
+  of the tag's Release run, which expires after 90 days; for releases up to
+  v3.6.0, the release asset; only for a tag whose GitHub Release exists,
+  since the artifact is uploaded before the release is), stage it
   with `msstore publish --noCommit`, then merge listing fields from
   `store/listing.yaml`, stage them with `submission updateMetadata`, and
   verify them via the submission API. A failed upload or metadata update
   fails the run.
 - **`update_metadata`** -- the listing only: ensure a pending draft exists
-  (creating one from the release MSIX if needed, which fails once the
-  artifact has expired), then stage and verify the listing as above
+  (creating one from the release MSIX if needed, which fails only when
+  neither the workflow artifact nor, for releases through v3.6.0, the
+  release asset is available), then stage and verify the listing as above
 - **`submit`** -- commit the staged draft (`msstore submission publish`),
   which ingests the package and starts certification
 - **`get_draft`** -- print the submission status, then the staged draft
@@ -212,7 +215,8 @@ Store signs it.
   in SignPath while the run waits; an unapproved or failed request fails the
   release rather than shipping unsigned.
 - Configuration (repository settings): secret `SIGNPATH_API_TOKEN` and
-  variable `SIGNPATH_ORGANIZATION_ID` turn signing on. Optional variables
+  variable `SIGNPATH_ORGANIZATION_ID` turn signing on; with only one of
+  them set, the release fails rather than shipping unsigned. Optional variables
   `SIGNPATH_PROJECT_SLUG` (default `stemma`), `SIGNPATH_SIGNING_POLICY_SLUG`
   (default `release-signing`), and `SIGNPATH_ARTIFACT_CONFIGURATION_SLUG`
   (default `stemma-exe`) match the names in SignPath. The artifact

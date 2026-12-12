@@ -74,10 +74,10 @@
   </requires>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="3.7.0" date="2026-12-11">
+    <release version="3.7.0" date="2026-12-12">
       <url type="details">https://github.com/cyanidesayonara/stemma/releases/tag/v3.7.0</url>
       <description>
-        <p>The AppImage runs on Ubuntu 22.04 and Debian 12, and the package carries AppStream metadata for Linux software centers.</p>
+        <p>The AppImage runs on Ubuntu 22.04, Debian 12, and newer, and carries AppStream metadata for Linux software centers. The player fits the smallest window at large text sizes.</p>
       </description>
     </release>
     <release version="3.6.0" date="2026-12-07">

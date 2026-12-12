@@ -46,7 +46,7 @@
       "play along",
       "stem separation"
     ],
-    "whatsNew": "What's new in version 3.7.0\n\nThe Linux AppImage now runs on Ubuntu 22.04 and Debian 12, and newer, and it carries the desktop information a Linux software center needs.\n\nOn Windows, install from the Microsoft Store or use the portable zip. The zip is ready for code signing. Until that is switched on, SmartScreen can still warn on first launch."
+    "whatsNew": "What's new in version 3.7.0\n\nThe player now fits the smallest window when Windows \"Make text bigger\" is turned up: the practice cards stack one per row, and the metronome volume sits on the Count-in row.\n\nGPU separation runs on an updated ONNX Runtime with DirectML."
   },
   "productId": "9P2W12L8F381",
   "packageFamilyName": "SanttuNyknen.stemma_rt9h3xsn8gsh8",

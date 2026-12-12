@@ -49,6 +49,26 @@ def _isolate_app_settings(tmp_path_factory):
         os.environ[SETTINGS_FILE_ENV] = previous
 
 
+@pytest.fixture(autouse=True, scope="session")
+def _no_modal_startup_dialogs():
+    """Keep MainWindow's modal startup notices shut, with or without CI=true.
+
+    Many tests drop a MainWindow with deleteLater(), and its queued startup
+    notices then fire in the next test that runs an event loop. On a machine
+    with no audio output, the "no output devices" box blocked or aborted
+    that test.
+    """
+    from src.launch_modes import NO_STARTUP_DIALOGS_ENV
+
+    previous = os.environ.get(NO_STARTUP_DIALOGS_ENV)
+    os.environ[NO_STARTUP_DIALOGS_ENV] = "1"
+    yield
+    if previous is None:
+        os.environ.pop(NO_STARTUP_DIALOGS_ENV, None)
+    else:
+        os.environ[NO_STARTUP_DIALOGS_ENV] = previous
+
+
 @pytest.fixture(autouse=True, scope="module")
 def _collect_qt_garbage_between_modules():
     """Run a full garbage collection at every test-module boundary.
