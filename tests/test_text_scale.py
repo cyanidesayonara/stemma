@@ -245,7 +245,15 @@ def _rack_at_scale(qapp, scale):
     rack = PracticeRack(SongInfoBar())
     rack.setMinimumSize(200, 100)
     rack.show()
-    qapp.processEvents()
+    # How wide each card is depends on the fonts. Make the Loop card as wide
+    # as the Metronome card, so Loop and Speed side by side are always wider
+    # than any one card, as they are with Segoe UI at 150 %.
+    rack._trainer_start_combo.setMinimumWidth(
+        rack._metronome_card.minimumSizeHint().width()
+    )
+    for _ in range(3):
+        qapp.processEvents()
+    rack._reflow_cards()
     return rack
 
 
