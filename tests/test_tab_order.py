@@ -265,7 +265,9 @@ def test_backtab_order_moves_backward_through_transport_mixer_and_rack(window):
     QApplication.processEvents()
     QTest.keyClick(window.windowHandle(), Qt.Key.Key_Backtab)
     QApplication.processEvents()
-    assert _belongs_to(pc.practice_rack._count_in_repeats, QApplication.focusWidget())
+    assert _belongs_to(
+        pc.practice_rack._metronome_volume_combo, QApplication.focusWidget(),
+    )
 
 
 def test_tab_order_at_minimum_window_size_with_wrapped_cards(window):
@@ -294,4 +296,4 @@ def test_tab_order_at_minimum_window_size_with_wrapped_cards(window):
         if _belongs_to(rack._metronome_card, w)
     )
     assert loop_idx < speed_idx < metro_idx
-    assert _belongs_to(rack._count_in_repeats, rack_widgets[-1])
+    assert _belongs_to(rack._metronome_volume_combo, rack_widgets[-1])

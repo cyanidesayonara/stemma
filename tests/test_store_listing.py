@@ -297,6 +297,30 @@ def test_render_product_update_uses_release_msix_url() -> None:
     )
 
 
+def test_packages_from_v3_7_name_the_release_run_artifact() -> None:
+    """From v3.7.0 the MSIX is the Release run's stemma-msix artifact, not a
+    release download (#338), so a release-asset URL would point nowhere."""
+    data = _data(whats_new={"3.7.0": "What's new in version 3.7.0"})
+    for package in (
+        render_skeleton(data, release_version="3.7.0")["packages"][0],
+        render_product_update(
+            data, release_version="3.7.0", repository="cyanidesayonara/stemma",
+        )["packages"][0],
+    ):
+        assert "packageUrl" not in package
+        assert package["packageArtifact"] == {
+            "workflow": "release.yml",
+            "tag": "v3.7.0",
+            "name": "stemma-msix",
+        }
+
+
+def test_releases_up_to_v3_6_keep_the_release_asset_url() -> None:
+    package = render_skeleton(_data(), release_version="3.6.0")["packages"][0]
+    assert package["packageUrl"].endswith("/download/v3.6.0/stemma.msix")
+    assert "packageArtifact" not in package
+
+
 def test_render_metadata_update_maps_listing_fields() -> None:
     payload = render_metadata_update(_data(), release_version="2.6.0")
     assert payload["language"] == "en-us"
@@ -804,3 +828,16 @@ def test_merge_script_prints_a_line_per_unstaged_translation(
     ) in printed
     assert "es-ES not staged" not in printed
     assert secret not in printed
+
+
+@pytest.mark.parametrize("version, key", [
+    ("3.6", "packageUrl"),
+    ("3.6.0", "packageUrl"),
+    ("3.6.1", "packageArtifact"),
+    ("3.10.0", "packageArtifact"),
+    ("3.7.0-rc.1", "packageArtifact"),
+    ("3.7.0rc1", "packageArtifact"),
+])
+def test_package_source_reads_the_version_numbers(version, key) -> None:
+    package = render_skeleton(_data(), release_version=version)["packages"][0]
+    assert key in package
