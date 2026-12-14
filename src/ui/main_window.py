@@ -1103,7 +1103,10 @@ class MainWindow(QMainWindow):
             f"<p>A practice player with AI stem separation.</p>"
             f'<p><a style="color:{accent};" '
             f'href="https://github.com/cyanidesayonara/stemma">'
-            f"Source code on GitHub</a></p>"
+            f"Source code on GitHub</a><br>"
+            f'<a style="color:{accent};" '
+            f'href="https://ko-fi.com/santtunykanen">'
+            f"Leave a tip on Ko-fi</a></p>"
             f"<p>MIT License<br>Made by Santtu&nbsp;Nykänen</p>"
         )
         info.setOpenExternalLinks(True)

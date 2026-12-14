@@ -35,6 +35,7 @@
   <url type="homepage">https://cyanidesayonara.github.io/stemma/</url>
   <url type="bugtracker">https://github.com/cyanidesayonara/stemma/issues</url>
   <url type="vcs-browser">https://github.com/cyanidesayonara/stemma</url>
+  <url type="donation">https://ko-fi.com/santtunykanen</url>
   <screenshots>
     <screenshot type="default">
       <caption>Stem lanes with the detected key, tempo, and chords</caption>

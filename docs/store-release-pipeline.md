@@ -186,6 +186,22 @@ This updates local build metadata only; it does not publish v3.2.0. Commit
 `src/version.py` and `msix/AppxManifest.xml` when the branch build target
 changes.
 
+## The Ko-fi tip link and Store policy
+
+Help > About links an optional tip page on Ko-fi
+(https://ko-fi.com/santtunykanen). The tip unlocks nothing. Microsoft Store
+Policy 10.8.2 (version 7.20) allows voluntary donations in a non-game PC app
+through a secure third-party purchase API. It also asks the submission to
+declare that in Partner Center. The automated submission does not set this,
+so on the first Store submission after v3.7.0, and whenever Partner Center
+asks again:
+
+- Under the submission's properties or declarations, note the use of a
+  third-party purchase API.
+- In Notes for certification, add: "Help > About links an optional tip page
+  on Ko-fi, opened in the browser. Payment is taken entirely by Ko-fi, and
+  the tip unlocks no content or features."
+
 ## itch.io and Winget
 
 `.github/workflows/release.yml` publishes each stable tag (`vX.Y.Z`) to
