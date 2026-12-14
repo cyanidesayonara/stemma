@@ -73,3 +73,8 @@ def test_main_and_appimage_use_app_id() -> None:
     assert f'APP_ID="{APP_ID}"' in (
         REPO_ROOT / "scripts" / "build_appimage.sh"
     ).read_text(encoding="utf-8")
+
+
+def test_metainfo_links_the_tip_page() -> None:
+    urls = {u.get("type"): u.text for u in _metainfo().findall("url")}
+    assert urls.get("donation") == "https://ko-fi.com/santtunykanen"

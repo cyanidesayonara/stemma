@@ -80,6 +80,12 @@ def test_about_dialog_credits_the_author(window):
     dlg.deleteLater()
 
 
+def test_about_dialog_links_the_tip_page(window):
+    dlg = window._build_about_dialog()
+    assert 'href="https://ko-fi.com/santtunykanen"' in dlg.info_label.text()
+    dlg.deleteLater()
+
+
 def test_about_logo_click_plays_the_chord(window, played):
     dlg = window._build_about_dialog()
     _click(dlg.logo)

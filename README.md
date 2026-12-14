@@ -194,6 +194,11 @@ Use **Help > Keyboard Shortcuts** in the app for the authoritative list (same bi
 - [docs/privacy-policy.md](docs/privacy-policy.md): Store privacy policy
 - [docs/website.md](docs/website.md): the GitHub Pages site and its deploy
 
+## Support
+
+stemma is free. If it helps your practice, you can
+[leave a tip on Ko-fi](https://ko-fi.com/santtunykanen).
+
 ## License
 
 MIT
