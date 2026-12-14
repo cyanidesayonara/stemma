@@ -194,7 +194,8 @@ changes.
 `dist/stemma-x86_64.AppImage` to the `:linux` channel. The steps need the
 `BUTLER_API_KEY` repository secret and the `ITCH_TARGET` repository variable
 (`cyanidesayonara/stemma`; the page form `cyanidesayonara.itch.io/stemma` is
-accepted too), and skip cleanly when either is missing.
+accepted too), and skip cleanly when either is missing. The page text and
+art are updated by hand: see [itch-page.md](itch-page.md).
 
 There is no separate Winget package. The Microsoft Store build is already
 installable with `winget install 9P2W12L8F381` (the `msstore` source).
