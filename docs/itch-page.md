@@ -121,7 +121,7 @@ stemma's dark palette, from `src/ui/styles.py` (the same values as
 `site/palette.css`; `#11111b` is `ON_ACCENT` there). The field names are
 the ones in itch.io's theme editor:
 
-| Theme field | Value | App name |
+| Theme field | Value | App name or note |
 |---|---|---|
 | BG | `#11111b` | on-accent, the Store screenshots' backdrop |
 | BG 2 | `#1e1e2e` | base |
