@@ -1,0 +1,36 @@
+stemma turns any song into a practice tool. Import a track and it splits it into stems: vocals, drums, bass, guitar, piano, and everything else. Mute the part you play and the rest of the band keeps going without you, so the guitar in the mix is yours.
+
+It is for musicians learning songs by ear: guitarists, bassists, drummers, singers, and their teachers. Loop the two bars that keep tripping you up, slow them down without the pitch dropping, transpose to a key that suits your voice, and record your take over the backing to hear how it sat.
+
+Separation runs on your own computer. There is no account, no subscription, and nothing is uploaded. Once the models are downloaded, stemma works offline.
+
+FEATURES
+
+- Split a song into 2, 4, or 6 stems, GPU-accelerated on Windows, with CPU fallback
+- Start playing a song before it has finished separating
+- Per-stem mute, solo, volume, pan, and a three-band EQ
+- A waveform with one colored lane per stem; muted stems dim in place
+- A-B loops, saved by name; the Loop Trainer steps the speed up on every repeat
+- Slow down or speed up from 0.5x to 2x without changing pitch
+- Transpose up or down seven semitones
+- Tempo, key, and a chord lane that shows the chords coming up
+- Song sections on a ruler: click to jump, double-click to loop
+- Metronome with tap tempo and beat sync, and a count-in before each loop
+- Record takes over the stems and nudge them into line
+- Import MP3, WAV, or FLAC files, several at once, or paste a YouTube link
+- Export your mix, a single stem, or just the loop as WAV or MP3
+- Library with tags, setlists, a play queue, and per-song loop, speed, and pitch
+- Keyboard shortcuts for the whole practice loop; dark and light themes
+
+DOWNLOAD
+
+Windows 10 or 11: download stemma-windows.zip, extract it anywhere, and run stemma.exe. Nothing is installed. Windows SmartScreen may warn about an unrecognized app: click More info, then Run anyway.
+
+Linux (x86_64; Ubuntu 22.04, Debian 12, or newer): download stemma-x86_64.AppImage, make it executable with chmod +x stemma-x86_64.AppImage, and run it. Start it with --tui for the terminal interface. Separation runs on the CPU on Linux.
+
+The separation models are not in the download. stemma fetches the one you pick the first time you import with it (25 to 180 MB for most, 464 MB for the optional best-vocals model), checks it, and keeps it for next time.
+
+Prefer automatic updates? stemma is also on the Microsoft Store: https://apps.microsoft.com/detail/9p2w12l8f381
+
+Website, with a mixer demo you can play in the browser: https://cyanidesayonara.github.io/stemma/
+Source code (MIT): https://github.com/cyanidesayonara/stemma

@@ -12,6 +12,8 @@ hand on itch.io/game/edit; itch.io has no API for page content. See
   - screenshots/02_*.gif  an A-B loop with the Loop Trainer stepping up
   - screenshots/03_*.png  the Microsoft Store stills, copied from
     ``assets/store_listing/screenshots/`` and renumbered after the GIFs
+  - short-description.txt and description.txt, copied from ``store/itch/``
+    where the page text is kept and edited
 
 The GIFs render the real MainWindow offscreen, like
 ``generate_screenshots.py``, on a song from the website's demo
@@ -56,6 +58,7 @@ from scripts.render_ui_review import (  # noqa: E402
     load_song,
     open_window,
     start_app,
+    wait_for_detection,
 )
 from src.audio_io import ffmpeg_exe  # noqa: E402
 from src.ui.styles import DARK_COLORS, STEM_COLORS_DARK  # noqa: E402
@@ -63,6 +66,9 @@ from src.ui.styles import DARK_COLORS, STEM_COLORS_DARK  # noqa: E402
 DEFAULT_OUT = os.path.join(_ROOT, "build", "itch-art")
 DEMO_DIR = os.path.join(_ROOT, "site", "demo")
 STORE_SHOTS = os.path.join(_ROOT, "assets", "store_listing", "screenshots")
+PAGE_TEXT_DIR = os.path.join(_ROOT, "store", "itch")
+PAGE_TEXT_FILES = ("short-description.txt", "description.txt")
+_BUILD_DIR = os.path.join(_ROOT, "build")
 DEFAULT_SONG = "makes-shift-salvation"
 _DATA_DIR = os.path.join(_ROOT, "build", "itch-art-data")
 
@@ -317,6 +323,10 @@ def loop_frames(app, window, beats) -> list[QImage]:
     if not controls._loop_toggle_btn.isChecked():
         controls._loop_toggle_btn.click()
     rack._trainer_check.setChecked(True)
+    # Setting a loop re-runs key and tempo on the loop region: wait for it,
+    # or the looping GIF flips from "detecting" to a result every cycle.
+    pump(app, 0.3)
+    wait_for_detection(app, controls, 30.0)
     frames = []
     for speed in (0.75, 0.85, 1.0):
         index = rack.speed_combo.findData(speed)
@@ -404,6 +414,25 @@ def copy_store_stills(out_dir: str, first_number: int) -> list[str]:
     return written
 
 
+def copy_page_text(out_dir: str) -> list[str]:
+    """The page text from ``store/itch/``, next to the art it goes with."""
+    written = []
+    for name in PAGE_TEXT_FILES:
+        target = os.path.join(out_dir, name)
+        shutil.copy2(os.path.join(PAGE_TEXT_DIR, name), target)
+        written.append(target)
+        print("wrote", target)
+    return written
+
+
+def _inside(path: str, parent: str) -> bool:
+    path, parent = os.path.normcase(path), os.path.normcase(parent)
+    try:
+        return os.path.commonpath([path, parent]) == parent and path != parent
+    except ValueError:  # different drives
+        return False
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", default=DEFAULT_OUT)
@@ -421,6 +450,9 @@ def main(argv: list[str] | None = None) -> int:
     os.makedirs(shots_dir)
     data_dir = os.path.abspath(args.data_dir)
     if os.path.isdir(data_dir):
+        # Throwaway library and settings; never delete outside build/.
+        if not _inside(data_dir, _BUILD_DIR):
+            raise SystemExit(f"{data_dir}: --data-dir must be under build/")
         shutil.rmtree(data_dir)
 
     app = start_app(data_dir)
@@ -434,6 +466,7 @@ def main(argv: list[str] | None = None) -> int:
         os.path.join(out_dir, "header-960x320.png"))
     print("wrote", os.path.join(out_dir, "header-960x320.png"))
 
+    copy_page_text(out_dir)
     gifs = [] if args.no_gifs else render_gifs(app, song, shots_dir, data_dir)
     copy_store_stills(shots_dir, len(gifs) + 1 if gifs else 1)
     return 0

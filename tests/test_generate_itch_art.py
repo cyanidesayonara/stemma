@@ -56,3 +56,19 @@ def test_envelopes_are_normalised():
     peak = max(float(e.max()) for e in envelopes.values())
     assert peak == pytest.approx(1.0)
     assert all(len(e) == 40 for e in envelopes.values())
+
+
+def test_page_text_is_tracked_and_copied(tmp_path):
+    written = art.copy_page_text(str(tmp_path))
+    assert [os.path.basename(p) for p in written] == list(art.PAGE_TEXT_FILES)
+    body = (tmp_path / "description.txt").read_text(encoding="utf-8")
+    assert "chmod +x stemma-x86_64.AppImage" in body
+    short = (tmp_path / "short-description.txt").read_text(encoding="utf-8")
+    assert len(short.strip().splitlines()) == 1
+
+
+def test_data_dir_must_be_inside_build():
+    build = art._BUILD_DIR
+    assert art._inside(os.path.join(build, "itch-art-data"), build)
+    assert not art._inside(build, build)
+    assert not art._inside(os.path.dirname(build), build)

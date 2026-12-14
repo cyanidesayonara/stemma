@@ -23,19 +23,22 @@ It writes to `build/itch-art/` (gitignored):
 | `screenshots/01_mute_and_solo.gif` | The mixer in use: mute the guitar, solo drums and bass, back to the band |
 | `screenshots/02_ab_loop_trainer.gif` | An A-B loop over two bars, the Loop Trainer stepping 0.75x, 0.85x, 1.0x |
 | `screenshots/03_*.png` to `08_*.png` | The Microsoft Store screenshots, renumbered after the GIFs |
+| `short-description.txt`, `description.txt` | The page text, copied from `store/itch/` |
 
 The GIFs render the real window offscreen on the website's CC0 demo song
 (`site/demo/makes-shift-salvation/`), so they match the current build. The
 stills are copied from `assets/store_listing/screenshots/`, so regenerate
 those first (`scripts/generate_screenshots.py`) when the UI has changed.
-ffmpeg encodes the GIFs. `--no-gifs` skips them.
+ffmpeg encodes the GIFs. `--no-gifs` skips them. `--data-dir` (the
+throwaway library the GIFs use) must be under `build/`, since the script
+deletes it first.
 
-The text is written by hand next to the art, from `store/listing.yaml` and
-`README.md`:
+The page text is kept in `store/itch/` and edited there by hand, from
+`store/listing.yaml` and `README.md`. The script copies it next to the art:
 
-- `build/itch-art/short-description.txt`: one line for the short
-  description field.
-- `build/itch-art/description.txt`: the page body. English only. Plain,
+- `store/itch/short-description.txt`: one line for the short description
+  field.
+- `store/itch/description.txt`: the page body. English only. Plain,
   specific prose: no emoji, no buzzwords, few dashes.
 
 Check every version number, file name and size in the text against the
@@ -61,7 +64,8 @@ Work through the edit form top to bottom, then save.
 
 - [ ] **Delete** the six PNG files (`01_practice.png` to `06_setlists.png`)
   from the uploads. They show up as downloads, not as screenshots.
-- [ ] `stemma-windows.zip` (the `windows` channel): tick **Windows**. Display
+- [ ] `stemma-windows.zip` (the `windows` channel; itch.io names butler
+  uploads after the project and channel, not after `dist/stemma.zip`): tick **Windows**. Display
   name: `stemma for Windows (portable zip)`.
 - [ ] `stemma-x86_64.AppImage` (the `linux` channel): tick **Linux**. Display
   name: `stemma for Linux (AppImage)`.
