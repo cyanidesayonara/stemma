@@ -118,22 +118,26 @@ Work through the edit form top to bottom, then save.
 ### Theme (Edit theme, on the page itself)
 
 stemma's dark palette, from `src/ui/styles.py` (the same values as
-`site/palette.css`; `#11111b` is `ON_ACCENT` there):
+`site/palette.css`; `#11111b` is `ON_ACCENT` there). The field names are
+the ones in itch.io's theme editor:
 
-| Theme setting | Colour | App name |
+| Theme field | Value | App name or note |
 |---|---|---|
-| Background | `#11111b` | on-accent, the Store screenshots' backdrop |
-| Inner column background | `#1e1e2e` | base |
+| BG | `#11111b` | on-accent, the Store screenshots' backdrop |
+| BG 2 | `#1e1e2e` | base |
 | Text | `#cdd6f4` | text |
 | Link | `#4fb8b8` | accent (teal) |
-| Button background | `#4fb8b8` | accent |
-| Button text | `#11111b` | on-accent |
-| Border | `#313244` | surface0 |
+| Headers (More options) | empty, so headings use the text colour | |
+| Buttons (More options) | `#4fb8b8` | accent |
+| BG2 Alpha | full | |
+| Font | Lato, size Large | close to Segoe UI |
+| Screenshots | Auto | |
 
-- [ ] **Banner / header image:** upload `header-960x320.png`, aligned
-  centre. Hide the title text if the banner duplicates it.
-- [ ] **Fonts:** a plain sans (Lato or Open Sans) for body and headings,
-  close to Segoe UI.
+itch.io has no setting for the button text or border colours. It picks
+them itself from the colours above (white button text on the live page).
+
+- [ ] **Banner:** upload `header-960x320.png` under Images, Align: Center.
+- [ ] **Background:** none.
 - [ ] Save the theme, reload the public page, and check it as a logged-out
   visitor.
 
